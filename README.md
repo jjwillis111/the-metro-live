@@ -1,0 +1,26 @@
+# The Metro Live
+
+A live map of every Metrorail train in the Washington, DC area, drawn four ways:
+
+- **Modern:** black and calm
+- **Pictorial:** in the style of a 1926 pictorial map
+- **Survey:** in the style of an 1801 survey map
+- **Road map:** in the style of the 1950s
+
+The last three also have a night version on a black background. A panel in the top right corner tells you when to leave for the next train you can catch from your station.
+
+Add `?map=modern`, `?map=pictorial`, `?map=survey` or `?map=fifties` to the address to open one directly.
+
+## How it works
+
+The whole site is `index.html`. Train positions come from the server behind WMATA's own train map, which is undocumented and may change. Arrival times are estimated from those positions. If you save a free key from [developer.wmata.com](https://developer.wmata.com/) in the menu, the site uses WMATA's own predictions instead. The key stays in your browser and is sent only to WMATA.
+
+To change the site, edit `src/`, then run `npm install` and `npm run build`.
+
+## Sources
+
+- Stations and track: WMATA GIS data, by way of [yanjz124/dc-metro-system](https://github.com/yanjz124/dc-metro-system)
+- Streets, parks, water and city blocks: Open Data DC and MWCOG, by way of [benbalter/dc-maps](https://github.com/benbalter/dc-maps)
+- Map library: [Leaflet](https://leafletjs.com) 1.9.4, BSD 2-Clause
+
+Not affiliated with WMATA.

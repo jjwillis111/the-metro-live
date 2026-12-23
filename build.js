@@ -1,0 +1,14 @@
+// node build.js : joins src/ and data/ into index.html. Run from this folder after npm install.
+const fs=require('fs'),r=f=>fs.readFileSync(f,'utf8');
+const geo=JSON.parse(r('data/geo.json'));
+const NM={"U Street/African-Amer Civil War Memorial/Cardozo":"U Street","Ronald Reagan Washington National Airport":"National Airport (DCA)","Washington Dulles International Airport":"Dulles Airport (IAD)","Mt Vernon Sq 7th St-Convention Center":"Mt Vernon Square","Archives-Navy Memorial-Penn Quarter":"Archives","Woodley Park-Zoo/Adams Morgan":"Woodley Park","Grosvenor-Strathmore":"Grosvenor"};
+geo.ST.forEach(s=>{s.n=NM[s.n]||s.n;delete s.p});
+geo.ROADS=JSON.parse(r('data/roads.json'));geo.PARKS=JSON.parse(r('data/parks.json'));
+const css=r('node_modules/leaflet/dist/leaflet.css').replace(/url\(images\/[^)]*\)/g,'none');
+const js='/* Leaflet 1.9.4, (c) 2010-2023 Vladimir Agafonkin, (c) 2010-2011 CloudMade, BSD-2-Clause, https://leafletjs.com */\n'+r('node_modules/leaflet/dist/leaflet.js').replace(/\/\/# sourceMappingURL.*/,'');
+const put=(h,k,v)=>h.replace(k,()=>v);
+const S=f=>r('src/'+f);
+geo.BLOCKS=JSON.parse(r('data/blocks.json'));
+const app=[['/*THEME*/','looks.js'],['/*ART*/','art.js'],['/*LABELS*/','labels.js'],['/*BASE*/','base.js'],['/*LEAVE*/','leave.js']].reduce((h,[k,f])=>put(h,k,S(f)),S('app.js').trim());
+const h=[['/*LEAFLET_CSS*/',css],['/*PAPER_CSS*/',S('paper.css')],['<!--TITLES-->',S('titles.html')],['/*LEAFLET_JS*/',js],['/*GEO*/',JSON.stringify(geo)],['/*APP*/',app]].reduce((h,[k,v])=>put(h,k,v),S('page.html'));
+fs.writeFileSync('index.html',h);console.log(h.length);

@@ -1,0 +1,122 @@
+
+// ── Places ────────────────────────────────────────────────────────
+// [name, lat, lng, first zoom level that shows it]
+const AREAS=[['Georgetown',38.9072,-77.0655,12],['Dupont Circle',38.9128,-77.0438,12],['Adams Morgan',38.9215,-77.0425,12],['Columbia Heights',38.9265,-77.0270,13],['Capitol Hill',38.8890,-76.9925,12],['Shaw',38.9110,-77.0265,13],['U Street',38.9172,-77.0335,13],['Logan Circle',38.9096,-77.0296,14],['Foggy Bottom',38.8985,-77.0530,13],['Downtown',38.9022,-77.0325,13],['Penn Quarter',38.8955,-77.0235,14],['H Street',38.9002,-76.9900,13],['NoMa',38.9062,-77.0065,14],['Navy Yard',38.8752,-77.0010,13],['Southwest',38.8795,-77.0175,14],['Anacostia',38.8640,-76.9820,12],['Congress Heights',38.8420,-77.0010,12],['Petworth',38.9420,-77.0230,12],['Brookland',38.9330,-76.9890,12],['Mount Pleasant',38.9305,-77.0385,14],['Bloomingdale',38.9165,-77.0105,14],['Trinidad',38.9065,-76.9835,14],['Ivy City',38.9120,-76.9865,14],['Cleveland Park',38.9365,-77.0620,13],['Woodley Park',38.9255,-77.0560,14],['Glover Park',38.9200,-77.0760,13],['Tenleytown',38.9465,-77.0830,13],['Palisades',38.9250,-77.1010,12],['Chevy Chase',38.9660,-77.0720,12],['Brightwood',38.9620,-77.0290,13],['Takoma',38.9750,-77.0120,13],['Deanwood',38.9050,-76.9300,13],['Fairlawn',38.8705,-76.9760,14],['Hillcrest',38.8610,-76.9560,13],['Woodridge',38.9330,-76.9690,13],['Eckington',38.9135,-77.0040,14],['Hill East',38.8840,-76.9800,14],
+ ['Arlington',38.8790,-77.1060,11],['Rosslyn',38.8935,-77.0745,13],['Clarendon',38.8850,-77.0960,14],['Ballston',38.8800,-77.1140,13],['Pentagon City',38.8630,-77.0630,14],['Crystal City',38.8555,-77.0510,13],['Shirlington',38.8405,-77.0880,12],['Alexandria',38.8180,-77.0800,11],['Old Town',38.8045,-77.0440,12],['Del Ray',38.8290,-77.0590,13],['Falls Church',38.8823,-77.1711,11],['McLean',38.9339,-77.1773,11],['Tysons',38.9187,-77.2311,11],['Vienna',38.9012,-77.2653,11],['Reston',38.9586,-77.3570,11],['Herndon',38.9696,-77.3861,11],['Ashburn',39.0300,-77.4700,10],['Annandale',38.8304,-77.1964,11],['Springfield',38.7893,-77.1872,11],['Bethesda',38.9847,-77.1050,11],['Rockville',39.0840,-77.1528,10],['Silver Spring',38.9990,-77.0200,11],['Wheaton',39.0398,-77.0553,11],['College Park',38.9897,-76.9378,11],['Hyattsville',38.9559,-76.9455,11],['Greenbelt',39.0046,-76.8755,11],['New Carrollton',38.9697,-76.8800,11],['Largo',38.8890,-76.8300,11],['Suitland',38.8487,-76.9239,12],['Oxon Hill',38.8034,-76.9897,11],['National Harbor',38.7830,-77.0165,11]];
+const SIGHTS=[['White House','house',38.8977,-77.0365,12],['US Capitol','dome',38.8899,-77.0091,12],['Washington Monument','obelisk',38.8895,-77.0353,12],['Lincoln Memorial','temple',38.8893,-77.0502,12],['Jefferson Memorial','rotunda',38.8814,-77.0365,13],['National Zoo','panda',38.9296,-77.0498,12],['National Cathedral','church',38.9306,-77.0708,12],['Chinatown','gate',38.9002,-77.0190,12],['The Wharf','boat',38.8785,-77.0235,13],['Union Market','market',38.9086,-76.9972,13],['Nationals Park','baseball',38.8730,-77.0074,13],['Arlington Cemetery','grave',38.8783,-77.0687,12],['The Pentagon','pentagon',38.8719,-77.0563,12],['Kennedy Center','note',38.8957,-77.0559,13],['National Arboretum','blossom',38.9123,-76.9660,12],['Rock Creek Park','tree',38.9520,-77.0460,12],['Capital One Arena','basketball',38.8981,-77.0209,14],['Audi Field','soccer',38.8684,-77.0129,13],
+ ['Air and Space Museum','rocket',38.8882,-77.0199,13],['Natural History Museum','museum',38.8913,-77.0261,14],['African American History Museum','museum',38.8911,-77.0326,14],['National Gallery of Art','frame',38.8913,-77.0200,14],['American History Museum','museum',38.8912,-77.0300,15],['Holocaust Museum','museum',38.8867,-77.0326,14],['Spy Museum','hat',38.8840,-77.0254,14],['MLK Memorial','star',38.8862,-77.0442,14],['WWII Memorial','star',38.8894,-77.0405,14],['Vietnam Veterans Memorial','star',38.8911,-77.0477,14],['Library of Congress','book',38.8887,-77.0047,14],['Supreme Court','museum',38.8906,-77.0044,14],['Botanic Garden','lily',38.8881,-77.0129,15],["Ford's Theatre",'hat',38.8967,-77.0257,15],['Convention Center','star',38.9049,-77.0230,14],['Georgetown University','cap',38.9076,-77.0723,13],['Howard University','cap',38.9227,-77.0194,14],['Basilica','church',38.9333,-77.0007,14],['Iwo Jima Memorial','flag',38.8904,-77.0697,14],['Roosevelt Island','tree',38.8965,-77.0640,14],['Hains Point','blossom',38.8580,-77.0215,13],['Frederick Douglass House','home',38.8633,-76.9852,14],['Kenilworth Aquatic Gardens','lily',38.9126,-76.9419,13],['Capital Wheel','wheel',38.7868,-77.0187,12],['Tidal Basin blossoms','blossom',38.8862,-77.0395,14],['Northwest Stadium','football',38.9077,-76.8645,12],['Tysons Corner Center','bag',38.9175,-77.2225,13],['Wolf Trap','note',38.9378,-77.2650,12],['Udvar-Hazy Air Museum','plane',38.9109,-77.4441,11]];
+const WATERS=[['Potomac River',38.8640,-77.0320,12],['Anacostia River',38.8765,-76.9790,13],['Tidal Basin',38.8843,-77.0385,14],['Potomac River',38.9225,-77.1130,12],['Potomac River',38.8150,-77.0330,12]];
+// ── Base map: parks, water and large streets, drawn from data in this file ──
+const labelsOn=Object.assign({stations:true,streets:true,areas:true,sights:true},store.get('labels',{}));
+/*BASE*/
+
+// ── Labels: placed so they never overlap each other, most useful first ──
+map.createPane('labels').style.cssText+='z-index:450;pointer-events:none';
+const lc=map.getPane('labels').appendChild(document.createElement('canvas')),lx=lc.getContext('2d');
+let placed={};
+function drawLabels(){
+  const size=map.getSize(),z=map.getZoom(),px=Math.round(size.x*.35),py=Math.round(size.y*.35),W=size.x+2*px,H=size.y+2*py,dpr=Math.min(devicePixelRatio||1,2);
+  if(!size.x)return;
+  lc.width=W*dpr;lc.height=H*dpr;lc.style.width=W+'px';lc.style.height=H+'px';
+  const o=map.containerPointToLayerPoint([-px,-py]);L.DomUtil.setPosition(lc,o);L.DomUtil.setPosition(dc,o);
+  lx.setTransform(dpr,0,0,dpr,0,0);lx.textBaseline='middle';lx.lineJoin='round';
+  const at=(a,b)=>{const p=map.latLngToContainerPoint([a,b]);return[p.x+px,p.y+py]};
+  drawDecor(W,H,dpr,at);
+  // occupancy grid: 1 = a Metro line runs here, 2 = taken
+  const C=4,gw=Math.ceil(W/C),gh=Math.ceil(H/C),G=new Uint8Array(gw*gh);
+  const mark=(x0,y0,x1,y1,v)=>{for(let y=Math.max(0,y0/C|0);y<=Math.min(gh-1,y1/C|0);y++)for(let x=Math.max(0,x0/C|0);x<=Math.min(gw-1,x1/C|0);x++)if(G[y*gw+x]<v)G[y*gw+x]=v};
+  const test=(x0,y0,x1,y1)=>{if(x0<0||y0<0||x1>W||y1>H)return 1e9;let n=0;for(let y=y0/C|0;y<=(y1/C|0)&&y<gh;y++)for(let x=x0/C|0;x<=(x1/C|0)&&x<gw;x++){const g=G[y*gw+x];if(g===2)return 1e9;n+=g}return n};
+  for(const p of PATHS){if(!visible[p.line])continue;let a=null;for(const q of p.xy){const b=at(q.lat,q.lng);if(a&&!(b[0]<0&&a[0]<0||b[1]<0&&a[1]<0||b[0]>W&&a[0]>W||b[1]>H&&a[1]>H)){const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/3)||1;for(let i=0;i<=n;i++){const x=a[0]+(b[0]-a[0])*i/n,y=a[1]+(b[1]-a[1])*i/n;mark(x-6,y-6,x+6,y+6,1)}}a=b}}
+  const say=(t,x,y,fill,halo=3.5)=>{lx.lineWidth=halo||.01;lx.strokeStyle=T.halo;lx.strokeText(t,x,y);lx.fillStyle=fill;lx.fillText(t,x,y)};
+  const wrap=t=>{if(t.length<11)return[t];const cut=[...t.matchAll(/[ -]/g)].map(m=>m.index+1).sort((a,b)=>Math.abs(a-t.length/2)-Math.abs(b-t.length/2))[0];return cut?[t.slice(0,cut).trim(),t.slice(cut).trim()]:[t]};
+  // try the text beside a point in several positions and keep the clearest one
+  const beside=(name,x,y,r,fs,fill,maxLine,ribbon,far)=>{
+    let best=null;
+    for(const lines of[[name],wrap(name)]){
+      const w=Math.max(...lines.map(l=>lx.measureText(l).width)),h=lines.length*fs*1.08;
+      const o=[[r,-h/2,0],[-r-w,-h/2,1],[-w/2,r-2,2],[-w/2,-r-h+2,2],[r*.9,r*.4,0],[r*.9,-h-r*.4,0],[-w-r*.9,r*.4,1],[-w-r*.9,-h-r*.4,1],[-w/2,r+8,2],[-w/2,-r-h-8,2]];
+      if(far)o.push([-w*.8,r,2],[-w*.2,r,2],[-w*.8,-r-h,2],[-w*.2,-r-h,2],[r,h*.5,0],[r,-h*1.5,0],[-r-w,h*.5,1],[-r-w,-h*1.5,1],[r+4,h,0],[r+4,-h*2,0],[-r-w-4,h,1],[-r-w-4,-h*2,1],[-w-r*.9,r*1.2,1],[-w-r*.9,r*1.5,1],[-w-r*.9,r*1.8,1]); // interchanges may sit a little further off, so they always get a name
+      o.forEach(([dx,dy,al],i)=>{const a=x+dx,b=y+dy,n=test(a-1,b,a+w+1,b+h);if(n>1e8)return;const cost=n/(w*h/16)*60+i*.8+(lines.length>1?2:0);if(!best||cost<best.cost)best={cost,a,b,w,h,al,lines}});
+    }
+    if(!best||best.cost>maxLine)return false;
+    mark(best.a-2,best.b-1,best.a+best.w+2,best.b+best.h+1,2);
+    if(ribbon)drawRibbon(lx,best.a,best.b,best.w,best.h);
+    best.lines.forEach((l,i)=>{const lw=lx.measureText(l).width;say(l,!ribbon&&best.al===0?best.a:!ribbon&&best.al===1?best.a+best.w-lw:best.a+(best.w-lw)/2,best.b+fs*1.08*(i+.5),fill,ribbon?0:3.5)});
+    return true;
+  };
+  placed={stations:0,sights:0,areas:0,streets:0,missed:[]};
+  const inside=(x,y)=>x>0&&y>0&&x<W&&y<H;
+  const stops=stations.filter(s=>s.lines.some(l=>visible[l])).map(s=>({s,p:at(...s.pos)})).filter(o=>inside(...o.p));
+  stops.forEach(({p})=>mark(p[0]-4,p[1]-4,p[0]+4,p[1]+4,2));
+
+  const sights=labelsOn.sights?SIGHTS.filter(s=>z>=T.sightZoom(s)).map(s=>({s,p:at(s[2],s[3])})).filter(o=>inside(...o.p)):[];
+  const big=o=>T.icon(z),sight=o=>{
+    const[x,y]=o.p,icon=big(o),r=icon/2;o.done=true;if(!o.held&&test(x-r,y-r,x+r,y+r)>1e8)return;
+    const fs=T.sight.size(z);lx.font=T.sight.font(fs);
+    if(!beside(o.s[0],x,y,r+(T.ribbon?9:5),fs,T.sight.color,o.held?1e6:26,T.ribbon)&&!o.held)return;
+    mark(x-r,y-r,x+r,y+r,2);placed.sights++;
+    paint(lx,o.s[1],x,y,icon);
+  };
+  // the best-known sights hold their spot before any station name is placed
+  const hold=()=>{for(const o of sights)if(o.s[4]<=12){const[x,y]=o.p,r=big(o)/2;if(test(x-r,y-r,x+r,y+r)<1e8){mark(x-r+1,y-r+1,x+r-1,y+r-1,2);o.held=true}}};
+  const named=[];
+  if(labelsOn.stations){
+    const rank=s=>(s.name==='Metro Center'?200:0)+(slots.some(q=>q.st===s)?100:0)+(s.codes.length>1||s.name==='Rosslyn'?50:0)+(PATHS.some(p=>p.stops[0].st===s||p.stops.at(-1).st===s)?40:0)+s.lines.length;
+    stops.sort((a,b)=>rank(b.s)-rank(a.s));
+    const put=o=>{const main=rank(o.s)>=40,fs=T.station.size(z,main);lx.font=T.station.font(fs,main);if(beside(o.s.name.replace('Gallery Pl-Chinatown',z<14?'Gallery Place':'$&').replace(/ \((DCA|IAD)\)|-(GWU|CUA|UDC|AU|GMU|MU|Howard U|Gallaudet U|Brentwood|U of Md|Ballpark|Seat Pleasant|Merrifield)$|\/Fairfax-GMU$/,''),...o.p,T.gap,fs,T.station.color(main),z>=13||main?1e6:34,false,main)){placed.stations++;named.push([o.s.name,...o.p])}else placed.missed.push(o.s.name)};
+    hold();
+    stops.filter(o=>rank(o.s)>=40).forEach(put);
+    if(z<14)sights.filter(o=>o.s[4]<=12).forEach(sight);
+    stops.filter(o=>rank(o.s)<40).forEach(put);
+  }
+  if(!labelsOn.stations)hold();
+  sights.filter(o=>!o.done).forEach(sight);
+  if(labelsOn.areas){
+    const fs=T.area.size(z);lx.font=T.area.font(fs);lx.letterSpacing=T.area.space;
+    for(const[n0,a,b,m]of AREAS){
+      const n=T.area.up?n0.toUpperCase():n0;if(z<T.areaZoom(n0,m)||z>16)continue;const[x,y]=at(a,b);if(!inside(x,y)||named.some(q=>q[0].startsWith(n0)&&Math.hypot(q[1]-x,q[2]-y)<170))continue;const w=lx.measureText(n).width;
+      for(const[dx,dy]of[[0,0],[0,14],[0,-14],[24,0],[-24,0],[22,18],[-22,18],[22,-18],[-22,-18],[0,28],[0,-28],[48,8],[-48,8]]){const u=x+dx-w/2,v=y+dy-fs*.6;if(test(u-3,v-1,u+w+3,v+fs*1.2+1)>6)continue;mark(u-4,v-2,u+w+4,v+fs*1.2+2,2);say(n,u,y+dy,T.area.color);placed.areas++;break}
+    }
+  }
+  lx.font=T.water.font;lx.letterSpacing=T.water.space;
+  for(const[n,a,b,m]of T.waters?[]:WATERS){if(z<m)continue;const[x,y]=at(a,b);if(!inside(x,y))continue;const w=lx.measureText(n).width;if(test(x-w/2,y-8,x+w/2,y+8)>4)continue;mark(x-w/2-3,y-8,x+w/2+3,y+8,2);say(n,x-w/2,y,T.water.color,T.water.halo)}
+  if(T.waters)T.waters(lx,at,z);
+  lx.letterSpacing='0px';
+  if(labelsOn.streets&&z>=11){
+    const fs=z>=14?13:11.5,cx=W/2,cy=H/2;lx.font=T.street.font(fs);
+    const roads=GEO.ROADS.filter(r=>T.showRoad(r,z));
+    for(const[n,hw,ls]of[...roads.filter(r=>r[1]),...roads.filter(r=>!r[1])]){
+      const w=lx.measureText(n).width+4,spots=[];
+      for(const l of ls){
+        const q=l.map(c=>at(...c)),D=[0];for(let i=1;i<q.length;i++)D.push(D[i-1]+Math.hypot(q[i][0]-q[i-1][0],q[i][1]-q[i-1][1]));
+        if(D.at(-1)<w+10)continue;
+        let k=0;const pt=d=>{while(k<D.length-2&&D[k+1]<d)k++;while(k&&D[k]>d)k--;const f=(d-D[k])/(D[k+1]-D[k]||1);return[q[k][0]+(q[k+1][0]-q[k][0])*f,q[k][1]+(q[k+1][1]-q[k][1])*f]};
+        for(let d=5;d+w<D.at(-1);d+=24){
+          const a=pt(d);if(!inside(...a))continue;const b=pt(d+w);if(!inside(...b)||Math.hypot(b[0]-a[0],b[1]-a[1])<w*.985)continue;
+          const m=pt(d+w/2),mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;if(Math.hypot(m[0]-mx,m[1]-my)>5)continue;
+          spots.push({a,b,x:(mx+m[0])/2,y:(my+m[1])/2,far:Math.hypot(mx-cx,my-cy)});
+        }
+      }
+      spots.sort((a,b)=>a.far-b.far);let used=null;
+      for(const s of spots){
+        if(used&&Math.hypot(s.x-used.x,s.y-used.y)<520)continue;
+        const steps=Math.ceil(w/6);let ok=true;
+        for(let i=0;i<=steps&&ok;i++){const x=s.a[0]+(s.b[0]-s.a[0])*i/steps,y=s.a[1]+(s.b[1]-s.a[1])*i/steps;if(test(x-fs/2,y-fs/2,x+fs/2,y+fs/2)>1)ok=false}
+        if(!ok)continue;
+        for(let i=0;i<=steps;i++){const x=s.a[0]+(s.b[0]-s.a[0])*i/steps,y=s.a[1]+(s.b[1]-s.a[1])*i/steps;mark(x-fs/2-1,y-fs/2-1,x+fs/2+1,y+fs/2+1,2)}
+        let g=Math.atan2(s.b[1]-s.a[1],s.b[0]-s.a[0]);if(g>Math.PI/2)g-=Math.PI;if(g<=-Math.PI/2)g+=Math.PI;
+        lx.save();lx.translate(s.x,s.y);lx.rotate(g);say(n,-w/2+2,0,T.street.color(hw),3);lx.restore();
+        placed.streets++;if(used||z<14)break;used=s;
+      }
+    }
+  }
+}
+map.on('zoomend',styleRoads);
+map.on('moveend resize',()=>{drawLabels();lc.style.opacity=dc.style.opacity=1;trainStage()});
+document.fonts?.ready.then(()=>drawLabels());
+for(const[k,name]of[['stations','Station names'],['areas','Neighborhoods'],['sights','Attractions'],['streets','Large streets']]){
+  const b=document.createElement('button');b.className='line-row';b.setAttribute('aria-pressed',labelsOn[k]);
+  b.innerHTML=`<span class="line-lbl">${name}</span><span class="tog"></span>`;
+  b.onclick=()=>{labelsOn[k]=!labelsOn[k];b.setAttribute('aria-pressed',labelsOn[k]);store.set('labels',labelsOn);styleRoads();drawLabels()};
+  $('labelRows').append(b);
+}

@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Metro Live</title>
+<meta name="description" content="Live map of every Metrorail train in the Washington, DC area.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23a3557c'/%3E%3Ctext x='16' y='24' font-family='Arial' font-weight='900' font-size='22' fill='%23fff' text-anchor='middle'%3EM%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<script>
+// Which map to show: ?map= in the address wins, then the last one picked.
+const [LOOK,NIGHT]=(()=>{const get=k=>{try{return JSON.parse(localStorage.getItem('metroLive.'+k))}catch{return null}};
+  const all={modern:'Chango&family=Fredoka:wght@400;500;600;700',pictorial:'IM+Fell+English:ital@0;1&family=IM+Fell+English+SC',survey:'Cinzel:wght@400..700&family=Sorts+Mill+Goudy:ital@0;1',fifties:'Yellowtail&family=Jost:wght@400;500;600;700'};
+  const q=new URLSearchParams(location.search).get('map'),look=[q,get('look')].find(k=>Object.hasOwn(all,k))||'modern',night=look!=='modern'&&!!get('night');
+  document.documentElement.className=(look==='modern'?'':'paper ')+look+(night?' night':'');
+  document.head.insertAdjacentHTML('beforeend','<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family='+all[look]+'&display=swap">');
+  return[look,night]})();
+</script>
+<style>/*LEAFLET_CSS*/</style>
+<style>
+:root{
+  --f-body:Fredoka,'Trebuchet MS',sans-serif;--f-head:Chango,'Trebuchet MS',sans-serif;--fs:1;
+  --accent:#ffb3cc;--btn:#43233a;--btn-b:#a3557c;
+  --bg:#000;--surf:#0f0c14;--deep:#17121f;--bdr:#2d2538;
+  --txt:#ece4f2;--mut:#a497b5;--wh:#fff8ee;
+  --panel-w:300px;--hdr:58px;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--txt);font-family:var(--f-body);}
+button{font-family:inherit;color:inherit;}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+
+/* Header */
+header{position:fixed;top:0;left:0;right:0;height:var(--hdr);display:flex;align-items:center;justify-content:space-between;padding:0 14px;border-bottom:1px solid var(--bdr);background:var(--surf);z-index:1100;gap:10px;}
+.logo{display:flex;align-items:center;gap:9px;flex-shrink:0;}
+.logo-icon{width:32px;height:32px;}
+h1{font-family:var(--f-head);font-weight:400;font-size:calc(19px*var(--fs));color:var(--wh);white-space:nowrap;}
+h1 .t{color:var(--accent);}
+.status-bar{display:flex;align-items:center;gap:8px;font-size:calc(13.5px*var(--fs));color:var(--mut);white-space:nowrap;margin-left:auto;}
+.pulse-dot{width:6px;height:6px;background:#5fd38a;border-radius:50%;animation:hb 2s infinite;flex-shrink:0;}
+.pulse-dot.off{background:#ff6b6b;animation:none;}
+.pulse-dot.sample{background:#FFD700;animation:none;}
+@keyframes hb{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.5;transform:scale(.8);}}
+.train-count{color:var(--accent);font-weight:500;}
+.hdr-btn{width:36px;height:36px;border-radius:12px;border:1px solid var(--bdr);background:var(--deep);cursor:pointer;flex-shrink:0;font-size:calc(15px*var(--fs));color:var(--mut);}
+.hdr-btn:hover,.hdr-btn.active{background:var(--btn);border-color:var(--btn-b);color:var(--accent);}
+
+/* Map */
+#map{position:fixed;top:var(--hdr);left:0;right:0;bottom:0;}
+.leaflet-container{background:var(--bg)!important;font-family:var(--f-body);}
+.leaflet-control-attribution{background:#0f0c14cc!important;color:var(--mut)!important;font-size:calc(11px*var(--fs))!important;}
+.leaflet-control-attribution a{color:var(--mut)!important;}
+.leaflet-bar a{background:var(--surf)!important;color:var(--txt)!important;border-color:var(--bdr)!important;}
+.leaflet-bar{border:1px solid var(--bdr)!important;}
+@media(min-width:601px){body.panel-open .leaflet-right{right:var(--panel-w);}}
+
+/* Trains */
+.train-hit{width:34px;height:34px;cursor:pointer;}
+
+/* Stations */
+.stop-hit{width:20px;height:20px;display:flex;align-items:center;justify-content:center;cursor:pointer;}
+.stop-dot{width:9px;height:9px;border-radius:50%;background:#000;border:2px solid #d9d0e0;transition:transform .15s;}
+.stop-dot.xfer{width:14px;height:14px;border-width:3px;border-color:#fff;}
+.stop-hit:hover .stop-dot{transform:scale(1.6);border-color:#fff;}
+.stop-dot.watched{border-color:#fff;background:#fff;box-shadow:0 0 0 3px #FFD700,0 0 10px #FFD70099;transform:scale(1.3);}
+
+/* Tooltips and popups */
+.stop-tooltip{background:var(--surf)!important;border:1px solid var(--bdr)!important;border-radius:10px!important;color:var(--txt)!important;font-family:var(--f-body)!important;font-size:calc(13.5px*var(--fs))!important;padding:10px 13px!important;box-shadow:0 8px 28px rgba(0,0,0,.7)!important;min-width:215px;white-space:normal!important;}
+.stop-tooltip::before{display:none!important;}
+.tt-name{font-family:var(--f-body);font-weight:700;font-size:calc(16px*var(--fs));color:var(--wh);margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid var(--bdr);}
+.dir-lbl{font-size:calc(12.5px*var(--fs));color:var(--mut);margin:6px 0 3px;line-height:1.4;}
+.row{display:flex;align-items:center;gap:7px;margin:4px 0;}
+.time{color:var(--accent);font-weight:500;min-width:52px;font-size:calc(14.5px*var(--fs));white-space:nowrap;}
+.time.soon{color:#ffcc44;}.time.now{color:#ff8a8a;}
+.badge{font-family:Arial,Helvetica,sans-serif;padding:1px 4px;border-radius:3px;font-size:calc(11px*var(--fs));font-weight:700;flex-shrink:0;}
+.dest{font-size:calc(13.5px*var(--fs));overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.none{color:var(--mut);font-size:calc(13.5px*var(--fs));font-style:italic;}
+.leaflet-popup-content-wrapper{background:var(--surf)!important;border:1px solid var(--bdr)!important;border-radius:14px!important;box-shadow:0 8px 32px rgba(0,0,0,.6)!important;color:var(--txt)!important;}
+.leaflet-popup-content{font-family:var(--f-body);font-size:calc(14.5px*var(--fs));margin:12px 14px!important;min-width:215px;}
+.leaflet-popup-tip{background:var(--surf)!important;}
+.popup-title{font-family:var(--f-body);font-weight:700;font-size:calc(16px*var(--fs));color:var(--accent);margin-bottom:7px;}
+.popup-row{display:flex;justify-content:space-between;gap:14px;margin:3px 0;color:var(--mut);}
+.popup-row span:last-child{color:var(--txt);text-align:right;}
+
+/* Panel */
+.panel{position:fixed;top:var(--hdr);right:0;width:var(--panel-w);bottom:0;background:var(--surf);border-left:1px solid var(--bdr);z-index:1000;display:flex;flex-direction:column;transition:transform .3s cubic-bezier(.4,0,.2,1),visibility .3s;overflow:hidden;}
+.panel.hidden{transform:translateX(100%);visibility:hidden;}
+.panel-drag,.mobile-close{display:none;}
+@media(max-width:600px){
+  .panel{top:auto;left:0;width:auto;border-left:none;border-top:1px solid var(--bdr);border-radius:16px 16px 0 0;height:72vh;}
+  .panel.hidden{transform:translateY(100%);}
+  .panel-drag{display:block;width:34px;height:4px;border-radius:2px;background:var(--bdr);margin:10px auto 3px;flex-shrink:0;}
+  .mobile-close{display:block;padding:7px 14px;background:var(--btn);border:1px solid var(--btn-b);border-radius:10px;font-size:calc(13.5px*var(--fs));cursor:pointer;}
+}
+.panel-scroll{flex:1;overflow-y:auto;padding:0 13px 12px;scrollbar-width:thin;scrollbar-color:var(--bdr) transparent;}
+.panel-footer{flex-shrink:0;padding:9px 13px;border-top:1px solid var(--bdr);display:flex;align-items:center;gap:8px;}
+.refresh-btn{flex:1;padding:7px;background:transparent;border:1px solid var(--bdr);border-radius:10px;color:var(--mut);font-size:calc(13.5px*var(--fs));cursor:pointer;}
+.refresh-btn:hover{border-color:var(--btn-b);color:var(--accent);}
+.last-updated{font-size:calc(12.5px*var(--fs));color:var(--mut);}
+.sec{border-bottom:1px solid var(--bdr);}
+.sec:last-child{border-bottom:none;}
+.sec-hdr{width:100%;display:flex;align-items:center;justify-content:space-between;padding:12px 0 10px;cursor:pointer;background:none;border:none;font-family:var(--f-body);font-weight:700;font-size:calc(14.5px*var(--fs));color:var(--wh);text-align:left;}
+.chev{color:var(--mut);font-size:calc(13.5px*var(--fs));transition:transform .2s;}
+[aria-expanded=true]>.chev{transform:rotate(180deg);}
+.sec-body{padding-bottom:12px;}
+[hidden]{display:none!important;}
+.line-row{width:100%;display:flex;align-items:center;gap:9px;padding:6px 0;background:none;border:none;cursor:pointer;text-align:left;}
+.swatch{width:28px;height:6px;border-radius:2px;flex-shrink:0;}
+.line-lbl{flex:1;font-size:calc(13.5px*var(--fs));line-height:1.35;}
+.line-lbl small{display:block;color:var(--mut);font-size:calc(12px*var(--fs));}
+.line-row[aria-pressed=false] .line-lbl{color:var(--mut);text-decoration:line-through;}
+.tog{width:32px;height:17px;border-radius:9px;border:1px solid var(--bdr);background:var(--deep);position:relative;flex-shrink:0;}
+.tog::after{content:'';position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:50%;background:var(--mut);transition:transform .2s;}
+[aria-pressed=true] .tog{background:var(--btn);border-color:var(--btn-b);}
+[aria-pressed=true] .tog::after{transform:translateX(15px);background:var(--accent);}
+.leg{color:var(--mut);font-size:calc(12.5px*var(--fs));line-height:1.7;margin-top:8px;}
+
+/* Alert stations */
+.alert-slots{display:flex;flex-direction:column;gap:7px;}
+.alert-slot{border:1px solid var(--bdr);border-radius:12px;background:var(--deep);}
+.slot-hdr{width:100%;display:flex;align-items:center;padding:8px 9px;cursor:pointer;background:none;border:none;gap:7px;text-align:left;}
+.slot-badge{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.slot-lbl{font-family:var(--f-body);font-weight:700;font-size:calc(13.5px*var(--fs));color:var(--wh);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.slot-lbl.empty{color:var(--mut);}
+.slot-next{font-size:calc(12.5px*var(--fs));color:var(--accent);white-space:nowrap;}
+.slot-body{padding:2px 9px 9px;}
+.dir-row{display:flex;gap:5px;margin-bottom:7px;}
+.dir-btn{flex:1;padding:6px 4px;border-radius:9px;font-size:calc(12.5px*var(--fs));cursor:pointer;border:1px solid var(--bdr);background:var(--bg);color:var(--mut);line-height:1.35;}
+.dir-btn[aria-pressed=true]{background:var(--btn);border-color:var(--btn-b);color:var(--accent);}
+.slot-clear{width:100%;padding:6px;background:transparent;border:1px solid #4a2626;border-radius:9px;color:#ff9a9a;font-size:calc(12.5px*var(--fs));cursor:pointer;}
+.alert-timing{background:var(--deep);border:1px solid var(--bdr);border-radius:12px;padding:10px;margin-top:8px;}
+.at-row{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:calc(12.5px*var(--fs));}
+.at-row label{min-width:44px;}
+.at-row input{flex:1;min-width:0;height:18px;accent-color:var(--k);cursor:pointer;}
+.at-val{min-width:54px;text-align:right;}
+
+/* Search and station card */
+.search-wrap{position:relative;margin-bottom:7px;}
+.sinput{width:100%;padding:8px 9px;background:var(--bg);border:1px solid var(--bdr);border-radius:10px;color:var(--wh);font-family:var(--f-body);font-size:calc(14.5px*var(--fs));}
+@media(max-width:600px){.sinput{font-size:calc(16px*var(--fs));}}
+.sinput::placeholder{color:var(--mut);}
+.sdrop{position:absolute;top:calc(100% + 3px);left:0;right:0;background:var(--bg);border:1px solid var(--bdr);border-radius:10px;max-height:190px;overflow-y:auto;z-index:30;box-shadow:0 8px 24px rgba(0,0,0,.8);}
+.sopt{width:100%;padding:7px 9px;cursor:pointer;font-size:calc(13.5px*var(--fs));display:flex;align-items:center;gap:5px;background:none;border:none;text-align:left;}
+.sopt:hover,.sopt:focus{background:var(--btn);}
+.sd-card{background:var(--deep);border:1px solid var(--bdr);border-radius:14px;padding:9px 11px;}
+.sd-name{font-family:var(--f-body);font-weight:700;font-size:calc(16px*var(--fs));color:var(--wh);margin-bottom:5px;}
+.sd-badges{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:4px;}
+.src{color:var(--mut);font-size:calc(12.5px*var(--fs));line-height:1.5;margin-top:8px;}
+.src a,.leg a{color:var(--accent);}
+.small-btn{padding:7px 10px;background:var(--btn);border:1px solid var(--btn-b);border-radius:10px;color:var(--accent);font-size:calc(13.5px*var(--fs));cursor:pointer;}
+
+.notice{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--surf);border:1px solid #a3557c;color:var(--txt);padding:11px 14px;border-radius:14px;font-size:calc(13.5px*var(--fs));line-height:1.5;z-index:1050;width:min(400px,calc(100vw - 24px));display:flex;gap:10px;align-items:center;}
+@media(min-width:601px){body.panel-open .notice{left:calc((100vw - var(--panel-w))/2);}}
+@media(max-width:600px){body.panel-open .notice{display:none;}}
+.far .stop-dot{transform:scale(.7);}
+@media(max-width:600px){header{padding:0 10px;}.logo-icon{display:none;}h1{font-size:calc(15px*var(--fs));}}
+@media(max-width:350px){.status-bar .word{display:none;}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;}}
+/*PAPER_CSS*/</style>
+</head>
+<body>
+
+<header>
+  <div class="logo"><svg class="logo-icon metro" viewBox="0 0 32 32" aria-hidden="true"><path fill="var(--accent)" d="M8 3h16a5 5 0 0 1 5 5v13a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5V8a5 5 0 0 1 5-5Z"/><path fill="#1c1426" d="M7 8h8v7H7zM17 8h8v7h-8z"/><circle cx="8.5" cy="20.5" r="2" fill="#fff8d6"/><circle cx="23.5" cy="20.5" r="2" fill="#fff8d6"/><path fill="var(--btn-b)" d="M13 19h6v3h-6zM9 26h3l-3 5H6zM20 26h3l3 5h-3z"/></svg><svg class="logo-icon engine" viewBox="0 0 32 32" aria-hidden="true"><g fill="var(--accent)" stroke="var(--ink)" stroke-width="1.2" stroke-linejoin="round"><path d="M19 13V6L17 2.500H25L23 6V13ZM9 12H26Q28 12 28 15V21H9ZM3 7H11V21H3Z"/><path fill="var(--ink)" d="M1.500 5H12.500V7.500H1.500Z"/><path fill="#d9a93c" d="M5 9.500H9V14H5Z"/><path fill="var(--cream)" d="M3.500 24a4 4 0 1 0 8 0a4 4 0 1 0-8 0ZM13.500 24a4 4 0 1 0 8 0a4 4 0 1 0-8 0ZM23 25.300a2.700 2.700 0 1 0 5.400 0a2.700 2.700 0 1 0-5.400 0Z"/></g></svg><h1><span class="t">The Metro</span> Live</h1></div>
+  <div class="status-bar"><div class="pulse-dot off" id="dot"></div><span><span id="trainCount" class="train-count">…</span> <span class="word" id="countWord">trains</span></span></div>
+  <button class="hdr-btn" id="mapsBtn" aria-label="Choose a map" title="Choose a map"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M2 5l5-2 6 2 5-2v12l-5 2-6-2-5 2zM7 3v12M13 5v12"/></svg></button>
+  <button class="hdr-btn" id="leaveBtn" aria-label="Show or hide when to leave" title="When to leave"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7.500"/><path d="M10 5.500V10l3 2"/></svg></button>
+  <button class="hdr-btn" id="panelBtn" aria-label="Show or hide the panel" aria-expanded="false">☰</button>
+</header>
+
+<div id="map"></div>
+<!--TITLES-->
+<section class="leave" id="leave" aria-label="When to leave" hidden></section>
+
+<div class="panel hidden" id="panel">
+  <div class="panel-drag"></div>
+  <div class="panel-scroll">
+    <div class="sec" id="sec-maps"><button class="sec-hdr" aria-expanded="true" data-sec="maps">Map<span class="chev">▾</span></button>
+      <div class="sec-body" id="body-maps"><div class="map-picks" id="mapPicks"></div><div id="mapExtras"></div></div></div>
+
+    <div class="sec"><button class="sec-hdr" aria-expanded="true" data-sec="lines">Lines<span class="chev">▾</span></button>
+      <div class="sec-body" id="body-lines"><div id="lineRows"></div>
+        <div class="leg">Dark = toward the south or west<br>Light = toward the north or east<br>Headlights point the way it's going<br>Hover over or tap a station for arrivals</div></div></div>
+
+    <div class="sec"><button class="sec-hdr" aria-expanded="true" data-sec="labels">Map labels<span class="chev">▾</span></button>
+      <div class="sec-body" id="body-labels"><div id="labelRows"></div></div></div>
+
+    <div class="sec"><button class="sec-hdr" aria-expanded="true" data-sec="alerts">Alert stations<span class="chev">▾</span></button>
+      <div class="sec-body" id="body-alerts"><div class="alert-slots" id="slots"></div>
+        <div class="alert-timing">
+          <div class="at-row" style="--k:#FFD700"><label for="sy">Yellow</label><input type="range" id="sy" min="2" max="20"><span class="at-val" id="vy"></span></div>
+          <div class="at-row" style="--k:#FF2222"><label for="sr">Red</label><input type="range" id="sr" min="1" max="15"><span class="at-val" id="vr"></span></div>
+        </div>
+        <div class="leg">Rings appear on trains this close to a station you're watching.</div></div></div>
+
+    <div class="sec" id="sec-station"><button class="sec-hdr" aria-expanded="true" data-sec="station">Station details<span class="chev">▾</span></button>
+      <div class="sec-body" id="body-station"><div id="sdSearch"></div><div id="sdResult"></div></div></div>
+
+    <div class="sec" id="sec-key"><button class="sec-hdr" aria-expanded="false" data-sec="key">Arrival times<span class="chev">▾</span></button>
+      <div class="sec-body" id="body-key" hidden>
+        <div class="src" style="margin:0 0 8px" id="keyState"></div>
+        <form id="keyForm" style="display:flex;gap:6px"><input class="sinput" id="keyInput" type="password" placeholder="WMATA API key" aria-label="WMATA API key" autocomplete="off" spellcheck="false"><button class="small-btn">Save</button></form>
+        <div class="src">Keys are free at <a href="https://developer.wmata.com/" target="_blank" rel="noopener">developer.wmata.com</a>. Yours is stored in this browser and sent only to WMATA. Save an empty box to remove it.</div></div></div>
+  </div>
+  <div class="panel-footer"><button class="refresh-btn" id="refresh">↻ Refresh</button><span class="last-updated" id="updated"></span><button class="mobile-close" id="closeBtn">Close</button></div>
+</div>
+<div class="notice" id="notice" role="status" hidden><span id="noticeText" style="flex:1"></span><button class="small-btn" id="noticeBtn"></button></div>
+
+<script>/*LEAFLET_JS*/</script>
+<script>
+'use strict';
+const PREVIEW=false;
+// Station list, station order by line, track geometry between stations, river outlines.
+const GEO=/*GEO*/;
+/*APP*/
+</script>
+</body>
+</html>

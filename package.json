@@ -1,0 +1,6 @@
+{
+  "name": "the-metro-live",
+  "private": true,
+  "scripts": { "build": "node build.js" },
+  "devDependencies": { "leaflet": "1.9.4" }
+}

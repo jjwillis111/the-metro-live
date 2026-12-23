@@ -1,0 +1,100 @@
+
+// ── Landmark drawings, each in a 32 by 32 box, painted back to front ──
+const INK=T.ink||{c:'#f6e9d2',s:'#bda88c',d:'#3b3148',p:'#ffa6c3',q:'#e0719a',g:'#6cbf78',h:'#3c8a53',r:'#ef6256',b:'#7cc4f2',y:'#ffcf5c',t:'#94633f',w:'#ffffff',o:'#f08a3c',k:'#5b5168'};
+const cols=(y,h,xs,w=2.2)=>xs.map(x=>`M${x} ${y}h${w}v${h}h-${w}Z`).join('');
+const disc=(x,y,r,q=r)=>`M${x-r} ${y}a${r} ${q} 0 1 0 ${2*r} 0a${r} ${q} 0 1 0 ${-2*r} 0Z`;
+const ART=Object.fromEntries(Object.entries({
+  house:[['c','M3 14H29V28H3Z'],['c','M9 14L16 8.5L23 14Z'],['s','M9 14H23V15.4H9Z'],['d',cols(17,3.2,[4.5,7.3,22.5,25.3],1.7)+cols(22.5,3.4,[4.5,7.3,22.5,25.3],1.7)],['s',cols(16.5,11.5,[10.8,13.6,16.8,19.6],1.6)],['s','M15.6 2.5h.9v6.5h-.9Z'],['r','M16.5 2.5h5v3h-5Z']],
+  dome:[['c','M2 20H30V29H2Z'],['s','M2 20H30V21.4H2Z'],['c','M11 14H21V20H11Z'],['s',cols(15,5,[12.2,14.4,16.6,18.8],1)],['c','M9.8 14A6.2 7 0 0 1 22.2 14Z'],['s','M16 7A6.2 7 0 0 1 22.2 14H18.5Q19 9.5 16 7Z'],['c','M15 3.5h2V8h-2Z'],['y','M15.3 1.4h1.4v2.3h-1.4Z'],['d',cols(23.4,3.2,[4.3,7.6,22.7,26],1.7)+'M14.3 29V25a1.7 1.7 0 0 1 3.4 0V29Z']],
+  obelisk:[['h','M4 28Q16 25.5 28 28V31H4Z'],['c','M16 .5L19 5L20.6 29H11.4L13 5Z'],['s','M16 .5L19 5L20.6 29H16Z'],['r',disc(14.8,5.6,.9)+disc(17.3,5.6,.9)]],
+  temple:[['s','M2 27.5H30V30H2Z'],['c','M4 25H28V27.5H4Z'],['c','M6.5 5H25.5V8H6.5Z'],['c','M3 8H29V12.5H3Z'],['d','M5 12.5H27V25H5Z'],['c',cols(12.5,12.5,[5,9.9,19.7,24.6],2.4)],['s','M14 25V19Q16 15 18 19V25Z']],
+  museum:[['s','M2 27H30V30H2Z'],['c','M16 4L30 12H2Z'],['s','M16 6.5L22 10.3H10Z'],['d','M5 12.5H27V27H5Z'],['c',cols(12.5,14.5,[4.5,9.7,14.8,19.9,25.1],2.4)]],
+  rotunda:[['c','M4 25.5H28V29H4Z'],['c','M7 13A9 8 0 0 1 25 13Z'],['s','M16 5A9 8 0 0 1 25 13H20.5Q21 8 16 5Z'],['s','M5 13H27V15.5H5Z'],['d','M7 15.5H25V25.5H7Z'],['c',cols(15.5,10,[6.5,11,18.7,23.2],2.3)]],
+  church:[['c','M12 29V15L16 10.5L20 15V29Z'],['c','M5 29V9L8.5 2.5L12 9V29ZM20 29V9L23.5 2.5L27 9V29Z'],['s','M10 5.3L12 9V29H10ZM25 5.3L27 9V29H25Z'],['b',disc(16,18,2.3)+'M7.3 13h2v5h-2ZM22.3 13h2v5h-2Z'],['d','M14 29V25.5a2 2 0 0 1 4 0V29Z']],
+  panda:[['k',disc(7,8,4.3)+disc(25,8,4.3)],['w',disc(16,17,12.2,11.2)],['d',disc(11,16,3.1,3.7)+disc(21,16,3.1,3.7)],['w',disc(11.6,15.4,1.1)+disc(20.4,15.4,1.1)],['d',disc(16,21,1.9,1.4)],['p',disc(8,21.5,1.8,1.2)+disc(24,21.5,1.8,1.2)]],
+  gate:[['h','M8.5 3Q16 6.5 23.5 3L21.5 8.5H10.5Z'],['y','M11 8.5H21V10.5H11Z'],['g','M.8 9Q16 14.5 31.2 9L28 15H4Z'],['y','M4 15H28V17H4Z'],['r','M6 17H26V20H6Z'],['r','M6.5 20H10.5V30H6.5ZM21.5 20H25.5V30H21.5Z'],['s','M5.5 28.5H11.5V31H5.5ZM20.5 28.5H26.5V31H20.5Z']],
+  baseball:[['w',disc(16,16,12.5)],['r','M7.2 7.2Q13.5 16 7.2 24.8L6 23.4Q11 16 6 8.6ZM24.8 7.2Q18.5 16 24.8 24.8L26 23.4Q21 16 26 8.6Z']],
+  soccer:[['w',disc(16,16,12.5)],['d','M16 10.6l5.1 3.7-2 6h-6.2l-2-6ZM16 3.5l3.3 1-3.3 2.4-3.3-2.4ZM4 13.5l2.8.4.2 4.2-2.6 1ZM28 13.5l-2.8.4-.2 4.2 2.6 1ZM9.2 26l1.6-3.2 3.9 1.3.2 3.6ZM22.8 26l-1.6-3.2-3.9 1.3-.2 3.6Z']],
+  basketball:[['o',disc(16,16,12.5)],['d','M15.3 3.5h1.4v25h-1.4ZM3.5 15.3h25v1.4h-25ZM7.6 6.8Q14 16 7.6 25.2L6.4 24.2Q12 16 6.4 7.8ZM24.4 6.8Q18 16 24.4 25.2L25.6 24.2Q20 16 25.6 7.8Z']],
+  football:[['t','M2 16Q9 5.5 16 5.5T30 16Q23 26.5 16 26.5T2 16Z'],['w','M10 15.2H22V16.8H10ZM12.2 13h1.4v6h-1.4ZM15.3 13h1.4v6h-1.4ZM18.4 13h1.4v6h-1.4Z']],
+  grave:[['c','M3.5 28V15a4.7 4.7 0 0 1 9.4 0V28ZM19 28V15a4.7 4.7 0 0 1 9.4 0V28Z'],['s','M11.3 24V13a4.7 4.7 0 0 1 9.4 0V24Z'],['c','M10.8 26V12a5.2 5.2 0 0 1 10.4 0V26Z'],['s','M15.2 11h1.6v3h2.6v1.6h-2.6V21h-1.6V15.6h-2.6V14h2.6Z'],['h','M1 26Q16 23.5 31 26V30H1Z']],
+  pentagon:[['s','M16 2L30.5 12.6L25 29.5H7L1.5 12.6Z'],['c','M16 5L27.6 13.5L23.2 27H8.8L4.4 13.5Z'],['s','M16 9L23.8 14.7L20.8 23.8H11.2L8.2 14.7Z'],['h','M16 11.8L21.1 15.6L19.2 21.6H12.8L10.9 15.6Z']],
+  blossom:[['t','M14.4 17h3.2l1 13h-5.2Z'],['q',disc(9,15,6)+disc(23,15,6)],['p',disc(16,8.5,7)+disc(10,13,5.5)+disc(22,13,5.5)+disc(16,16,5)],['w',disc(12,9,1)+disc(19,7,1)+disc(22,13,1)+disc(9,14,1)+disc(16,14,1)]],
+  tree:[['t','M14.4 18h3.2l1 12h-5.2Z'],['h',disc(9,16,6)+disc(23,16,6)],['g',disc(16,9,7.2)+disc(10,14,5.5)+disc(21,14,5.5)]],
+  boat:[['c','M17 2.5Q26 11 27 21H17Z'],['r','M15 6Q8 13 6.5 21H15Z'],['t','M3 23H29L25 29H8Z'],['b','M1 29.5q3-2 6 0t6 0 6 0 6 0 6 0V31.5H1Z']],
+  market:[['c','M5 13H27V29H5Z'],['r','M6 4H26L30 13H2Z'],['w','M11 4H14.3L13 13H8ZM18 4H21.3L24 13H19Z'],['b','M7.5 17H15V23H7.5Z'],['d','M18 17.5H24V29H18Z']],
+  note:[['y','M12 6L26 3V21.5a4 3.3 0 1 1-2.6-3V9L14.6 11V25a4 3.3 0 1 1-2.6-3Z']],
+  rocket:[['y','M12.5 24H19.5L16 31.5Z'],['r','M10 16L4.5 24.5V27.5L10 24ZM22 16L27.5 24.5V27.5L22 24Z'],['w','M16 .8Q22.5 7 22.5 17V24.5H9.5V17Q9.5 7 16 .8Z'],['r','M16 .8Q19.8 4.4 21.4 8.5H10.6Q12.2 4.4 16 .8Z'],['b',disc(16,14.5,3)]],
+  frame:[['y','M3 5H29V27H3Z'],['b','M6 8H26V24H6Z'],['y',disc(21,12.5,2)],['g','M6 24V20L12 14L18 20L21 17.5L26 22V24Z']],
+  book:[['r','M2 7Q10 4.5 16 9V28Q10 23.5 2 26Z'],['o','M30 7Q22 4.5 16 9V28Q22 23.5 30 26Z'],['c','M4 9Q10 7.5 15 11V25Q10 21.5 4 23ZM28 9Q22 7.5 17 11V25Q22 21.5 28 23Z']],
+  hat:[['k','M8.5 18Q9.5 5.5 16 8.5Q22.5 5.5 23.5 18Z'],['r','M8.4 15.5H23.6V18.5H8.4Z'],['k','M2.5 17.5Q16 23 29.5 17.5Q28 25 16 25Q4 25 2.5 17.5Z']],
+  cap:[['k','M8 15V23Q16 28.5 24 23V15Z'],['b','M16 5L31 12.5L16 20L1 12.5Z'],['y','M15.5 12L27 14.5V22h-1.6V15.8L15.2 13.4Z'+disc(26.2,23,1.6)]],
+  flag:[['s','M7 2.5h1.9V30H7Z'],['c','M8.9 4H27V17H8.9Z'],['r','M8.9 4H27V6H8.9ZM8.9 8H27V10H8.9ZM8.9 12H27V14H8.9Z'],['b','M8.9 4H17V11H8.9Z'],['h','M2 28.5H14V31H2Z']],
+  plane:[['c','M16 1Q18.7 4 18.7 10L30 18V21L18.7 17.6V25L22.6 28.4V30.6L16 28.6L9.4 30.6V28.4L13.3 25V17.6L2 21V18L13.3 10Q13.3 4 16 1Z'],['b','M14.4 5.8Q16 4.4 17.6 5.8L17.2 8H14.8Z']],
+  wheel:[['k','M15.2 15L8 30H10.4L16 18L21.6 30H24L16.8 15Z'],['b',disc(16,14,11.2)+disc(16,14,9.6)],['c','M15.5 4h1v20h-1ZM6 13.5h20v1H6Z'],['r',disc(16,3,2)+disc(16,25,2)],['y',disc(5,14,2)+disc(27,14,2)],['p',disc(8.2,6.2,2)+disc(23.8,6.2,2)+disc(8.2,21.8,2)+disc(23.8,21.8,2)]],
+  bag:[['s','M10 12V8.5a6 6 0 0 1 12 0V12H19.8V8.5a3.8 3.8 0 0 0-7.6 0V12Z'],['p','M5 11H27L28.5 29H3.5Z'],['q','M5 11H27L27.3 14H4.7Z']],
+  home:[['c','M6 14H26V29H6Z'],['r','M16 3L30 15H2Z'],['b','M8.5 18H13V22.5H8.5ZM19 18H23.5V22.5H19Z'],['d','M14 29V23.5H18V29Z']],
+  lily:[['h','M1 23a15 6 0 1 0 30 0a15 6 0 1 0-30 0Z'],['q','M16 24Q3 22 4 11Q12 12 16 24ZM16 24Q29 22 28 11Q20 12 16 24Z'],['p','M16 24Q7 15 11 6Q16 10 16 24ZM16 24Q25 15 21 6Q16 10 16 24Z'],['w','M16 24Q11.5 13 16 5Q20.5 13 16 24Z']],
+  star:[['y','M16 2L20 11.6L30.4 12.5L22.5 19.3L24.9 29.4L16 24L7.1 29.4L9.5 19.3L1.6 12.5L12 11.6Z']],
+}).map(([k,v])=>[k,v.map(([c,d])=>[INK[c],new Path2D(d)])]));
+function paint(g,name,x,y,size){ // a dark edge keeps each drawing clear of the streets behind it
+  g.save();g.translate(x-size/2,y-size/2);g.scale(size/32,size/32);g.lineJoin='round';
+  g.strokeStyle=T.edge;g.lineWidth=T.edgeW;ART[name].forEach(([,p])=>g.stroke(p));
+  ART[name].forEach(([c,p])=>{g.fillStyle=c;g.fill(p,name==='wheel'?'evenodd':'nonzero');if(T.misprint){g.strokeStyle=T.misprint;g.lineWidth=.9;g.save();g.translate(1,.8);g.stroke(p);g.restore()}if(T.engrave){g.strokeStyle=T.engrave;g.lineWidth=.75;g.stroke(p)}});g.restore();
+}
+
+// ── Trains, drawn car by car so they bend along the track ─────────
+map.createPane('trains').style.cssText+='z-index:640;pointer-events:none';
+const tcv=map.getPane('trains').appendChild(document.createElement('canvas')),tx=tcv.getContext('2d');
+let origin=null,tdpr=1,carL=15,carW=10,mpp=15;
+function trainStage(){
+  const s=map.getSize();if(!s.x)return;const px=Math.round(s.x*.3),py=Math.round(s.y*.3),z=map.getZoom(),W=s.x+2*px,H=s.y+2*py;
+  tdpr=Math.min(devicePixelRatio||1,2);tcv.width=W*tdpr;tcv.height=H*tdpr;tcv.style.width=W+'px';tcv.style.height=H+'px';
+  origin=map.containerPointToLayerPoint([-px,-py]);L.DomUtil.setPosition(tcv,origin);
+  PATHS.forEach(p=>p.lp=p.xy.map(c=>{const q=map.latLngToLayerPoint(c);return[q.x-origin.x,q.y-origin.y]}));
+  [carL,carW]=z<=10?[6,5]:z<=11?[8,6.5]:z<=12?[11,8.5]:z<=13?[15,11]:z<=14?[20,14]:[26,17];if(T.carScale){carL*=T.carScale;carW*=T.carScale}
+  mpp=156543*Math.cos(38.9*Math.PI/180)/2**z;tcv.style.opacity=1;drawTrains();
+}
+function spot(p,d){
+  d=Math.max(0,Math.min(p.len,d));let lo=0,hi=p.dist.length-1;while(hi-lo>1){const m=lo+hi>>1;p.dist[m]<=d?lo=m:hi=m}
+  const f=(d-p.dist[lo])/(p.dist[hi]-p.dist[lo]||1),a=p.lp[lo],b=p.lp[hi];return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f];
+}
+function carShape(l,w,nose,tail){ // side view, driving toward +x
+  const x=l/2,t=-w/2,b=w*.36,r=w*.2;tx.beginPath();
+  tx.moveTo(-x+(tail?w*.34:r),t);
+  if(nose){tx.lineTo(x-w*.42,t);tx.quadraticCurveTo(x-w*.05,t+w*.08,x,b-w*.3)}else{tx.lineTo(x-r,t);tx.quadraticCurveTo(x,t,x,t+r)}
+  tx.lineTo(x,b-r*.6);tx.quadraticCurveTo(x,b,x-r,b);tx.lineTo(-x+r,b);tx.quadraticCurveTo(-x,b,-x,b-r*.6);
+  if(tail)tx.quadraticCurveTo(-x+w*.03,t+w*.1,-x+w*.34,t);else{tx.lineTo(-x,t+r);tx.quadraticCurveTo(-x,t,-x+r,t)}
+  tx.closePath();
+}
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function drawTrains(){
+  if(!origin)return;
+  const W=tcv.width/tdpr,H=tcv.height/tdpr,l=carL,w=carW,step=(l+1.6)*mpp,z=map.getZoom(),beat=calm?.5:(Math.sin(performance.now()/190)+1)/2;
+  tx.setTransform(tdpr,0,0,tdpr,0,0);tx.clearRect(0,0,W,H);
+  const list=[...trains.values()].filter(t=>visible[t.line]).sort((a,b)=>(alerts[a.id]?1:0)-(alerts[b.id]?1:0));
+  for(const t of list){
+    const n=z<=11?2:z>=14&&t.cars>=8?4:3,s=t.dir?1:-1,half=n*step/2,mid=Math.max(half,Math.min(t.path.len-half,t.shown)),c0=spot(t.path,mid);
+    if(c0[0]<-80||c0[1]<-80||c0[0]>W+80||c0[1]>H+80)continue;
+    const color=LINES[t.line].shade[t.dir],pale=inkOn(color)!=='#fff',ring={'alert-red':'255,60,60','alert-yellow':'255,215,0'}[alerts[t.id]?.cls],cars=[];
+    for(let i=0;i<n;i++){
+      const c=mid+s*((n-1)/2-i)*step,a=spot(t.path,c+s*l*mpp*.42),b=spot(t.path,c-s*l*mpp*.42),g=Math.atan2(a[1]-b[1],a[0]-b[0]);
+      cars.push({x:(a[0]+b[0])/2-Math.sin(g)*2,y:(a[1]+b[1])/2+Math.cos(g)*2,g,nose:!i,tail:i===n-1}); // each direction keeps to its right
+    }
+    const each=f=>{for(const c of cars){tx.save();tx.translate(c.x,c.y);tx.rotate(c.g);if(Math.cos(c.g)<-.01)tx.scale(1,-1);f(c);tx.restore()}};
+    if(T.car){T.car(each,l,w,color,ring,beat,z);continue}
+    if(z>=12)each(c=>{if(!c.nose)return;const r=w*2.3,h=tx.createLinearGradient(l/2,0,l/2+r,0);h.addColorStop(0,'rgba(255,240,180,.6)');h.addColorStop(1,'rgba(255,240,180,0)');tx.fillStyle=h;tx.beginPath();tx.moveTo(l/2-1,w*.05);tx.lineTo(l/2+r,-w*.55);tx.lineTo(l/2+r,w*.75);tx.lineTo(l/2-1,w*.3);tx.fill()});
+    each(c=>{carShape(l,w,c.nose,c.tail);tx.lineJoin='round';if(ring){tx.strokeStyle=`rgba(${ring},.35)`;tx.lineWidth=8+beat*6;tx.stroke();tx.strokeStyle=`rgb(${ring})`;tx.lineWidth=5+beat;tx.stroke()}else{tx.strokeStyle='#000';tx.lineWidth=3;tx.stroke()}});
+    each(c=>{
+      tx.fillStyle='#8d8797';for(const q of[-.27,.27]){tx.beginPath();tx.arc(l*q,w*.4,w*.13,0,7);tx.fill()}
+      carShape(l,w,c.nose,c.tail);tx.fillStyle=color;tx.fill();
+      tx.fillStyle=pale?'rgba(0,0,0,.28)':'rgba(255,255,255,.38)';tx.fillRect(-l/2+w*.06,w*.1,l-w*.12,w*.1);
+      const lit=pale?'#27304d':'#ffe9a8',a=-l/2+w*(c.tail?.36:.16),b=l/2-w*(c.nose?.5:.16),k=z>=14?4:z>=12?3:2,u=(b-a)/k;
+      tx.fillStyle=lit;for(let i=0;i<k;i++)tx.fillRect(a+u*i+u*.12,-w*.32,u*.76,w*.29);
+      if(c.nose){tx.fillStyle=pale?'#27304d':'#d8f2ff';tx.beginPath();tx.moveTo(l/2-w*.4,-w*.34);tx.lineTo(l/2-w*.26,-w*.34);tx.quadraticCurveTo(l/2-w*.1,-w*.26,l/2-w*.06,-w*.02);tx.lineTo(l/2-w*.4,-w*.02);tx.fill();
+        tx.fillStyle='#fffbe0';tx.beginPath();tx.arc(l/2-w*.09,w*.17,w*.11,0,7);tx.fill()}
+      if(c.tail){tx.fillStyle='#ff4d4d';tx.beginPath();tx.arc(-l/2+w*.08,w*.17,w*.09,0,7);tx.fill()}
+    });
+  }
+}
+map.on('zoomstart',()=>{tcv.style.opacity=0;lc.style.opacity=0;dc.style.opacity=0});
