@@ -1953,7 +1953,8 @@ function drawLabels(){
 }
 map.on('zoomend',styleRoads);
 map.on('moveend resize',()=>{drawLabels();lc.style.opacity=dc.style.opacity=1;trainStage()});
-document.fonts?.ready.then(()=>drawLabels());
+// the canvas can't ask for a web font until its style sheet is in, so fetch them once the page has loaded, then redraw
+addEventListener('load',()=>Promise.allSettled([T.station.font(14,true),T.station.font(14,false),T.sight.font(13),T.area.font(14),T.water.font,T.street.font(12)].map(f=>document.fonts.load(f))).then(()=>drawLabels()));
 for(const[k,name]of[['stations','Station names'],['areas','Neighborhoods'],['sights','Attractions'],['streets','Large streets']]){
   const b=document.createElement('button');b.className='line-row';b.setAttribute('aria-pressed',labelsOn[k]);
   b.innerHTML=`<span class="line-lbl">${name}</span><span class="tog"></span>`;
