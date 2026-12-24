@@ -1,8 +1,8 @@
 // ── Planes overhead, off until switched on ────────────────────────
 // Volunteer receivers, open data for personal use with credit. A page can't read them directly,
 // so they come through relay/worker.js. Until its address is filled in here, there is no Planes switch.
-const RELAY='';
-const SOURCES={'adsb.fi':'https://adsb.fi','adsb.lol':'https://adsb.lol'};
+const RELAY='https://metro-planes.jj-willis11.workers.dev/';
+const SOURCES={'adsb.fi':'https://adsb.fi','adsb.lol':'https://adsb.lol','airplanes.live':'https://airplanes.live'};
 let planesOn=!!RELAY&&store.get('planes',false),skyTimer=0,skyMoves=0,skyBusy=false,skyCredit='';
 const planes=new Map();
 map.createPane('planes').style.zIndex=660;
@@ -54,7 +54,7 @@ async function pollSky(){
     }catch{if(planesOn){creditSky();if([...planes.values()].every(p=>Date.now()-p.heard>60000))takePlanes([]);showPlanes('No plane data')}}
     skyBusy=false;
   }
-  if(planesOn)skyTimer=setTimeout(pollSky,6000);
+  if(planesOn)skyTimer=setTimeout(pollSky,10000);
 }
 const planeBtn=L.DomUtil.create('button','lock-btn plane-btn');
 const Planes=RELAY&&L.Control.extend({options:{position:'bottomright'},onAdd(){L.DomEvent.disableClickPropagation(planeBtn);return planeBtn}});if(RELAY)map.addControl(new Planes());
