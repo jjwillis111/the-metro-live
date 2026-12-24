@@ -1,10 +1,10 @@
 // ── The four maps. LOOK and NIGHT are set in the page head, before anything is drawn. ──
-const FAMOUS=new Set(['White House','US Capitol','Washington Monument','Lincoln Memorial','National Zoo','Chinatown','National Cathedral','Arlington Cemetery']);
+const FAMOUS=new Set(['White House','US Capitol','Washington Monument','Lincoln Memorial','National Zoo','Chinatown','National Cathedral','Arlington Cemetery','Union Station']);
 const KNOWN=new Set(['Georgetown','Dupont Circle','Adams Morgan','Capitol Hill','H Street','Anacostia','Petworth','Brookland','Arlington','Alexandria','Old Town']);
 const GRAND=/^(Connecticut|Massachusetts|Pennsylvania|Wisconsin|Georgia|New York|Rhode Island|Constitution) Ave$|^(16th|14th|K|North Capitol) St$/;
 const MALL=/^(Independence|Maryland|Virginia) Ave$|^(7th|17th|East Capitol) St$/; // the few extra streets worth drawing up close
 const DOWNTOWN=new Set(['Foggy Bottom','Downtown','Penn Quarter','Navy Yard','Southwest','Logan Circle','Shaw']);
-const sightZoom=s=>FAMOUS.has(s[0])?12:s[0]==='Jefferson Memorial'||s[0]==='Kennedy Center'||s[0]==='Union Station'?14:s[4]>=14?s[4]+.5:14;
+const sightZoom=s=>FAMOUS.has(s[0])?12:s[0]==='Jefferson Memorial'||s[0]==='Kennedy Center'?14:s[4]>=14?s[4]+.5:14;
 const LOOKS=[['modern','Modern','Black and calm'],['pictorial','Pictorial','In the style of 1926'],['survey','Survey','In the style of 1801'],['fifties','Road map','In the style of the 1950s']];
 const F='Fredoka,"Trebuchet MS",sans-serif',FELL='"IM Fell English",Georgia,serif',CAPS='"IM Fell English SC",Georgia,serif',GOUDY='"Sorts Mill Goudy",Georgia,serif',ROMAN='Cinzel,Georgia,serif',JOST='Jost,"Century Gothic",Futura,sans-serif',SCRIPT='Yellowtail,"Brush Script MT",cursive';
 const pick=(day,night)=>NIGHT?night:day;
@@ -112,7 +112,7 @@ function streamliner(each,l,w,color,ring,beat,z){
   tx.lineJoin='round';
   if(z>=12)each(c=>{if(!c.nose)return;tx.strokeStyle=pick('rgba(57,65,74,.35)','rgba(255,240,200,.35)');tx.lineWidth=1.2;tx.beginPath();for(const y of[-.36,-.05,.24]){tx.moveTo(-l*.5-w*.2,w*y);tx.lineTo(-l*.5-w*.2,w*y)}tx.stroke();
     const r=w*1.9,h=tx.createLinearGradient(l/2,0,l/2+r,0);h.addColorStop(0,'rgba(255,214,90,.75)');h.addColorStop(1,'rgba(255,214,90,0)');tx.fillStyle=h;tx.beginPath();tx.moveTo(l/2,-w*.05);tx.lineTo(l/2+r,-w*.5);tx.lineTo(l/2+r,w*.5);tx.lineTo(l/2,w*.15);tx.fill()});
-  each(c=>{shape(c);if(ring){tx.strokeStyle=`rgba(${ring},.4)`;tx.lineWidth=8+beat*6;tx.stroke();tx.strokeStyle=`rgb(${ring})`;tx.lineWidth=5+beat;tx.stroke()}else{tx.strokeStyle=pick('#fffaf0','#000');tx.lineWidth=4;tx.stroke()}});
+  each(c=>{shape(c);if(ring){tx.strokeStyle=`rgba(${ring},.4)`;tx.lineWidth=8+beat*6;tx.stroke();tx.strokeStyle=`rgb(${ring})`;tx.lineWidth=5+beat;tx.stroke()}else{tx.strokeStyle=ink;tx.lineWidth=2.2;tx.stroke()}});
   each(c=>{
     tx.fillStyle=ink;for(const q of[-.28,.28]){tx.beginPath();tx.arc(l*q,w*.36,w*.12,0,7);tx.fill()}
     shape(c);tx.fillStyle=color;tx.fill();tx.strokeStyle=ink;tx.lineWidth=.9;tx.stroke();

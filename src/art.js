@@ -84,11 +84,10 @@ function drawTrains(){
       cars.push({x:(a[0]+b[0])/2-Math.sin(g)*side,y:(a[1]+b[1])/2+Math.cos(g)*side,g,nose:!i,tail:i===n-1}); // each direction keeps to its right
     }
     if(z>=13.5&&labelsOn.letters)tags.push([t.line,cars[1],w,color]);
-    { // a dark-edged white plate under each train lifts it off any of the four maps
-      const pad=c=>{const d=l*.36;return[[c.x+Math.cos(c.g)*d,c.y+Math.sin(c.g)*d],[c.x-Math.cos(c.g)*d,c.y-Math.sin(c.g)*d]]},q=cars.flatMap(pad);
-      tx.lineCap=tx.lineJoin='round';tx.beginPath();q.forEach((p,i)=>i?tx.lineTo(...p):tx.moveTo(...p));
-      tx.strokeStyle=NIGHT||LOOK==='modern'?'#000':'#1b120b';tx.lineWidth=w*1.28+(z>=13?5:3);tx.stroke();
-      tx.strokeStyle=NIGHT||LOOK==='modern'?'#f4f1fa':'#fff';tx.lineWidth=w*1.28+(z>=13?1:0);tx.stroke();
+    { // a soft shadow under each train by day; on the black maps, a glow in its line's colour
+      const dark=NIGHT||LOOK==='modern',pad=c=>{const d=l*.34;return[[c.x+Math.cos(c.g)*d,c.y+Math.sin(c.g)*d],[c.x-Math.cos(c.g)*d,c.y-Math.sin(c.g)*d]]},q=cars.flatMap(pad);
+      tx.save();tx.lineCap=tx.lineJoin='round';if(!dark)tx.translate(w*.12,w*.24);tx.beginPath();q.forEach((p,i)=>i?tx.lineTo(...p):tx.moveTo(...p));
+      tx.strokeStyle=dark?color:'#140c06';for(const[grow,a]of[[1.1,.09],[.75,.13],[.45,.19],[.18,.27]]){tx.globalAlpha=dark?a*1.25:a;tx.lineWidth=w*(.85+grow);tx.stroke()}tx.restore();
     }
     const each=f=>{for(const c of cars){tx.save();tx.translate(c.x,c.y);tx.rotate(c.g);if(Math.cos(c.g)<-.01)tx.scale(1,-1);f(c);tx.restore()}};
     if(T.car){T.car(each,l,w,color,ring,beat,z);continue}
@@ -109,6 +108,6 @@ function drawTrains(){
   const h=z>=15?17:15,shown=[];tx.font=`700 ${h*.68}px Arial,Helvetica,sans-serif`;tx.textAlign='center';tx.textBaseline='middle';
   for(const[l,c,w]of tags){const steep=Math.abs(Math.sin(c.g))>.7,x=c.x+(steep?w*.62+13:0),y=c.y-(steep?0:w*.62+h*.62);
     if(shown.some(q=>Math.abs(q[0]-x)<24&&Math.abs(q[1]-y)<h+1))continue;shown.push([x,y]);
-    tx.beginPath();tx.roundRect(x-11,y-h/2,22,h,h/2);tx.fillStyle=LINES[l].line;tx.fill();tx.strokeStyle=T.halo==='#000'?'#fff':'#22160d';tx.lineWidth=1.2;tx.stroke();tx.fillStyle=inkOn(LINES[l].line);tx.fillText(l,x,y+.5)}
+    tx.beginPath();tx.roundRect(x-11,y-h/2,22,h,h/2);tx.fillStyle=LINES[l].line;tx.fill();tx.strokeStyle='rgba(10,6,4,.75)';tx.lineWidth=1.2;tx.stroke();tx.fillStyle=inkOn(LINES[l].line);tx.fillText(l,x,y+.5)}
 }
 map.on('zoomstart',()=>{tcv.style.opacity=0;lc.style.opacity=0;dc.style.opacity=0});
