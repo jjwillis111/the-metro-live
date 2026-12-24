@@ -35,7 +35,7 @@ const BIG=Object.fromEntries(Object.entries({
       ['r',flags.map(x=>box(x+.45,x===50?14:22,9,6)).join('')],['b',flags.map(x=>box(x+.45,x===50?14:22,3.800,3)).join('')],
       ['s',box(36,89,28,5)],['b',box(38,90,24,2)],['w','M47.500 90V74L50 70L52.500 74V90Z'+disc(50,68,2,2.400)]];
   })(),
-  umarket:[ // the Union Market rooftop sign: tall white letters on an open steel frame
+  umarket:[ // the Union Market rooftop sign: tall letters on an open steel frame
     ['s',box(0,91,100,4)],['c',box(3,68,94,24)],['s',box(1,66,98,4)],['d',row(10,90,7,76,7,9)],['o',row(10,90,7,73.500,10,3)],
     ['k',row(4,96,9,14,1.200,52)+box(3,34,94,1.200)+box(3,63,94,1.500)]],
   castle:[lawn,['r',box(8,62,84,28)],['t',box(8,59,84,4)+row(11,89,14,56,3,4)],['r',box(24,34,13,56)+box(56,22,14,68)+box(80,46,10,44)+box(6,50,10,40)],['t','M22 34L30.500 14L39 34ZM54 22L63 4L72 22ZM79 46L85 34L91 46ZM5 50L11 40L17 50Z'],['y',arches(30.500,30.500,1,42,4,10)+arches(63,63,1,30,4.500,11)+arches(63,63,1,50,4.500,11)+arches(43,51,2,68,4,12)+arches(74,74,1,68,4,12)+arches(20,20,1,68,4,12)],['d',arch(58.500,76,9,14)]],
@@ -50,7 +50,7 @@ function paintBig(g,name,x,y,size){
   g.strokeStyle=T.edge;g.lineWidth=5/u;shapes.forEach(([,p])=>g.stroke(p));
   const line=T.engrave||T.misprint||'rgba(20,12,30,.55)';
   shapes.forEach(([c,p])=>{g.fillStyle=c;g.fill(p);g.save();if(T.misprint)g.translate(1/u,.8/u);g.strokeStyle=line;g.lineWidth=.8/u;g.stroke(p);g.restore()});
-  if(name==='umarket'){g.font='700 27px Oswald,"Arial Narrow","Roboto Condensed",sans-serif';g.textAlign='center';g.textBaseline='alphabetic';g.strokeStyle='#14100e';g.fillStyle='#fff';g.lineWidth=5;
+  if(name==='umarket'){g.font='700 27px Oswald,"Arial Narrow","Roboto Condensed",sans-serif';g.textAlign='center';g.textBaseline='alphabetic';g.strokeStyle=INK.c;g.fillStyle=INK.r;g.lineWidth=4;
     for(const[t,b]of[['UNION',36],['MARKET',63]]){g.strokeText(t,50,b,92);g.fillText(t,50,b,92)}}
   g.restore();
 }

@@ -932,6 +932,7 @@ html.paper .near .stop-dot{width:15px;height:15px;}html.paper .near .stop-dot.xf
 @media(min-width:761px){html.pictorial .near .title-block{width:176px;}html.survey .near .title-block{width:216px;}html.fifties .near .title-block{width:190px;}}
 .plane{background:none;border:0;}.plane svg{display:block;filter:drop-shadow(2px 4px 3px rgba(20,12,6,.45));}
 html:not(.paper) .plane svg{filter:drop-shadow(0 0 4px rgba(53,224,208,.8));}
+.plane b{position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font:600 10px/1.1 var(--f-body);color:var(--txt);text-shadow:0 0 3px var(--surf),0 0 3px var(--surf),0 0 2px var(--surf);}
 .leaflet-bottom.leaflet-right .plane-btn{font-variant-numeric:tabular-nums;}
 .shade{display:inline-block;width:10px;height:10px;margin-right:3px;border-radius:2px;border:1px solid rgba(128,128,128,.7);vertical-align:-1px;}.dir-lbl .shade:last-of-type{margin-right:6px;}
 /* saved places */
@@ -1968,7 +1969,7 @@ const BIG=Object.fromEntries(Object.entries({
       ['r',flags.map(x=>box(x+.45,x===50?14:22,9,6)).join('')],['b',flags.map(x=>box(x+.45,x===50?14:22,3.800,3)).join('')],
       ['s',box(36,89,28,5)],['b',box(38,90,24,2)],['w','M47.500 90V74L50 70L52.500 74V90Z'+disc(50,68,2,2.400)]];
   })(),
-  umarket:[ // the Union Market rooftop sign: tall white letters on an open steel frame
+  umarket:[ // the Union Market rooftop sign: tall letters on an open steel frame
     ['s',box(0,91,100,4)],['c',box(3,68,94,24)],['s',box(1,66,98,4)],['d',row(10,90,7,76,7,9)],['o',row(10,90,7,73.500,10,3)],
     ['k',row(4,96,9,14,1.200,52)+box(3,34,94,1.200)+box(3,63,94,1.500)]],
   castle:[lawn,['r',box(8,62,84,28)],['t',box(8,59,84,4)+row(11,89,14,56,3,4)],['r',box(24,34,13,56)+box(56,22,14,68)+box(80,46,10,44)+box(6,50,10,40)],['t','M22 34L30.500 14L39 34ZM54 22L63 4L72 22ZM79 46L85 34L91 46ZM5 50L11 40L17 50Z'],['y',arches(30.500,30.500,1,42,4,10)+arches(63,63,1,30,4.500,11)+arches(63,63,1,50,4.500,11)+arches(43,51,2,68,4,12)+arches(74,74,1,68,4,12)+arches(20,20,1,68,4,12)],['d',arch(58.500,76,9,14)]],
@@ -1983,7 +1984,7 @@ function paintBig(g,name,x,y,size){
   g.strokeStyle=T.edge;g.lineWidth=5/u;shapes.forEach(([,p])=>g.stroke(p));
   const line=T.engrave||T.misprint||'rgba(20,12,30,.55)';
   shapes.forEach(([c,p])=>{g.fillStyle=c;g.fill(p);g.save();if(T.misprint)g.translate(1/u,.8/u);g.strokeStyle=line;g.lineWidth=.8/u;g.stroke(p);g.restore()});
-  if(name==='umarket'){g.font='700 27px Oswald,"Arial Narrow","Roboto Condensed",sans-serif';g.textAlign='center';g.textBaseline='alphabetic';g.strokeStyle='#14100e';g.fillStyle='#fff';g.lineWidth=5;
+  if(name==='umarket'){g.font='700 27px Oswald,"Arial Narrow","Roboto Condensed",sans-serif';g.textAlign='center';g.textBaseline='alphabetic';g.strokeStyle=INK.c;g.fillStyle=INK.r;g.lineWidth=4;
     for(const[t,b]of[['UNION',36],['MARKET',63]]){g.strokeText(t,50,b,92);g.fillText(t,50,b,92)}}
   g.restore();
 }
@@ -2202,11 +2203,15 @@ const farSize=(s,z)=>Math.max(T.icon(z),z<12?26:z<13?34:42)*(TOP.has(s[0])?1.1:1
 map.createPane('labels').style.cssText+='z-index:450;pointer-events:none';
 const lc=map.getPane('labels').appendChild(document.createElement('canvas')),lx=lc.getContext('2d');
 let placed={};
+// Union Station goes under the Metro lines, so the Red Line runs through it
+map.createPane('under').style.cssText+='z-index:385;pointer-events:none';
+const uc=map.getPane('under').appendChild(document.createElement('canvas')),ux=uc.getContext('2d');
 function drawLabels(){
   const size=map.getSize(),z=map.getZoom(),px=Math.round(size.x*.35),py=Math.round(size.y*.35),W=size.x+2*px,H=size.y+2*py,dpr=Math.min(devicePixelRatio||1,2);
   if(!size.x)return;
   lc.width=W*dpr;lc.height=H*dpr;lc.style.width=W+'px';lc.style.height=H+'px';
   const o=map.containerPointToLayerPoint([-px,-py]);L.DomUtil.setPosition(lc,o);L.DomUtil.setPosition(dc,o);
+  uc.width=W*dpr;uc.height=H*dpr;uc.style.width=W+'px';uc.style.height=H+'px';L.DomUtil.setPosition(uc,o);ux.setTransform(dpr,0,0,dpr,0,0);
   lx.setTransform(dpr,0,0,dpr,0,0);lx.textBaseline='middle';lx.lineJoin='round';
   const at=(a,b)=>{const p=map.latLngToContainerPoint([a,b]);return[p.x+px,p.y+py]};
   drawDecor(W,H,dpr,at);
@@ -2250,11 +2255,14 @@ function drawLabels(){
     const fs=T.sight.size(z)*big$*(near&&icon>60?1.12:1);lx.font=T.sight.font(fs);
     if(!beside(o.s[0],x,y,r+(near?1:T.ribbon?9:5),fs,T.sight.color,o.held?1e6:26,T.ribbon,false,near)&&!o.held)return;
     mark(x-r,y-r,x+r,y+r,2);placed.sights++;
-    BIG[o.s[1]]&&(icon>=30||!ART[o.s[1]])?paintBig(lx,o.s[1],x,y,icon):paint(lx,ART[o.s[1]]?o.s[1]:'museum',x,y,icon);
+    const g=o.s[0]==='Union Station'?ux:lx;
+    BIG[o.s[1]]&&(icon>=30||!ART[o.s[1]])?paintBig(g,o.s[1],x,y,icon):paint(g,ART[o.s[1]]?o.s[1]:'museum',x,y,icon);
   };
   // the best-known sights hold their spot before any station name is placed
   const hold=()=>{for(const o of sights)if(near?TOP.has(o.s[0]):T.sightZoom(o.s)<=12){const r=big(o)/2; // further out they may step aside to stay on the map
-    if(settle(o,r*.92)){mark(o.p[0]-r*.92,o.p[1]-r*.92,o.p[0]+r*.92,o.p[1]+r*.92,2);o.held=true}}};
+    // Union Station never steps aside: it stands on its Metro stop, with the stop by its doors
+    const pinned=o.s[0]==='Union Station';if(pinned){const p=at(38.89772,-77.00674);o.p=[p[0],p[1]-r*.4]}
+    if(pinned||settle(o,r*.92)){mark(o.p[0]-r*.92,o.p[1]-r*.92,o.p[0]+r*.92,o.p[1]+r*.92,2);o.held=true}}};
   const named=[];
   if(T.waters&&z>=14){const[x,y]=at(38.8848,-77.0385);mark(x-60,y-11,x+60,y+11,2)}
   // each district's sign takes the clearest spot nearest its bars
@@ -2353,14 +2361,53 @@ const PLANE_PATHS={ // top view, nose up, in a 32 box
 const PLANE_INK={modern:['#f2f6ff','#35e0d0'],pictorial:pick(['#3a2718','#fbf1d8'],['#e0c48e','#000']),survey:pick(['#2b1d14','#f1dcbc'],['#c79f72','#000']),fifties:pick(['#c8382a','#fff6df'],['#e8705c','#000'])}[LOOK];
 const planeKind=a=>a.category==='A7'?'copter':LOOK==='pictorial'||LOOK==='survey'?'prop':'jet';
 const planeSize=a=>({A1:22,A2:27,A4:38,A5:44,A7:29}[a.category]||34)*(map.getZoom()<12?.8:1)*(grounded(a)?.65:1);
-function planeIcon(p){
-  const s=Math.round(planeSize(p.a));
-  return L.divIcon({className:'plane',iconSize:[s,s],iconAnchor:[s/2,s/2],popupAnchor:[0,-s/2],
-    html:`<svg viewBox="0 0 32 32" width="${s}" height="${s}" style="transform:rotate(${Math.round(p.a.track??p.a.true_heading??0)}deg)"><path d="${PLANE_PATHS[planeKind(p.a)]}" fill="${PLANE_INK[0]}" stroke="${PLANE_INK[1]}" stroke-width="1.400" stroke-linejoin="round"/></svg>`});
+// Where a flight is from and going: the usual route for its flight number, from the open (CC0) list
+// that Virtual Radar Server users keep. Private, police and military flights aren't in it.
+const ROUTE_DATA='https://raw.githubusercontent.com/vradarserver/standing-data/main/',tables=new Map();
+const HOME={KDCA:'Reagan National',KIAD:'Dulles',KBWI:'BWI'};
+const csv=line=>(line.match(/("(?:[^"]|"")*"|[^,]*)(,|$)/g)||[]).map(f=>f.replace(/,$/,'').replace(/^"|"$/g,'').replace(/""/g,'"'));
+function table(path){
+  if(!tables.has(path))tables.set(path,fetch(ROUTE_DATA+path,{signal:AbortSignal.timeout(15000)}).then(async r=>{
+    if(r.status===404)return new Map();if(!r.ok)throw new Error(r.status);
+    return new Map((await r.text()).split(/\r?\n/).map(l=>[l.slice(0,l.indexOf(',')),l]));
+  }).catch(e=>{tables.delete(path);throw e}));
+  return tables.get(path);
 }
-function planeHtml(a){
+async function airport(code){
+  const row=(await table(`airports/schema-01/${code[0]}/${code.slice(0,2)}.csv`)).get(code);if(!row)return null;
+  const f=csv(row),iata=f[3]||code;
+  return{short:iata,name:HOME[code]||`${f[4]||f[1]} (${iata})`,ll:[+f[6],+f[7]]};
+}
+async function routeFor(flight,a){
+  const m=/^([A-Z]{3})0*(\d[0-9A-Z]*)$/.exec(flight);if(!m)return null;
+  const row=(await table(`routes/schema-01/${m[1][0]}/${m[1]}-all.csv`)).get(m[1]+m[2]);if(!row)return null;
+  const stops=(await Promise.all(csv(row)[4].split('-').map(airport))),here=[a.lat,a.lon],low=grounded(a)||a.alt_baro<10000;
+  // take the leg the plane is actually on; if none fits where it is, the list is out of date, so say nothing
+  let best=null,least=Infinity;
+  for(let i=1;i<stops.length;i++){
+    const from=stops[i-1],to=stops[i];if(!from||!to)continue;
+    const direct=metres(from.ll,to.ll),off=metres(from.ll,here)+metres(here,to.ll)-direct;
+    if(off<Math.max(120000,direct*.15)&&off<least&&(!low||metres(CORE,from.ll)<80000||metres(CORE,to.ll)<80000)){least=off;best={from,to}}
+  }
+  return best;
+}
+function findRoute(p){
+  const flight=(p.a.flight||'').trim();if(flight===p.flight)return;
+  p.flight=flight;p.route=undefined;
+  routeFor(flight,p.a).then(route=>{
+    if(p.flight!==flight||planes.get(p.a.hex)!==p)return;
+    p.route=route;p.marker.setIcon(planeIcon(p));if(p.marker.isPopupOpen())p.marker.getPopup().update();
+  }).catch(()=>{if(p.flight===flight)p.flight=undefined}); // try again on the next update
+}
+function planeIcon(p){
+  const s=Math.round(planeSize(p.a)),tag=p.route&&!grounded(p.a)&&map.getZoom()>=12?`<b>${esc(p.route.from.short)} › ${esc(p.route.to.short)}</b>`:'';
+  return L.divIcon({className:'plane',iconSize:[s,s],iconAnchor:[s/2,s/2],popupAnchor:[0,-s/2],
+    html:`<svg viewBox="0 0 32 32" width="${s}" height="${s}" style="transform:rotate(${Math.round(p.a.track??p.a.true_heading??0)}deg)"><path d="${PLANE_PATHS[planeKind(p.a)]}" fill="${PLANE_INK[0]}" stroke="${PLANE_INK[1]}" stroke-width="1.400" stroke-linejoin="round"/></svg>${tag}`});
+}
+function planeHtml(p){
+  const a=p.a;
   const row=(k,v)=>`<div class="popup-row"><span>${k}</span><span>${esc(String(v))}</span></div>`,climb=a.baro_rate>200?', climbing':a.baro_rate<-200?', descending':'';
-  return`<div class="popup-title">${esc((a.flight||'').trim()||a.r||'Aircraft')}</div>`+(a.desc||a.t?row('Aircraft',a.desc||a.t):'')+(a.r?row('Tail number',a.r):'')+
+  return`<div class="popup-title">${esc((a.flight||'').trim()||a.r||'Aircraft')}</div>`+(p.route?row('From',p.route.from.name)+row('To',p.route.to.name):p.route===null?row('Route','Not listed'):'')+(a.desc||a.t?row('Aircraft',a.desc||a.t):'')+(a.r?row('Tail number',a.r):'')+
     (grounded(a)?row('Altitude','On the ground'):'')+(Number.isFinite(a.alt_baro)?row('Altitude',a.alt_baro.toLocaleString()+' ft'+climb):'')+(a.gs?row('Speed',Math.round(a.gs*1.15078)+' mph'):'');
 }
 function planeAt(p){ // carry it forward along its heading since it was last heard
@@ -2373,8 +2420,9 @@ function takePlanes(list){
     if(!a.hex||!Number.isFinite(a.lat)||!Number.isFinite(a.lon)||a.seen_pos>(grounded(a)?60:30)||/^C/.test(a.category||'')||!wanted(a))continue;
     seen.add(a.hex);let p=planes.get(a.hex);const fresh=!p;if(fresh)planes.set(a.hex,p={});
     p.a=a;p.heard=Date.now()-(a.seen_pos||0)*1000;
-    if(fresh)p.marker=L.marker(planeAt(p),{pane:'planes',icon:planeIcon(p),alt:'Plane'}).bindPopup(()=>planeHtml(p.a),{autoPan:false}).addTo(map);
+    if(fresh)p.marker=L.marker(planeAt(p),{pane:'planes',icon:planeIcon(p),alt:'Plane'}).bindPopup(()=>planeHtml(p),{autoPan:false}).addTo(map);
     else{p.marker.setLatLng(planeAt(p));p.marker.setIcon(planeIcon(p));if(p.marker.isPopupOpen())p.marker.getPopup().update()}
+    findRoute(p);
   }
   for(const[k,p]of planes)if(!seen.has(k)){p.marker.remove();planes.delete(k)}
 }

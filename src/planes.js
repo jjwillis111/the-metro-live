@@ -17,14 +17,53 @@ const PLANE_PATHS={ // top view, nose up, in a 32 box
 const PLANE_INK={modern:['#f2f6ff','#35e0d0'],pictorial:pick(['#3a2718','#fbf1d8'],['#e0c48e','#000']),survey:pick(['#2b1d14','#f1dcbc'],['#c79f72','#000']),fifties:pick(['#c8382a','#fff6df'],['#e8705c','#000'])}[LOOK];
 const planeKind=a=>a.category==='A7'?'copter':LOOK==='pictorial'||LOOK==='survey'?'prop':'jet';
 const planeSize=a=>({A1:22,A2:27,A4:38,A5:44,A7:29}[a.category]||34)*(map.getZoom()<12?.8:1)*(grounded(a)?.65:1);
-function planeIcon(p){
-  const s=Math.round(planeSize(p.a));
-  return L.divIcon({className:'plane',iconSize:[s,s],iconAnchor:[s/2,s/2],popupAnchor:[0,-s/2],
-    html:`<svg viewBox="0 0 32 32" width="${s}" height="${s}" style="transform:rotate(${Math.round(p.a.track??p.a.true_heading??0)}deg)"><path d="${PLANE_PATHS[planeKind(p.a)]}" fill="${PLANE_INK[0]}" stroke="${PLANE_INK[1]}" stroke-width="1.400" stroke-linejoin="round"/></svg>`});
+// Where a flight is from and going: the usual route for its flight number, from the open (CC0) list
+// that Virtual Radar Server users keep. Private, police and military flights aren't in it.
+const ROUTE_DATA='https://raw.githubusercontent.com/vradarserver/standing-data/main/',tables=new Map();
+const HOME={KDCA:'Reagan National',KIAD:'Dulles',KBWI:'BWI'};
+const csv=line=>(line.match(/("(?:[^"]|"")*"|[^,]*)(,|$)/g)||[]).map(f=>f.replace(/,$/,'').replace(/^"|"$/g,'').replace(/""/g,'"'));
+function table(path){
+  if(!tables.has(path))tables.set(path,fetch(ROUTE_DATA+path,{signal:AbortSignal.timeout(15000)}).then(async r=>{
+    if(r.status===404)return new Map();if(!r.ok)throw new Error(r.status);
+    return new Map((await r.text()).split(/\r?\n/).map(l=>[l.slice(0,l.indexOf(',')),l]));
+  }).catch(e=>{tables.delete(path);throw e}));
+  return tables.get(path);
 }
-function planeHtml(a){
+async function airport(code){
+  const row=(await table(`airports/schema-01/${code[0]}/${code.slice(0,2)}.csv`)).get(code);if(!row)return null;
+  const f=csv(row),iata=f[3]||code;
+  return{short:iata,name:HOME[code]||`${f[4]||f[1]} (${iata})`,ll:[+f[6],+f[7]]};
+}
+async function routeFor(flight,a){
+  const m=/^([A-Z]{3})0*(\d[0-9A-Z]*)$/.exec(flight);if(!m)return null;
+  const row=(await table(`routes/schema-01/${m[1][0]}/${m[1]}-all.csv`)).get(m[1]+m[2]);if(!row)return null;
+  const stops=(await Promise.all(csv(row)[4].split('-').map(airport))),here=[a.lat,a.lon],low=grounded(a)||a.alt_baro<10000;
+  // take the leg the plane is actually on; if none fits where it is, the list is out of date, so say nothing
+  let best=null,least=Infinity;
+  for(let i=1;i<stops.length;i++){
+    const from=stops[i-1],to=stops[i];if(!from||!to)continue;
+    const direct=metres(from.ll,to.ll),off=metres(from.ll,here)+metres(here,to.ll)-direct;
+    if(off<Math.max(120000,direct*.15)&&off<least&&(!low||metres(CORE,from.ll)<80000||metres(CORE,to.ll)<80000)){least=off;best={from,to}}
+  }
+  return best;
+}
+function findRoute(p){
+  const flight=(p.a.flight||'').trim();if(flight===p.flight)return;
+  p.flight=flight;p.route=undefined;
+  routeFor(flight,p.a).then(route=>{
+    if(p.flight!==flight||planes.get(p.a.hex)!==p)return;
+    p.route=route;p.marker.setIcon(planeIcon(p));if(p.marker.isPopupOpen())p.marker.getPopup().update();
+  }).catch(()=>{if(p.flight===flight)p.flight=undefined}); // try again on the next update
+}
+function planeIcon(p){
+  const s=Math.round(planeSize(p.a)),tag=p.route&&!grounded(p.a)&&map.getZoom()>=12?`<b>${esc(p.route.from.short)} › ${esc(p.route.to.short)}</b>`:'';
+  return L.divIcon({className:'plane',iconSize:[s,s],iconAnchor:[s/2,s/2],popupAnchor:[0,-s/2],
+    html:`<svg viewBox="0 0 32 32" width="${s}" height="${s}" style="transform:rotate(${Math.round(p.a.track??p.a.true_heading??0)}deg)"><path d="${PLANE_PATHS[planeKind(p.a)]}" fill="${PLANE_INK[0]}" stroke="${PLANE_INK[1]}" stroke-width="1.400" stroke-linejoin="round"/></svg>${tag}`});
+}
+function planeHtml(p){
+  const a=p.a;
   const row=(k,v)=>`<div class="popup-row"><span>${k}</span><span>${esc(String(v))}</span></div>`,climb=a.baro_rate>200?', climbing':a.baro_rate<-200?', descending':'';
-  return`<div class="popup-title">${esc((a.flight||'').trim()||a.r||'Aircraft')}</div>`+(a.desc||a.t?row('Aircraft',a.desc||a.t):'')+(a.r?row('Tail number',a.r):'')+
+  return`<div class="popup-title">${esc((a.flight||'').trim()||a.r||'Aircraft')}</div>`+(p.route?row('From',p.route.from.name)+row('To',p.route.to.name):p.route===null?row('Route','Not listed'):'')+(a.desc||a.t?row('Aircraft',a.desc||a.t):'')+(a.r?row('Tail number',a.r):'')+
     (grounded(a)?row('Altitude','On the ground'):'')+(Number.isFinite(a.alt_baro)?row('Altitude',a.alt_baro.toLocaleString()+' ft'+climb):'')+(a.gs?row('Speed',Math.round(a.gs*1.15078)+' mph'):'');
 }
 function planeAt(p){ // carry it forward along its heading since it was last heard
@@ -37,8 +76,9 @@ function takePlanes(list){
     if(!a.hex||!Number.isFinite(a.lat)||!Number.isFinite(a.lon)||a.seen_pos>(grounded(a)?60:30)||/^C/.test(a.category||'')||!wanted(a))continue;
     seen.add(a.hex);let p=planes.get(a.hex);const fresh=!p;if(fresh)planes.set(a.hex,p={});
     p.a=a;p.heard=Date.now()-(a.seen_pos||0)*1000;
-    if(fresh)p.marker=L.marker(planeAt(p),{pane:'planes',icon:planeIcon(p),alt:'Plane'}).bindPopup(()=>planeHtml(p.a),{autoPan:false}).addTo(map);
+    if(fresh)p.marker=L.marker(planeAt(p),{pane:'planes',icon:planeIcon(p),alt:'Plane'}).bindPopup(()=>planeHtml(p),{autoPan:false}).addTo(map);
     else{p.marker.setLatLng(planeAt(p));p.marker.setIcon(planeIcon(p));if(p.marker.isPopupOpen())p.marker.getPopup().update()}
+    findRoute(p);
   }
   for(const[k,p]of planes)if(!seen.has(k)){p.marker.remove();planes.delete(k)}
 }
