@@ -2,6 +2,9 @@
 const FAMOUS=new Set(['White House','US Capitol','Washington Monument','Lincoln Memorial','National Zoo','Chinatown','National Cathedral','Arlington Cemetery']);
 const KNOWN=new Set(['Georgetown','Dupont Circle','Adams Morgan','Capitol Hill','H Street','Anacostia','Petworth','Brookland','Arlington','Alexandria','Old Town']);
 const GRAND=/^(Connecticut|Massachusetts|Pennsylvania|Wisconsin|Georgia|New York|Rhode Island|Constitution) Ave$|^(16th|14th|K|North Capitol) St$/;
+const MALL=/^(Independence|Maryland|Virginia) Ave$|^(7th|17th|East Capitol) St$/; // the few extra streets worth drawing up close
+const DOWNTOWN=new Set(['Foggy Bottom','Downtown','Penn Quarter','Navy Yard','Southwest','Logan Circle','Shaw']);
+const sightZoom=s=>FAMOUS.has(s[0])?12:s[0]==='Jefferson Memorial'||s[0]==='Kennedy Center'||s[0]==='Union Station'?14:s[4]>=14?s[4]+.5:14;
 const LOOKS=[['modern','Modern','Black and calm'],['pictorial','Pictorial','In the style of 1926'],['survey','Survey','In the style of 1801'],['fifties','Road map','In the style of the 1950s']];
 const F='Fredoka,"Trebuchet MS",sans-serif',FELL='"IM Fell English",Georgia,serif',CAPS='"IM Fell English SC",Georgia,serif',GOUDY='"Sorts Mill Goudy",Georgia,serif',ROMAN='Cinzel,Georgia,serif',JOST='Jost,"Century Gothic",Futura,sans-serif',SCRIPT='Yellowtail,"Brush Script MT",cursive';
 const pick=(day,night)=>NIGHT?night:day;
@@ -21,9 +24,9 @@ if(RAILS)for(const l in RAILS)Object.assign(LINES[l],{line:RAILS[l][0],shade:RAI
 const steamy=()=>LOOK==='fifties'?streamliner:steam;
 const paperLook=()=>({lane:6,center:[38.888,-77.03],halo:C.halo,gap:12,edge:C.cream,edgeW:4,carScale:1.22,car:steamy(),
   stroke:[{weight:7.6,color:pick(C.ink,'#000'),pane:'casing'},{weight:4.6}],icon:z=>z>=15?46:z>=14?38:24,
-  sightZoom:s=>FAMOUS.has(s[0])?12:Math.max(14,s[4]+(s[4]===14?1:0)),
-  areaZoom:(n,m)=>m<=11?m:KNOWN.has(n)&&n!=='H Street'?12:Math.max(14,m),
-  showRoad:(r,z)=>z>=14||z>=13&&GRAND.test(r[0])&&!/^(14th|Const)/.test(r[0]),
+  sightZoom,
+  areaZoom:(n,m)=>m<=11?m:KNOWN.has(n)&&n!=='H Street'?12:n==='H Street'||DOWNTOWN.has(n)?14:15.5,
+  showRoad:(r,z)=>z>=16||z>=13&&GRAND.test(r[0])&&(z>=14||!/^(14th|Const)/.test(r[0]))||z>=14&&MALL.test(r[0]),
   waters(g,at,z){ // names lie along the water
     g.save();g.textAlign='center';g.fillStyle=C.blue;
     for(const[n,a,b,m,deg,s]of[['Potomac River',38.8600,-77.0360,13,57,17],['Potomac River',38.8130,-77.0335,12,84,19],['Anacostia River',38.8737,-76.9835,14,-27,19],['Tidal Basin',38.8848,-77.0385,14,0,16]]){
@@ -32,9 +35,9 @@ const paperLook=()=>({lane:6,center:[38.888,-77.03],halo:C.halo,gap:12,edge:C.cr
 const T={
  modern:()=>({lane:5,center:[38.897,-77.03],stroke:[{weight:4}],halo:'#000',gap:11,edge:'#000',edgeW:5,
   icon:z=>z>=15?38:z>=14?28:22,
-  sightZoom:s=>FAMOUS.has(s[0])?12:Math.max(14,s[4]+(s[4]===14?1:0)),
-  areaZoom:(n,m)=>m<=11?m:KNOWN.has(n)?12:Math.max(14,m),
-  showRoad:(r,z)=>r[1]?z>=11:z>=14||z>=13&&GRAND.test(r[0]),
+  sightZoom,
+  areaZoom:(n,m)=>m<=11?m:KNOWN.has(n)?12:DOWNTOWN.has(n)?14:15.5,
+  showRoad:(r,z)=>r[1]?z>=11&&z<14:z>=16||z>=13&&(GRAND.test(r[0])||z>=14&&MALL.test(r[0])),
   station:{size:(z,main)=>(z>=14?14.5:z>=13?12.5:12)+(main?1.5:0),font:(s,main)=>`${main?600:400} ${s}px ${F}`,color:main=>main?'#fff':'#bfb7ca'},
   sight:{size:z=>z>=14?13.5:12.5,font:s=>`500 ${s}px ${F}`,color:'#d9b978'},
   area:{size:z=>z>=14?15:13.5,font:s=>`500 ${s}px ${F}`,color:'#8a7db0',space:'.4px'},
@@ -78,7 +81,7 @@ function steam(each,l,w,color,ring,beat,z){
   const ink=NIGHT?'#000':'#22160d',now=calm?0:performance.now()/1000,turn=now*2.2;
   if(ring)each(()=>{tx.fillStyle=`rgba(${ring},${.35+beat*.3})`;tx.beginPath();tx.roundRect(-l/2-4,-w*.62-2,l+8,w*1.2+4,6);tx.fill()});
   if(z>=12)each(c=>{if(!c.nose)return; // smoke, drifting back over the coaches
-    for(let i=0;i<4;i++){const f=(now*.55+i/4)%1;tx.fillStyle=NIGHT?`rgba(190,170,140,${.5*(1-f)})`:`rgba(250,244,228,${.95*(1-f)})`;tx.beginPath();tx.arc(l*.27-f*l*1.15,-w*.74-f*w*.45,w*(.13+f*.24),0,7);tx.fill();if(!NIGHT){tx.strokeStyle=`rgba(51,36,26,${.45*(1-f)})`;tx.lineWidth=.7;tx.stroke()}}});
+    for(let i=0;i<4;i++){const f=(now*.55+i/4)%1;tx.fillStyle=NIGHT?`rgba(190,170,140,${.5*(1-f)})`:`rgba(250,244,228,${.95*(1-f)})`;tx.beginPath();tx.arc(l*.27-f*l*.7,-w*.74-f*w*.45,w*(.13+f*.24),0,7);tx.fill();if(!NIGHT){tx.strokeStyle=`rgba(51,36,26,${.45*(1-f)})`;tx.lineWidth=.7;tx.stroke()}}});
   each(c=>{
     tx.strokeStyle=ink;tx.lineWidth=z>=14?1.3:1.1;tx.lineJoin='round';tx.fillStyle=color;
     const wheel=(x,r)=>{tx.fillStyle=NIGHT?'#6e5a3c':'#efe2c0';tx.beginPath();tx.arc(x,w*.44-r,r,0,7);tx.fill();tx.stroke();if(z>=14){tx.beginPath();for(let i=0;i<3;i++){const g=turn+i*Math.PI/3,a=Math.cos(g)*r,b=Math.sin(g)*r;tx.moveTo(x-a,w*.44-r-b);tx.lineTo(x+a,w*.44-r+b)}tx.stroke()}};

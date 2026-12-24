@@ -52,7 +52,7 @@ function trainStage(){
   tdpr=Math.min(devicePixelRatio||1,2);tcv.width=W*tdpr;tcv.height=H*tdpr;tcv.style.width=W+'px';tcv.style.height=H+'px';
   origin=map.containerPointToLayerPoint([-px,-py]);L.DomUtil.setPosition(tcv,origin);
   PATHS.forEach(p=>p.lp=p.xy.map(c=>{const q=map.latLngToLayerPoint(c);return[q.x-origin.x,q.y-origin.y]}));
-  [carL,carW]=z<=10?[6,5]:z<=11?[8,6.5]:z<=12?[11,8.5]:z<=13?[15,11]:z<=14?[20,14]:[26,17];if(T.carScale){carL*=T.carScale;carW*=T.carScale}
+  [carL,carW]=z<=10?[6,5]:z<=11?[8,6.5]:z<=12?[11,8.5]:z<=13?[14,10.5]:z<14?[16,12]:z<15?[22,16]:z<16?[27,19]:[32,23];if(T.carScale){carL*=T.carScale;carW*=T.carScale}
   mpp=156543*Math.cos(38.9*Math.PI/180)/2**z;tcv.style.opacity=1;drawTrains();
 }
 function spot(p,d){
@@ -73,13 +73,22 @@ function drawTrains(){
   const W=tcv.width/tdpr,H=tcv.height/tdpr,l=carL,w=carW,step=(l+1.6)*mpp,z=map.getZoom(),beat=calm?.5:(Math.sin(performance.now()/190)+1)/2;
   tx.setTransform(tdpr,0,0,tdpr,0,0);tx.clearRect(0,0,W,H);
   const list=[...trains.values()].filter(t=>visible[t.line]).sort((a,b)=>(alerts[a.id]?1:0)-(alerts[b.id]?1:0));
+  const tags=[];
   for(const t of list){
-    const n=z<=11?2:z>=14&&t.cars>=8?4:3,s=t.dir?1:-1,half=n*step/2,mid=Math.max(half,Math.min(t.path.len-half,t.shown)),c0=spot(t.path,mid);
+    const side=z>=14?w*.3:2,n=2,   // two cars: short enough to show where the train really is
+      s=t.dir?1:-1,half=n*step/2,mid=Math.max(half,Math.min(t.path.len-half,t.shown)),c0=spot(t.path,mid);
     if(c0[0]<-80||c0[1]<-80||c0[0]>W+80||c0[1]>H+80)continue;
     const color=LINES[t.line].shade[t.dir],pale=inkOn(color)!=='#fff',ring={'alert-red':'255,60,60','alert-yellow':'255,215,0'}[alerts[t.id]?.cls],cars=[];
     for(let i=0;i<n;i++){
       const c=mid+s*((n-1)/2-i)*step,a=spot(t.path,c+s*l*mpp*.42),b=spot(t.path,c-s*l*mpp*.42),g=Math.atan2(a[1]-b[1],a[0]-b[0]);
-      cars.push({x:(a[0]+b[0])/2-Math.sin(g)*2,y:(a[1]+b[1])/2+Math.cos(g)*2,g,nose:!i,tail:i===n-1}); // each direction keeps to its right
+      cars.push({x:(a[0]+b[0])/2-Math.sin(g)*side,y:(a[1]+b[1])/2+Math.cos(g)*side,g,nose:!i,tail:i===n-1}); // each direction keeps to its right
+    }
+    if(z>=13.5&&labelsOn.letters)tags.push([t.line,cars[1],w,color]);
+    { // a dark-edged white plate under each train lifts it off any of the four maps
+      const pad=c=>{const d=l*.36;return[[c.x+Math.cos(c.g)*d,c.y+Math.sin(c.g)*d],[c.x-Math.cos(c.g)*d,c.y-Math.sin(c.g)*d]]},q=cars.flatMap(pad);
+      tx.lineCap=tx.lineJoin='round';tx.beginPath();q.forEach((p,i)=>i?tx.lineTo(...p):tx.moveTo(...p));
+      tx.strokeStyle=NIGHT||LOOK==='modern'?'#000':'#1b120b';tx.lineWidth=w*1.28+(z>=13?5:3);tx.stroke();
+      tx.strokeStyle=NIGHT||LOOK==='modern'?'#f4f1fa':'#fff';tx.lineWidth=w*1.28+(z>=13?1:0);tx.stroke();
     }
     const each=f=>{for(const c of cars){tx.save();tx.translate(c.x,c.y);tx.rotate(c.g);if(Math.cos(c.g)<-.01)tx.scale(1,-1);f(c);tx.restore()}};
     if(T.car){T.car(each,l,w,color,ring,beat,z);continue}
@@ -96,5 +105,10 @@ function drawTrains(){
       if(c.tail){tx.fillStyle='#ff4d4d';tx.beginPath();tx.arc(-l/2+w*.08,w*.17,w*.09,0,7);tx.fill()}
     });
   }
+  // line letters, so nobody has to tell the lines apart by color alone
+  const h=z>=15?17:15,shown=[];tx.font=`700 ${h*.68}px Arial,Helvetica,sans-serif`;tx.textAlign='center';tx.textBaseline='middle';
+  for(const[l,c,w]of tags){const steep=Math.abs(Math.sin(c.g))>.7,x=c.x+(steep?w*.62+13:0),y=c.y-(steep?0:w*.62+h*.62);
+    if(shown.some(q=>Math.abs(q[0]-x)<24&&Math.abs(q[1]-y)<h+1))continue;shown.push([x,y]);
+    tx.beginPath();tx.roundRect(x-11,y-h/2,22,h,h/2);tx.fillStyle=LINES[l].line;tx.fill();tx.strokeStyle=T.halo==='#000'?'#fff':'#22160d';tx.lineWidth=1.2;tx.stroke();tx.fillStyle=inkOn(LINES[l].line);tx.fillText(l,x,y+.5)}
 }
 map.on('zoomstart',()=>{tcv.style.opacity=0;lc.style.opacity=0;dc.style.opacity=0});

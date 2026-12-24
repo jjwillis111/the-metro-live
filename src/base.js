@@ -3,9 +3,9 @@ function blackBase(){
 const base=L.canvas({pane:'river',padding:.6});
 L.polygon(GEO.PARKS,{renderer:base,stroke:false,fillColor:'#09150e',fillOpacity:1,interactive:false}).addTo(map);
 L.polygon(GEO.WATER,{renderer:base,stroke:false,fillColor:'#0a2135',fillOpacity:1,fillRule:'evenodd',interactive:false}).addTo(map);
-const roadSets=[r=>r[1],r=>!r[1]&&GRAND.test(r[0]),r=>!r[1]&&!GRAND.test(r[0])].map((f,i)=>({least:[0,12,14][i],layer:L.polyline(GEO.ROADS.filter(f).flatMap(r=>r[2]),{renderer:base,color:['#322c42','#272235','#1d1a28'][i],weight:1,smoothFactor:1.2,interactive:false})}));
+const roadSets=[r=>r[1],r=>!r[1]&&GRAND.test(r[0]),r=>!r[1]&&!GRAND.test(r[0])&&MALL.test(r[0]),r=>!r[1]&&!GRAND.test(r[0])&&!MALL.test(r[0])].map((f,i)=>({least:[0,12,14,16][i],layer:L.polyline(GEO.ROADS.filter(f).flatMap(r=>r[2]),{renderer:base,color:['#322c42','#332d46','#332d46','#1d1a28'][i],weight:1,smoothFactor:1.2,interactive:false})}));
 function styleRoads(){
-  const z=map.getZoom(),w=z<11?.6:z<12?.8:z<13?1:z<14?1.5:z<15?2.4:4;
+  const z=map.getZoom(),w=z<11?.6:z<12?.8:z<13?1:z<14?1.5:z<15?3:4.5;
   roadSets.forEach(({least,layer},i)=>{labelsOn.streets&&z>=least?layer.addTo(map):layer.remove();layer.setStyle({weight:i?w:w*1.3})});
 }
 const dc=map.createPane('decor').appendChild(document.createElement('canvas')),dx=dc.getContext('2d');
@@ -69,14 +69,15 @@ function drawDecor(W,H,dpr,at){
   const near=q=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const p of q){a=Math.min(a,p[0]);b=Math.min(b,p[1]);c=Math.max(c,p[0]);d=Math.max(d,p[1])}return c>-20&&d>-20&&a<W+20&&b<H+20};
   const path=(rings,shut)=>{const p=new Path2D();for(const r of rings){const q=r.map(c=>at(...c));if(!near(q))continue;q.forEach((c,i)=>i?p.lineTo(...c):p.moveTo(...c));if(shut)p.closePath()}return p};
   const parks=path(GEO.PARKS.flat(),true),water=path(GEO.WATER,true);
-  g.fillStyle=C.park;g.fill(parks,'evenodd');g.strokeStyle=C.faint;g.lineWidth=.8;g.stroke(parks);
   // blocks first, then every street as an ink line with a paper line laid inside it
-  const blocks=path(BLOCKS,true),sw=Math.min(16,Math.max(.7,2.1*k));
+  const blocks=path(BLOCKS,true),close=z>=14,sw=close?2.2:Math.max(.7,2.1*k);
   g.fillStyle=C.block;g.fill(blocks);
-  const roads=labelsOn.streets?[0,1].map(big=>path(GEO.ROADS.filter(r=>(r[1]||GRAND.test(r[0])?1:0)===big&&(big||z>=12)).flatMap(r=>r[2]))):[],rw=Math.min(20,Math.max(1.1,2.6*k**.8));
-  if(z>=12){g.strokeStyle=C.ink;g.lineWidth=sw+(z>=13?1.1:.5);g.globalAlpha=z>=13?T.outline:T.outline/2;g.stroke(blocks);g.globalAlpha=1}
+  const roads=labelsOn.streets?[0,1].map(big=>path(GEO.ROADS.filter(r=>(r[1]||GRAND.test(r[0])||close&&MALL.test(r[0])?1:0)===big&&(big||z>=12&&!close)).flatMap(r=>r[2]))):[],rw=close?6*k**.35:Math.max(1.1,2.6*k**.8);
+  if(z>=12){g.strokeStyle=C.ink;g.lineWidth=sw+(close?.7:z>=13?1.1:.5);g.globalAlpha=close?T.outline*.3:z>=13?T.outline:T.outline/2;g.stroke(blocks);g.globalAlpha=1}
+  if(z>=12){g.strokeStyle=C.street;g.lineWidth=sw;g.stroke(blocks)}
+  g.fillStyle=C.park;g.fill(parks,'evenodd');g.strokeStyle=C.faint;g.lineWidth=.8;g.stroke(parks);
   roads.forEach((r,i)=>{g.strokeStyle=C.ink;g.globalAlpha=C.road?.22:.7;g.lineWidth=rw*(i?1.25:.8)+1.1;g.stroke(r);g.globalAlpha=1});
-  g.strokeStyle=C.street;if(z>=12){g.lineWidth=sw;g.stroke(blocks)}
+  g.strokeStyle=C.street;
   roads.forEach((r,i)=>{g.strokeStyle=i&&C.road||C.street;g.lineWidth=rw*(i?1.25:.8);g.stroke(r)});
   // water, with engraver's lines echoing the shore
   g.fillStyle=C.water;g.fill(water,'evenodd');
@@ -87,7 +88,7 @@ function drawDecor(W,H,dpr,at){
   g.restore();
   g.strokeStyle=C.ink;g.lineWidth=1.3;g.stroke(water);
   if(z>=12){ // woods: little round trees, shaded on the right
-    const s=z>=15?1.9:z>=14?1.45:z>=13?1:.7;
+    const s=z>=15?2.5:z>=14?1.8:z>=13?1:.7;
     for(const[a,b,v]of TREES){if(z<13&&v>.4)continue;const[x,y]=at(a,b);if(x<0||y<0||x>W||y>H)continue;const r=(2+v*1.3)*s;
       g.fillStyle=C.park;g.strokeStyle=C.tree;g.lineWidth=.9;g.beginPath();g.moveTo(x-r,y);g.arc(x,y-r*.5,r,Math.PI*.9,Math.PI*2.1);g.fill();g.stroke();
       g.beginPath();g.moveTo(x+r*.45,y-r*1.1);g.lineTo(x+r*.45,y-r*.1);g.moveTo(x+r*.05,y-r*.7);g.lineTo(x+r*.05,y);g.moveTo(x,y);g.lineTo(x,y+r*.6);g.stroke()}

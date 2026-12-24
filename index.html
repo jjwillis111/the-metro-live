@@ -919,6 +919,17 @@ html.pictorial .lv-next .time{min-width:54px;font-size:15px;}html.pictorial .lea
 @media(max-width:600px){html.survey .lv-go{font-size:21px;}}
 /* colors used only in the title blocks */
 html.pictorial{--leaf:#8a9a5b;}html.pictorial.night{--leaf:#3d4f2a;}html.survey{--shade:#8a6244;}html.survey.night{--shade:#5c4329;}
+
+/* ── Views and the lock ── */
+.view-picks{display:flex;gap:6px;margin:10px 0 4px;}.view-picks button{flex:1;padding:7px 4px;white-space:nowrap;}.view-picks button:disabled{opacity:.45;cursor:default;}
+.lock-btn{min-width:34px;height:34px;padding:0 7px;display:flex;align-items:center;gap:5px;justify-content:center;background:var(--surf);color:var(--txt);border:1px solid var(--bdr);border-radius:4px;cursor:pointer;font-size:calc(13px*var(--fs));}
+.lock-btn[aria-pressed=true]{background:var(--btn);border-color:var(--btn-b);color:var(--accent);}
+.leaflet-bottom.leaflet-right .lock-btn{margin:0 10px 8px 0;}html.paper .leaflet-bottom.leaflet-right .lock-btn{margin:0 22px 8px 0;}
+.locked .leaflet-control-zoom{display:none;}.locked .leaflet-grab{cursor:default;}
+/* up close: bigger stops, a smaller title block */
+.near .stop-dot{width:14px;height:14px;border-width:3px;}.near .stop-dot.xfer{width:23px;height:23px;border-width:4px;}
+html.paper .near .stop-dot{width:15px;height:15px;}html.paper .near .stop-dot.xfer{width:25px;height:25px;border-width:3px;}
+@media(min-width:761px){html.pictorial .near .title-block{width:176px;}html.survey .near .title-block{width:216px;}html.fifties .near .title-block{width:190px;}}
 </style>
 </head>
 <body>
@@ -991,7 +1002,7 @@ html.pictorial{--leaf:#8a9a5b;}html.pictorial.night{--leaf:#3d4f2a;}html.survey{
   <div class="panel-drag"></div>
   <div class="panel-scroll">
     <div class="sec" id="sec-maps"><button class="sec-hdr" aria-expanded="true" data-sec="maps">Map<span class="chev">▾</span></button>
-      <div class="sec-body" id="body-maps"><div class="map-picks" id="mapPicks"></div><div id="mapExtras"></div></div></div>
+      <div class="sec-body" id="body-maps"><div class="map-picks" id="mapPicks"></div><div class="view-picks" id="viewPicks" role="group" aria-label="Go to a view"></div><div id="mapExtras"></div></div></div>
 
     <div class="sec"><button class="sec-hdr" aria-expanded="true" data-sec="lines">Lines<span class="chev">▾</span></button>
       <div class="sec-body" id="body-lines"><div id="lineRows"></div>
@@ -1048,6 +1059,9 @@ const LINES={
 const FAMOUS=new Set(['White House','US Capitol','Washington Monument','Lincoln Memorial','National Zoo','Chinatown','National Cathedral','Arlington Cemetery']);
 const KNOWN=new Set(['Georgetown','Dupont Circle','Adams Morgan','Capitol Hill','H Street','Anacostia','Petworth','Brookland','Arlington','Alexandria','Old Town']);
 const GRAND=/^(Connecticut|Massachusetts|Pennsylvania|Wisconsin|Georgia|New York|Rhode Island|Constitution) Ave$|^(16th|14th|K|North Capitol) St$/;
+const MALL=/^(Independence|Maryland|Virginia) Ave$|^(7th|17th|East Capitol) St$/; // the few extra streets worth drawing up close
+const DOWNTOWN=new Set(['Foggy Bottom','Downtown','Penn Quarter','Navy Yard','Southwest','Logan Circle','Shaw']);
+const sightZoom=s=>FAMOUS.has(s[0])?12:s[0]==='Jefferson Memorial'||s[0]==='Kennedy Center'||s[0]==='Union Station'?14:s[4]>=14?s[4]+.5:14;
 const LOOKS=[['modern','Modern','Black and calm'],['pictorial','Pictorial','In the style of 1926'],['survey','Survey','In the style of 1801'],['fifties','Road map','In the style of the 1950s']];
 const F='Fredoka,"Trebuchet MS",sans-serif',FELL='"IM Fell English",Georgia,serif',CAPS='"IM Fell English SC",Georgia,serif',GOUDY='"Sorts Mill Goudy",Georgia,serif',ROMAN='Cinzel,Georgia,serif',JOST='Jost,"Century Gothic",Futura,sans-serif',SCRIPT='Yellowtail,"Brush Script MT",cursive';
 const pick=(day,night)=>NIGHT?night:day;
@@ -1067,9 +1081,9 @@ if(RAILS)for(const l in RAILS)Object.assign(LINES[l],{line:RAILS[l][0],shade:RAI
 const steamy=()=>LOOK==='fifties'?streamliner:steam;
 const paperLook=()=>({lane:6,center:[38.888,-77.03],halo:C.halo,gap:12,edge:C.cream,edgeW:4,carScale:1.22,car:steamy(),
   stroke:[{weight:7.6,color:pick(C.ink,'#000'),pane:'casing'},{weight:4.6}],icon:z=>z>=15?46:z>=14?38:24,
-  sightZoom:s=>FAMOUS.has(s[0])?12:Math.max(14,s[4]+(s[4]===14?1:0)),
-  areaZoom:(n,m)=>m<=11?m:KNOWN.has(n)&&n!=='H Street'?12:Math.max(14,m),
-  showRoad:(r,z)=>z>=14||z>=13&&GRAND.test(r[0])&&!/^(14th|Const)/.test(r[0]),
+  sightZoom,
+  areaZoom:(n,m)=>m<=11?m:KNOWN.has(n)&&n!=='H Street'?12:n==='H Street'||DOWNTOWN.has(n)?14:15.5,
+  showRoad:(r,z)=>z>=16||z>=13&&GRAND.test(r[0])&&(z>=14||!/^(14th|Const)/.test(r[0]))||z>=14&&MALL.test(r[0]),
   waters(g,at,z){ // names lie along the water
     g.save();g.textAlign='center';g.fillStyle=C.blue;
     for(const[n,a,b,m,deg,s]of[['Potomac River',38.8600,-77.0360,13,57,17],['Potomac River',38.8130,-77.0335,12,84,19],['Anacostia River',38.8737,-76.9835,14,-27,19],['Tidal Basin',38.8848,-77.0385,14,0,16]]){
@@ -1078,9 +1092,9 @@ const paperLook=()=>({lane:6,center:[38.888,-77.03],halo:C.halo,gap:12,edge:C.cr
 const T={
  modern:()=>({lane:5,center:[38.897,-77.03],stroke:[{weight:4}],halo:'#000',gap:11,edge:'#000',edgeW:5,
   icon:z=>z>=15?38:z>=14?28:22,
-  sightZoom:s=>FAMOUS.has(s[0])?12:Math.max(14,s[4]+(s[4]===14?1:0)),
-  areaZoom:(n,m)=>m<=11?m:KNOWN.has(n)?12:Math.max(14,m),
-  showRoad:(r,z)=>r[1]?z>=11:z>=14||z>=13&&GRAND.test(r[0]),
+  sightZoom,
+  areaZoom:(n,m)=>m<=11?m:KNOWN.has(n)?12:DOWNTOWN.has(n)?14:15.5,
+  showRoad:(r,z)=>r[1]?z>=11&&z<14:z>=16||z>=13&&(GRAND.test(r[0])||z>=14&&MALL.test(r[0])),
   station:{size:(z,main)=>(z>=14?14.5:z>=13?12.5:12)+(main?1.5:0),font:(s,main)=>`${main?600:400} ${s}px ${F}`,color:main=>main?'#fff':'#bfb7ca'},
   sight:{size:z=>z>=14?13.5:12.5,font:s=>`500 ${s}px ${F}`,color:'#d9b978'},
   area:{size:z=>z>=14?15:13.5,font:s=>`500 ${s}px ${F}`,color:'#8a7db0',space:'.4px'},
@@ -1124,7 +1138,7 @@ function steam(each,l,w,color,ring,beat,z){
   const ink=NIGHT?'#000':'#22160d',now=calm?0:performance.now()/1000,turn=now*2.2;
   if(ring)each(()=>{tx.fillStyle=`rgba(${ring},${.35+beat*.3})`;tx.beginPath();tx.roundRect(-l/2-4,-w*.62-2,l+8,w*1.2+4,6);tx.fill()});
   if(z>=12)each(c=>{if(!c.nose)return; // smoke, drifting back over the coaches
-    for(let i=0;i<4;i++){const f=(now*.55+i/4)%1;tx.fillStyle=NIGHT?`rgba(190,170,140,${.5*(1-f)})`:`rgba(250,244,228,${.95*(1-f)})`;tx.beginPath();tx.arc(l*.27-f*l*1.15,-w*.74-f*w*.45,w*(.13+f*.24),0,7);tx.fill();if(!NIGHT){tx.strokeStyle=`rgba(51,36,26,${.45*(1-f)})`;tx.lineWidth=.7;tx.stroke()}}});
+    for(let i=0;i<4;i++){const f=(now*.55+i/4)%1;tx.fillStyle=NIGHT?`rgba(190,170,140,${.5*(1-f)})`:`rgba(250,244,228,${.95*(1-f)})`;tx.beginPath();tx.arc(l*.27-f*l*.7,-w*.74-f*w*.45,w*(.13+f*.24),0,7);tx.fill();if(!NIGHT){tx.strokeStyle=`rgba(51,36,26,${.45*(1-f)})`;tx.lineWidth=.7;tx.stroke()}}});
   each(c=>{
     tx.strokeStyle=ink;tx.lineWidth=z>=14?1.3:1.1;tx.lineJoin='round';tx.fillStyle=color;
     const wheel=(x,r)=>{tx.fillStyle=NIGHT?'#6e5a3c':'#efe2c0';tx.beginPath();tx.arc(x,w*.44-r,r,0,7);tx.fill();tx.stroke();if(z>=14){tx.beginPath();for(let i=0;i<3;i++){const g=turn+i*Math.PI/3,a=Math.cos(g)*r,b=Math.sin(g)*r;tx.moveTo(x-a,w*.44-r-b);tx.lineTo(x+a,w*.44-r+b)}tx.stroke()}};
@@ -1166,7 +1180,7 @@ function streamliner(each,l,w,color,ring,beat,z){
 }
 
 const LANES=['RD','OR','SV','BL','YL','GR']; // side-by-side order where lines share track, left to right
-const LANE_PX=T.lane;
+const lanePx=z=>T.lane*(z>=14?1.6:1); // tracks spread apart up close
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1244,8 +1258,9 @@ let key=PREVIEW?'':store.get('key','');
 let mode='',trains=new Map(),predictions=null,predAt=0,keyError='',alerts={},selected=null,feedTime=0,movedAt=0;
 
 // ── Map ───────────────────────────────────────────────────────────
-const last=(()=>{try{return JSON.parse(sessionStorage.getItem('metroLive.view'))}catch{return null}})(); // keep the spot when switching maps
-const map=L.map('map',{center:last?.c||T.center,zoom:last?.z||13,zoomControl:false,minZoom:9});
+let locked=store.get('locked',null); // a view the visitor chose to hold on to
+const last=locked||(()=>{try{return JSON.parse(sessionStorage.getItem('metroLive.view'))}catch{return null}})(); // keep the spot when switching maps
+const map=L.map('map',{center:last?.c||T.center,zoom:last?.z||13,zoomControl:false,minZoom:9,zoomSnap:.5,wheelPxPerZoomLevel:90});
 map.createPane('river').style.zIndex=150;
 map.attributionControl.addAttribution('Trains: WMATA. Map: Open Data DC and MWCOG. Not affiliated with WMATA');
 map.createPane('casing').style.cssText+='z-index:390;pointer-events:none';
@@ -1254,7 +1269,7 @@ L.control.zoom({position:'bottomright'}).addTo(map);
 function layPath(p){ // screen-space lane offset, so shared track shows every line at any zoom
   const z=map.getZoom(),q=p.pts.map(c=>map.project(c,z));
   p.xy=q.map((c,i)=>{
-    const a=q[Math.max(0,i-2)],b=q[Math.min(q.length-1,i+2)],l=Math.hypot(b.x-a.x,b.y-a.y)||1,o=p.lane[i]*LANE_PX;
+    const a=q[Math.max(0,i-2)],b=q[Math.min(q.length-1,i+2)],l=Math.hypot(b.x-a.x,b.y-a.y)||1,o=p.lane[i]*lanePx(z);
     return map.unproject([c.x-(b.y-a.y)/l*o,c.y+(b.x-a.x)/l*o],z);
   });
 }
@@ -1268,7 +1283,7 @@ PATHS.forEach(p=>{
   p.poly=L.layerGroup(T.stroke.map(o=>L.polyline([],{color:LINES[p.line].line,smoothFactor:.6,interactive:false,...o})));
   if(visible[p.line])p.poly.addTo(map);
 });
-function layAll(){$('map').classList.toggle('far',map.getZoom()<11);PATHS.forEach(p=>{layPath(p);p.poly.eachLayer(l=>l.setLatLngs(p.xy.slice(p.from)))});moveTrains(true)}
+function layAll(){const z=map.getZoom();$('map').classList.toggle('far',z<11);document.body.classList.toggle('near',z>=14);PATHS.forEach(p=>{layPath(p);p.poly.getLayers().forEach((l,i)=>{l.setStyle({weight:T.stroke[i].weight*(z>=14?1.55:1)});l.setLatLngs(p.xy.slice(p.from))})});moveTrains(true)}
 map.on('zoomend',layAll);
 
 stations.forEach(s=>{
@@ -1564,7 +1579,7 @@ function stationSearch(label,onPick){
   w.input=inp;return w;
 }
 const sdSearch=stationSearch('Search any station',s=>select(s));$('sdSearch').append(sdSearch);
-function select(s){selected=s;sdSearch.input.value=s.name;map.panTo(s.pos,{duration:.5});renderStation()}
+function select(s){selected=s;sdSearch.input.value=s.name;if(!locked)map.panTo(s.pos,{duration:.5});renderStation()}
 function renderStation(){
   if(!selected){$('sdResult').innerHTML='';return}
   $('sdResult').innerHTML=`<div class="sd-card"><div class="sd-name">${esc(selected.name)}</div><div class="sd-badges">${selected.lines.map(badge).join('')}</div>${arrivalsHtml(selected,6)}<div class="src">${mode==='sample'?'Sample data':mode!=='live'?'':official()?'Times from WMATA':'Estimated from train positions'}</div></div>`;
@@ -1604,6 +1619,26 @@ $('mapPicks').onclick=e=>{const k=e.target.closest('.pick')?.dataset.k;if(!k||k=
 $('mapsBtn').onclick=()=>{const up=panelIsOpen()&&document.querySelector('.panel-scroll').scrollTop<40;openPanel(!up);openSec('maps',true);document.querySelector('.panel-scroll').scrollTop=0};
 function switchRow(name,note,on,click){const b=document.createElement('button');b.className='line-row plain';b.setAttribute('aria-pressed',on);b.innerHTML=`<span class="line-lbl">${name}<small>${note}</small></span><span class="tog"></span>`;b.onclick=()=>click(b);$('mapExtras').append(b);return b}
 if(LOOK!=='modern')switchRow('Night version','Black background, for OLED screens',NIGHT,()=>{store.set('night',!NIGHT);reopen();location.reload()});
+
+// ── Views, and a lock that holds the map still ───────────────────
+const lockBtn=L.DomUtil.create('button','lock-btn'),lockIcon=on=>`<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="9" width="12" height="8" rx="1.500" ${on?'fill="currentColor"':''}/><path d="${on?'M6.500 9V6.500a3.500 3.500 0 0 1 7 0V9':'M6.500 9V5.500a3.500 3.500 0 0 1 6.800-1.200'}"/></svg>`;
+const Lock=L.Control.extend({options:{position:'bottomright'},onAdd(){L.DomEvent.disableClickPropagation(lockBtn);return lockBtn}});map.addControl(new Lock());
+const lockSw=switchRow('Lock this view','Holds the map still, even after a reload',!!locked,()=>setLock(!locked));
+function setLock(on){
+  locked=on?{c:map.getCenter(),z:map.getZoom()}:null;store.set('locked',locked);showLock();
+}
+function showLock(){
+  const on=!!locked;for(const h of['dragging','touchZoom','doubleClickZoom','scrollWheelZoom','boxZoom','keyboard'])map[h]?.[on?'disable':'enable']();
+  document.body.classList.toggle('locked',on);lockBtn.innerHTML=lockIcon(on)+(on?'<span>Locked</span>':'');lockBtn.title=lockBtn.ariaLabel=on?'Unlock the view':'Lock this view';lockBtn.setAttribute('aria-pressed',on);lockSw.setAttribute('aria-pressed',on);
+  document.querySelectorAll('#viewPicks button').forEach(b=>b.disabled=on);
+}
+lockBtn.onclick=()=>setLock(!locked);
+const VIEWS={Downtown:[[38.8800,-77.0530],[38.9060,-77.0030]],City:[[38.8450,-77.1000],[38.9500,-76.9500]],'All lines':[[38.7500,-77.4950],[39.1250,-76.8400]]};
+for(const k in VIEWS){const b=document.createElement('button');b.className='small-btn';b.textContent=k;b.onclick=()=>{
+  const wide=innerWidth>760,o={paddingTopLeft:[wide?150:0,0],paddingBottomRight:[wide&&panelIsOpen()?300:0,0]},c=L.latLngBounds(VIEWS[k]);
+  if(k==='Downtown'){const z=Math.max(14,map.getBoundsZoom(c,false,L.point(o.paddingTopLeft[0]+o.paddingBottomRight[0],0)));map.setView(map.unproject(map.project(c.getCenter(),z).add([(o.paddingBottomRight[0]-o.paddingTopLeft[0])/2,0]),z),z)}else map.fitBounds(c,o);
+  if(innerWidth<=600)openPanel(false)};$('viewPicks').append(b)}
+showLock();
 
 // ── When to leave: next trains at your station, less the walk ─────
 const trip=Object.assign({on:true,name:'',walk:8,dirs:[true,true]},store.get('trip',{}));
@@ -1700,7 +1735,7 @@ function trainStage(){
   tdpr=Math.min(devicePixelRatio||1,2);tcv.width=W*tdpr;tcv.height=H*tdpr;tcv.style.width=W+'px';tcv.style.height=H+'px';
   origin=map.containerPointToLayerPoint([-px,-py]);L.DomUtil.setPosition(tcv,origin);
   PATHS.forEach(p=>p.lp=p.xy.map(c=>{const q=map.latLngToLayerPoint(c);return[q.x-origin.x,q.y-origin.y]}));
-  [carL,carW]=z<=10?[6,5]:z<=11?[8,6.5]:z<=12?[11,8.5]:z<=13?[15,11]:z<=14?[20,14]:[26,17];if(T.carScale){carL*=T.carScale;carW*=T.carScale}
+  [carL,carW]=z<=10?[6,5]:z<=11?[8,6.5]:z<=12?[11,8.5]:z<=13?[14,10.5]:z<14?[16,12]:z<15?[22,16]:z<16?[27,19]:[32,23];if(T.carScale){carL*=T.carScale;carW*=T.carScale}
   mpp=156543*Math.cos(38.9*Math.PI/180)/2**z;tcv.style.opacity=1;drawTrains();
 }
 function spot(p,d){
@@ -1721,13 +1756,22 @@ function drawTrains(){
   const W=tcv.width/tdpr,H=tcv.height/tdpr,l=carL,w=carW,step=(l+1.6)*mpp,z=map.getZoom(),beat=calm?.5:(Math.sin(performance.now()/190)+1)/2;
   tx.setTransform(tdpr,0,0,tdpr,0,0);tx.clearRect(0,0,W,H);
   const list=[...trains.values()].filter(t=>visible[t.line]).sort((a,b)=>(alerts[a.id]?1:0)-(alerts[b.id]?1:0));
+  const tags=[];
   for(const t of list){
-    const n=z<=11?2:z>=14&&t.cars>=8?4:3,s=t.dir?1:-1,half=n*step/2,mid=Math.max(half,Math.min(t.path.len-half,t.shown)),c0=spot(t.path,mid);
+    const side=z>=14?w*.3:2,n=2,   // two cars: short enough to show where the train really is
+      s=t.dir?1:-1,half=n*step/2,mid=Math.max(half,Math.min(t.path.len-half,t.shown)),c0=spot(t.path,mid);
     if(c0[0]<-80||c0[1]<-80||c0[0]>W+80||c0[1]>H+80)continue;
     const color=LINES[t.line].shade[t.dir],pale=inkOn(color)!=='#fff',ring={'alert-red':'255,60,60','alert-yellow':'255,215,0'}[alerts[t.id]?.cls],cars=[];
     for(let i=0;i<n;i++){
       const c=mid+s*((n-1)/2-i)*step,a=spot(t.path,c+s*l*mpp*.42),b=spot(t.path,c-s*l*mpp*.42),g=Math.atan2(a[1]-b[1],a[0]-b[0]);
-      cars.push({x:(a[0]+b[0])/2-Math.sin(g)*2,y:(a[1]+b[1])/2+Math.cos(g)*2,g,nose:!i,tail:i===n-1}); // each direction keeps to its right
+      cars.push({x:(a[0]+b[0])/2-Math.sin(g)*side,y:(a[1]+b[1])/2+Math.cos(g)*side,g,nose:!i,tail:i===n-1}); // each direction keeps to its right
+    }
+    if(z>=13.5&&labelsOn.letters)tags.push([t.line,cars[1],w,color]);
+    { // a dark-edged white plate under each train lifts it off any of the four maps
+      const pad=c=>{const d=l*.36;return[[c.x+Math.cos(c.g)*d,c.y+Math.sin(c.g)*d],[c.x-Math.cos(c.g)*d,c.y-Math.sin(c.g)*d]]},q=cars.flatMap(pad);
+      tx.lineCap=tx.lineJoin='round';tx.beginPath();q.forEach((p,i)=>i?tx.lineTo(...p):tx.moveTo(...p));
+      tx.strokeStyle=NIGHT||LOOK==='modern'?'#000':'#1b120b';tx.lineWidth=w*1.28+(z>=13?5:3);tx.stroke();
+      tx.strokeStyle=NIGHT||LOOK==='modern'?'#f4f1fa':'#fff';tx.lineWidth=w*1.28+(z>=13?1:0);tx.stroke();
     }
     const each=f=>{for(const c of cars){tx.save();tx.translate(c.x,c.y);tx.rotate(c.g);if(Math.cos(c.g)<-.01)tx.scale(1,-1);f(c);tx.restore()}};
     if(T.car){T.car(each,l,w,color,ring,beat,z);continue}
@@ -1744,27 +1788,94 @@ function drawTrains(){
       if(c.tail){tx.fillStyle='#ff4d4d';tx.beginPath();tx.arc(-l/2+w*.08,w*.17,w*.09,0,7);tx.fill()}
     });
   }
+  // line letters, so nobody has to tell the lines apart by color alone
+  const h=z>=15?17:15,shown=[];tx.font=`700 ${h*.68}px Arial,Helvetica,sans-serif`;tx.textAlign='center';tx.textBaseline='middle';
+  for(const[l,c,w]of tags){const steep=Math.abs(Math.sin(c.g))>.7,x=c.x+(steep?w*.62+13:0),y=c.y-(steep?0:w*.62+h*.62);
+    if(shown.some(q=>Math.abs(q[0]-x)<24&&Math.abs(q[1]-y)<h+1))continue;shown.push([x,y]);
+    tx.beginPath();tx.roundRect(x-11,y-h/2,22,h,h/2);tx.fillStyle=LINES[l].line;tx.fill();tx.strokeStyle=T.halo==='#000'?'#fff':'#22160d';tx.lineWidth=1.2;tx.stroke();tx.fillStyle=inkOn(LINES[l].line);tx.fillText(l,x,y+.5)}
 }
 map.on('zoomstart',()=>{tcv.style.opacity=0;lc.style.opacity=0;dc.style.opacity=0});
+
+// ── Close-up landmark drawings, in a 100 by 100 box standing on y = 94, painted back to front ──
+const box=(x,y,w,h)=>`M${x} ${y}h${w}v${h}h${-w}Z`;
+const row=(x0,x1,n,y,w,h)=>Array.from({length:n},(_,i)=>box(+(x0+(x1-x0)*(n>1?i/(n-1):.5)-w/2).toFixed(1),y,w,h)).join('');
+const arch=(x,y,w,h)=>`M${x} ${y+h}V${y+w/2}a${w/2} ${w/2} 0 0 1 ${w} 0V${y+h}Z`;
+const arches=(x0,x1,n,y,w,h)=>Array.from({length:n},(_,i)=>arch(+(x0+(x1-x0)*(n>1?i/(n-1):.5)-w/2).toFixed(1),y,w,h)).join('');
+const lawn=['h','M0 92Q50 82 100 92V98H0Z'],round=(x,y)=>disc(x,y,5,6);
+const BIG=Object.fromEntries(Object.entries({
+  house:[lawn,['c',box(6,52,88,38)],['s',box(4,48,92,5)+box(14,40,5,8)+box(81,40,5,8)],['d',row(12,30,4,58,3.2,8)+row(12,30,4,74,3.2,10)+row(70,88,4,58,3.2,8)+row(70,88,4,74,3.2,10)],['c','M34 90V44Q50 36 66 44V90Z'],['s','M32 48Q50 39 68 48V44Q50 34 32 44Z'],['d',row(41,59,4,56,3.6,12)+row(41,59,4,74,3.6,14)],['c',row(36,64,6,48,2.4,42)],['s','M34 71Q50 68 66 71V73.500Q50 70.500 34 73.500Z'],['s',box(49.3,16,1.4,20)],['r',box(50.7,16,12,7.5)],['g',round(6,87)+round(94,87)+round(22,90)+round(78,90)]],
+  dome:[lawn,['s','M4 92L12 84H88L96 92Z'],['c',box(2,62,96,24)],['s',box(0,59,100,4)],['d',row(7,31,5,67,3.4,14)+row(69,93,5,67,3.4,14)],['c',box(34,56,32,32)],['c','M32 57L50 47L68 57Z'],['d',row(39,61,4,62,3.6,20)],['s',row(36,64,5,60,1.8,24)],['c',box(36,38,28,11)],['d',row(39,61,6,40,2.4,8)],['s',box(34,35.500,32,3.500)],['c','M37 36C37 21 44 15 50 13C56 15 63 21 63 36Z'],['s','M50 13C56 15 63 21 63 36H57C57 24 54 17 50 13Z'],['c',box(47,6,6,8)],['y','M48.700 7L50 0L51.300 7Z']],
+  obelisk:[lawn,['s','M30 91Q50 84 70 91Q50 97 30 91Z'],['c','M50 1L55.500 10L60 91H40L44.500 10Z'],['s','M50 1L55.500 10L60 91H50Z'],['s','M43 42L57.300 42V43.500H42.900Z'],['d',box(47,12,2.2,2)+box(51,12,2.2,2)],['k',row(24,76,6,76,.9,17)],['r',row(28,80,6,76,7,4.500)]],
+  temple:[lawn,['s',box(2,86,96,7)],['c',box(6,81,88,6)],['s',box(10,77,80,5)],['c',box(16,28,68,9)],['s',box(14,26,72,3)],['c',box(8,37,84,9)],['s',box(6,44,88,3)],['d',box(11,47,78,30)],['s','M43 77V61Q43 55 47 54Q46 48 50 48Q54 48 53 54Q57 55 57 61V77Z'],['c',row(13,40,4,47,4.6,30)+row(60,87,4,47,4.6,30)],['g',round(4,86)+round(96,86)]],
+  rotunda:[lawn,['s','M8 92L18 84H82L92 92Z'],['c',box(14,79,72,6)],['c','M22 42C22 20 78 20 78 42Z'],['s','M50 25.500C70 26 78 33 78 42H66C66 34 60 28 50 25.500Z'],['s',box(18,41,64,5)],['d',box(20,46,60,33)],['c',row(22,78,9,46,4,33)],['c',box(33,50,34,4)+'M31 50L50 39L69 50Z'],['s','M38 49L50 42L62 49Z'],['c',row(36,64,4,54,4.4,26)],['q',disc(5,82,9)+disc(95,82,9)],['p',disc(9,77,7)+disc(1,78,6)+disc(91,77,7)+disc(99,78,6)]],
+  gate:[['s',box(10,90,16,5)+box(33,90,11,5)+box(56,90,11,5)+box(74,90,16,5)],['r',box(14,44,8,47)+box(35,44,7,47)+box(58,44,7,47)+box(78,44,8,47)],['b',box(12,50,76,7)],['y',box(12,47,76,3)+box(12,57,76,2.500)+row(20,80,7,51.500,4,4)],['g','M0 42Q8 42 14 34H34Q36 41 30 46H4Q0 45 0 42ZM100 42Q92 42 86 34H66Q64 41 70 46H96Q100 45 100 42Z'],['r',box(30,28,40,16)],['y',box(30,38,40,2.500)+box(38,30,24,6)],['g','M20 29Q30 28 36 18H64Q70 28 80 29Q80 33 76 33H24Q20 33 20 29Z'],['y','M34 18H66V15H34Z'],['g','M36 14Q42 12 44 5H56Q58 12 64 14V16H36Z'],['y',disc(50,3.500,2.600)]],
+  church:[lawn,['s','M32 90V44L50 26L68 44V90Z'],['c',box(10,24,22,66)+box(68,24,22,66)],['s',box(26,24,6,66)+box(84,24,6,66)],['c','M10 24L12 8L14 24ZM19 24L21 12L23 24ZM28 24L30 8L32 24ZM68 24L70 8L72 24ZM77 24L79 12L81 24ZM86 24L88 8L90 24Z'],['d',arches(16,26,2,30,4.4,20)+arches(74,84,2,30,4.4,20)+arches(16,26,2,58,4.4,14)+arches(74,84,2,58,4.4,14)],['b',disc(50,52,9)],['c',disc(50,52,3)],['d',arch(42,68,16,22)+arch(16,78,10,12)+arch(74,78,10,12)]],
+  station:[['s',box(0,88,100,5)],['c',box(2,56,96,32)],['s',box(0,53,100,4)],['d',arches(8,26,3,64,5,24)+arches(74,92,3,64,5,24)],['c',box(30,38,40,50)],['s',box(28,35,44,4)],['c','M32 35Q50 20 68 35Z'],['b',arches(38,62,3,50,9,38)],['s',row(32,68,4,42,2.4,46)],['s',box(49.4,12,1.2,16)],['r',box(50.6,12,10,6)]],
+  castle:[lawn,['r',box(8,62,84,28)],['t',box(8,59,84,4)+row(11,89,14,56,3,4)],['r',box(24,34,13,56)+box(56,22,14,68)+box(80,46,10,44)+box(6,50,10,40)],['t','M22 34L30.500 14L39 34ZM54 22L63 4L72 22ZM79 46L85 34L91 46ZM5 50L11 40L17 50Z'],['y',arches(30.500,30.500,1,42,4,10)+arches(63,63,1,30,4.500,11)+arches(63,63,1,50,4.500,11)+arches(43,51,2,68,4,12)+arches(74,74,1,68,4,12)+arches(20,20,1,68,4,12)],['d',arch(58.500,76,9,14)]],
+  kennedy:[['b','M0 90q6-4 12.500 0t12.500 0 12.500 0 12.500 0 12.500 0 12.500 0 12.500 0 12.500 0V97H0Z'],['c',box(14,46,72,38)],['d',box(18,52,64,26)],['s',box(2,40,96,7)],['c',box(2,37,96,4)],['c',box(4,82,92,7)],['y',row(7,93,11,47,1.700,35)]],
+  library:[['s','M4 93L14 84H86L96 93Z'],['c',box(4,54,92,31)],['s',box(2,50,96,4.500)],['d',arches(12,30,3,60,4.600,20)+arches(70,88,3,60,4.600,20)],['c',box(36,44,28,40)],['s',box(34,41,32,4)],['d',arches(42,58,3,62,5,22)],['c',box(38,32,24,9)],['h','M36 32Q38 16 50 14Q62 16 64 32Z'],['g','M50 14Q62 16 64 32H56Q56 20 50 14Z'],['y',box(48,7,4,8)+'M48.500 7L50 1L51.500 7Z']],
+  mlk:[lawn,['s','M4 92L12 34L26 26L32 92ZM68 92L74 28L90 36L96 92Z'],['c','M34 93L37 16L50 8L63 14L67 93Z'],['s','M56 11L63 14L67 93H58Z'],['s','M46 24a5 6 0 1 0 9 0a5 6 0 1 0-9 0ZM41 60Q40 40 46 34H55Q61 40 60 60L56 88H45Z'],['c','M43 48L58 44L59 49L44 54Z']],
+  wwii:[lawn,['b','M14 84a36 10 0 1 0 72 0a36 10 0 1 0-72 0Z'],['c',box(2,42,16,46)+box(82,42,16,46)],['d',arch(6,54,8,34)+arch(86,54,8,34)],['s',box(0,39,20,4)+box(80,39,20,4)],['c',row(26,74,7,56,4.4,22)],['h',row(26,74,7,60,2.4,6)],['w','M47 84Q48 58 44 54Q50 56 50 64Q50 56 56 54Q52 58 53 84Z']],
+  wall:[lawn,['d','M0 78L50 52L100 78V88L50 92L0 88Z'],['k','M50 52L100 78V88L50 92Z'],['s',row(12,42,6,76,1,9)+row(58,88,6,76,1,9)],['r',disc(30,91,2)+disc(66,91,2)],['h',disc(14,60,9,11)+disc(86,60,9,11)],['g',disc(22,58,7,9)+disc(79,57,7,9)]],
+}).map(([k,v])=>[k,v.map(([c,d])=>[INK[c],new Path2D(d)])]));
+function paintBig(g,name,x,y,size){
+  const u=size/100,shapes=BIG[name];g.save();g.translate(x-size/2,y-size/2);g.scale(u,u);g.lineJoin='round';
+  g.strokeStyle=T.edge;g.lineWidth=5/u;shapes.forEach(([,p])=>g.stroke(p));
+  const line=T.engrave||T.misprint||'rgba(20,12,30,.55)';
+  shapes.forEach(([c,p])=>{g.fillStyle=c;g.fill(p);g.save();if(T.misprint)g.translate(1/u,.8/u);g.strokeStyle=line;g.lineWidth=.8/u;g.stroke(p);g.restore()});g.restore();
+}
+
+// ── Bar districts: a lit stretch along the street where the bars are, and a cocktail glass ──
+// [name, the stretch as [lat,lng] points, first zoom level that names it]
+const BARS=[
+ ['U Street bars',[[38.9170,-77.0362],[38.9170,-77.0243]],12],
+ ['14th Street bars',[[38.9097,-77.0319],[38.9180,-77.0320]],13],
+ ['Dupont bar row',[[38.9047,-77.0409],[38.9078,-77.0424],[38.9112,-77.0444],[38.9136,-77.0464]],12],
+ ['Adams Morgan bars',[[38.9170,-77.0419],[38.9227,-77.0423]],12],
+ ['Shaw bars',[[38.9087,-77.0219],[38.9152,-77.0220]],14],
+ ['Chinatown bars',[[38.8962,-77.0219],[38.9014,-77.0219]],13],
+ ['H Street bars',[[38.9002,-77.0008],[38.9002,-76.9950],[38.9000,-76.9838]],12],
+ ['Union Market bars',[[38.9067,-76.9983],[38.9101,-76.9976]],13],
+ ['Union Station pubs',[[38.8971,-77.0113],[38.8972,-77.0072]],14],
+ ['Navy Yard bars',[[38.8763,-77.0072],[38.8744,-77.0072],[38.8744,-76.9996]],12],
+ ['Wharf bars',[[38.8809,-77.0272],[38.8788,-77.0243],[38.8766,-77.0222]],12],
+ ['Barracks Row',[[38.8846,-76.9951],[38.8790,-76.9951]],14],
+ ['Georgetown bars',[[38.9052,-77.0685],[38.9050,-77.0629],[38.9051,-77.0580]],12],
+ ['Clarendon bars',[[38.8869,-77.0966],[38.8879,-77.0905]],12]];
+const BAR=pick({modern:['#ff4fb0','#fff'],pictorial:['#8e2150','#fbf1d8'],survey:['#7c1631','#f1dcbc'],fifties:['#c4217a','#fff6df']}[LOOK],
+  {modern:['#ff4fb0','#fff'],pictorial:['#f0679c','#1a1209'],survey:['#e2708a','#150d07'],fifties:['#ff5cb0','#0c1214']}[LOOK]);
+function barStretch(g,pts,z){ // a soft wash down the street with a string of lights on it
+  const w=z<13?7:z<14?10:z<15?15:19,line=()=>{g.beginPath();pts.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p))};
+  g.save();g.lineCap=g.lineJoin='round';g.strokeStyle=BAR[0];
+  line();g.globalAlpha=.28;g.lineWidth=w*1.7;g.stroke();g.globalAlpha=.55;g.lineWidth=w;g.stroke();
+  g.globalAlpha=1;g.strokeStyle=BAR[1];g.lineWidth=Math.max(2,w*.2);g.setLineDash([.1,w*.62]);line();g.stroke();g.restore();
+}
+function barBadge(g,x,y,r){ // a cocktail glass in a round sign
+  g.save();g.translate(x,y);g.scale(r/10,r/10);g.lineCap=g.lineJoin='round';
+  g.fillStyle=BAR[0];g.strokeStyle=BAR[1];g.lineWidth=1.6;g.beginPath();g.arc(0,0,10,0,7);g.fill();g.stroke();
+  g.fillStyle=BAR[1];g.beginPath();g.moveTo(-5.6,-4.6);g.lineTo(5.6,-4.6);g.lineTo(0,1.2);g.closePath();g.fill();
+  g.lineWidth=1.5;g.beginPath();g.moveTo(0,.8);g.lineTo(0,5.4);g.moveTo(-3.2,5.8);g.lineTo(3.2,5.8);g.moveTo(1.6,-3);g.lineTo(5,-7);g.stroke();
+  g.restore();
+}
 
 
 // ── Places ────────────────────────────────────────────────────────
 // [name, lat, lng, first zoom level that shows it]
 const AREAS=[['Georgetown',38.9072,-77.0655,12],['Dupont Circle',38.9128,-77.0438,12],['Adams Morgan',38.9215,-77.0425,12],['Columbia Heights',38.9265,-77.0270,13],['Capitol Hill',38.8890,-76.9925,12],['Shaw',38.9110,-77.0265,13],['U Street',38.9172,-77.0335,13],['Logan Circle',38.9096,-77.0296,14],['Foggy Bottom',38.8985,-77.0530,13],['Downtown',38.9022,-77.0325,13],['Penn Quarter',38.8955,-77.0235,14],['H Street',38.9002,-76.9900,13],['NoMa',38.9062,-77.0065,14],['Navy Yard',38.8752,-77.0010,13],['Southwest',38.8795,-77.0175,14],['Anacostia',38.8640,-76.9820,12],['Congress Heights',38.8420,-77.0010,12],['Petworth',38.9420,-77.0230,12],['Brookland',38.9330,-76.9890,12],['Mount Pleasant',38.9305,-77.0385,14],['Bloomingdale',38.9165,-77.0105,14],['Trinidad',38.9065,-76.9835,14],['Ivy City',38.9120,-76.9865,14],['Cleveland Park',38.9365,-77.0620,13],['Woodley Park',38.9255,-77.0560,14],['Glover Park',38.9200,-77.0760,13],['Tenleytown',38.9465,-77.0830,13],['Palisades',38.9250,-77.1010,12],['Chevy Chase',38.9660,-77.0720,12],['Brightwood',38.9620,-77.0290,13],['Takoma',38.9750,-77.0120,13],['Deanwood',38.9050,-76.9300,13],['Fairlawn',38.8705,-76.9760,14],['Hillcrest',38.8610,-76.9560,13],['Woodridge',38.9330,-76.9690,13],['Eckington',38.9135,-77.0040,14],['Hill East',38.8840,-76.9800,14],
  ['Arlington',38.8790,-77.1060,11],['Rosslyn',38.8935,-77.0745,13],['Clarendon',38.8850,-77.0960,14],['Ballston',38.8800,-77.1140,13],['Pentagon City',38.8630,-77.0630,14],['Crystal City',38.8555,-77.0510,13],['Shirlington',38.8405,-77.0880,12],['Alexandria',38.8180,-77.0800,11],['Old Town',38.8045,-77.0440,12],['Del Ray',38.8290,-77.0590,13],['Falls Church',38.8823,-77.1711,11],['McLean',38.9339,-77.1773,11],['Tysons',38.9187,-77.2311,11],['Vienna',38.9012,-77.2653,11],['Reston',38.9586,-77.3570,11],['Herndon',38.9696,-77.3861,11],['Ashburn',39.0300,-77.4700,10],['Annandale',38.8304,-77.1964,11],['Springfield',38.7893,-77.1872,11],['Bethesda',38.9847,-77.1050,11],['Rockville',39.0840,-77.1528,10],['Silver Spring',38.9990,-77.0200,11],['Wheaton',39.0398,-77.0553,11],['College Park',38.9897,-76.9378,11],['Hyattsville',38.9559,-76.9455,11],['Greenbelt',39.0046,-76.8755,11],['New Carrollton',38.9697,-76.8800,11],['Largo',38.8890,-76.8300,11],['Suitland',38.8487,-76.9239,12],['Oxon Hill',38.8034,-76.9897,11],['National Harbor',38.7830,-77.0165,11]];
-const SIGHTS=[['White House','house',38.8977,-77.0365,12],['US Capitol','dome',38.8899,-77.0091,12],['Washington Monument','obelisk',38.8895,-77.0353,12],['Lincoln Memorial','temple',38.8893,-77.0502,12],['Jefferson Memorial','rotunda',38.8814,-77.0365,13],['National Zoo','panda',38.9296,-77.0498,12],['National Cathedral','church',38.9306,-77.0708,12],['Chinatown','gate',38.9002,-77.0190,12],['The Wharf','boat',38.8785,-77.0235,13],['Union Market','market',38.9086,-76.9972,13],['Nationals Park','baseball',38.8730,-77.0074,13],['Arlington Cemetery','grave',38.8783,-77.0687,12],['The Pentagon','pentagon',38.8719,-77.0563,12],['Kennedy Center','note',38.8957,-77.0559,13],['National Arboretum','blossom',38.9123,-76.9660,12],['Rock Creek Park','tree',38.9520,-77.0460,12],['Capital One Arena','basketball',38.8981,-77.0209,14],['Audi Field','soccer',38.8684,-77.0129,13],
- ['Air and Space Museum','rocket',38.8882,-77.0199,13],['Natural History Museum','museum',38.8913,-77.0261,14],['African American History Museum','museum',38.8911,-77.0326,14],['National Gallery of Art','frame',38.8913,-77.0200,14],['American History Museum','museum',38.8912,-77.0300,15],['Holocaust Museum','museum',38.8867,-77.0326,14],['Spy Museum','hat',38.8840,-77.0254,14],['MLK Memorial','star',38.8862,-77.0442,14],['WWII Memorial','star',38.8894,-77.0405,14],['Vietnam Veterans Memorial','star',38.8911,-77.0477,14],['Library of Congress','book',38.8887,-77.0047,14],['Supreme Court','museum',38.8906,-77.0044,14],['Botanic Garden','lily',38.8881,-77.0129,15],["Ford's Theatre",'hat',38.8967,-77.0257,15],['Convention Center','star',38.9049,-77.0230,14],['Georgetown University','cap',38.9076,-77.0723,13],['Howard University','cap',38.9227,-77.0194,14],['Basilica','church',38.9333,-77.0007,14],['Iwo Jima Memorial','flag',38.8904,-77.0697,14],['Roosevelt Island','tree',38.8965,-77.0640,14],['Hains Point','blossom',38.8580,-77.0215,13],['Frederick Douglass House','home',38.8633,-76.9852,14],['Kenilworth Aquatic Gardens','lily',38.9126,-76.9419,13],['Capital Wheel','wheel',38.7868,-77.0187,12],['Tidal Basin blossoms','blossom',38.8862,-77.0395,14],['Northwest Stadium','football',38.9077,-76.8645,12],['Tysons Corner Center','bag',38.9175,-77.2225,13],['Wolf Trap','note',38.9378,-77.2650,12],['Udvar-Hazy Air Museum','plane',38.9109,-77.4441,11]];
+const SIGHTS=[['White House','house',38.8977,-77.0365,12],['US Capitol','dome',38.8899,-77.0091,12],['Washington Monument','obelisk',38.8895,-77.0353,12],['Lincoln Memorial','temple',38.8893,-77.0502,12],['Jefferson Memorial','rotunda',38.8814,-77.0365,13],['National Zoo','panda',38.9296,-77.0498,12],['National Cathedral','church',38.9306,-77.0708,12],['Chinatown','gate',38.9002,-77.0190,12],['The Wharf','boat',38.8785,-77.0235,13],['Union Market','market',38.9086,-76.9972,13],['Nationals Park','baseball',38.8730,-77.0074,13],['Arlington Cemetery','grave',38.8783,-77.0687,12],['The Pentagon','pentagon',38.8719,-77.0563,12],['Kennedy Center','kennedy',38.8957,-77.0559,13],['National Arboretum','blossom',38.9123,-76.9660,12],['Rock Creek Park','tree',38.9520,-77.0460,12],['Capital One Arena','basketball',38.8981,-77.0209,14],['Audi Field','soccer',38.8684,-77.0129,13],
+ ['Air and Space Museum','rocket',38.8882,-77.0199,13],['Natural History Museum','museum',38.8913,-77.0261,14],['African American History Museum','museum',38.8911,-77.0326,14],['National Gallery of Art','frame',38.8913,-77.0200,14],['American History Museum','museum',38.8912,-77.0300,15],['Holocaust Museum','museum',38.8867,-77.0326,14],['Spy Museum','hat',38.8840,-77.0254,14],['MLK Memorial','mlk',38.8862,-77.0442,14],['WWII Memorial','wwii',38.8894,-77.0405,14],['Vietnam Veterans Memorial','wall',38.8911,-77.0477,14],['Library of Congress','library',38.8887,-77.0047,14],['Supreme Court','museum',38.8906,-77.0044,14],['Botanic Garden','lily',38.8881,-77.0129,15],["Ford's Theatre",'hat',38.8967,-77.0257,15],['Convention Center','star',38.9049,-77.0230,14],['Georgetown University','cap',38.9076,-77.0723,13],['Howard University','cap',38.9227,-77.0194,14],['Basilica','church',38.9333,-77.0007,14],['Iwo Jima Memorial','flag',38.8904,-77.0697,14],['Roosevelt Island','tree',38.8965,-77.0640,14],['Hains Point','blossom',38.8580,-77.0215,13],['Frederick Douglass House','home',38.8633,-76.9852,14],['Kenilworth Aquatic Gardens','lily',38.9126,-76.9419,13],['Capital Wheel','wheel',38.7868,-77.0187,12],['Union Station','station',38.8973,-77.0050,14],['Smithsonian Castle','castle',38.8888,-77.0260,15],['Tidal Basin blossoms','blossom',38.8862,-77.0395,14],['Northwest Stadium','football',38.9077,-76.8645,12],['Tysons Corner Center','bag',38.9175,-77.2225,13],['Wolf Trap','note',38.9378,-77.2650,12],['Udvar-Hazy Air Museum','plane',38.9109,-77.4441,11]];
 const WATERS=[['Potomac River',38.8640,-77.0320,12],['Anacostia River',38.8765,-76.9790,13],['Tidal Basin',38.8843,-77.0385,14],['Potomac River',38.9225,-77.1130,12],['Potomac River',38.8150,-77.0330,12]];
 // ── Base map: parks, water and large streets, drawn from data in this file ──
-const labelsOn=Object.assign({stations:true,streets:true,areas:true,sights:true},store.get('labels',{}));
+const labelsOn=Object.assign({stations:true,streets:true,areas:true,sights:true,letters:true,bars:true,large:false},store.get('labels',{}));
 function blackBase(){
 // ── Base map: parks, water and large streets, drawn from data in this file ──
 const base=L.canvas({pane:'river',padding:.6});
 L.polygon(GEO.PARKS,{renderer:base,stroke:false,fillColor:'#09150e',fillOpacity:1,interactive:false}).addTo(map);
 L.polygon(GEO.WATER,{renderer:base,stroke:false,fillColor:'#0a2135',fillOpacity:1,fillRule:'evenodd',interactive:false}).addTo(map);
-const roadSets=[r=>r[1],r=>!r[1]&&GRAND.test(r[0]),r=>!r[1]&&!GRAND.test(r[0])].map((f,i)=>({least:[0,12,14][i],layer:L.polyline(GEO.ROADS.filter(f).flatMap(r=>r[2]),{renderer:base,color:['#322c42','#272235','#1d1a28'][i],weight:1,smoothFactor:1.2,interactive:false})}));
+const roadSets=[r=>r[1],r=>!r[1]&&GRAND.test(r[0]),r=>!r[1]&&!GRAND.test(r[0])&&MALL.test(r[0]),r=>!r[1]&&!GRAND.test(r[0])&&!MALL.test(r[0])].map((f,i)=>({least:[0,12,14,16][i],layer:L.polyline(GEO.ROADS.filter(f).flatMap(r=>r[2]),{renderer:base,color:['#322c42','#332d46','#332d46','#1d1a28'][i],weight:1,smoothFactor:1.2,interactive:false})}));
 function styleRoads(){
-  const z=map.getZoom(),w=z<11?.6:z<12?.8:z<13?1:z<14?1.5:z<15?2.4:4;
+  const z=map.getZoom(),w=z<11?.6:z<12?.8:z<13?1:z<14?1.5:z<15?3:4.5;
   roadSets.forEach(({least,layer},i)=>{labelsOn.streets&&z>=least?layer.addTo(map):layer.remove();layer.setStyle({weight:i?w:w*1.3})});
 }
 const dc=map.createPane('decor').appendChild(document.createElement('canvas')),dx=dc.getContext('2d');
@@ -1828,14 +1939,15 @@ function drawDecor(W,H,dpr,at){
   const near=q=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const p of q){a=Math.min(a,p[0]);b=Math.min(b,p[1]);c=Math.max(c,p[0]);d=Math.max(d,p[1])}return c>-20&&d>-20&&a<W+20&&b<H+20};
   const path=(rings,shut)=>{const p=new Path2D();for(const r of rings){const q=r.map(c=>at(...c));if(!near(q))continue;q.forEach((c,i)=>i?p.lineTo(...c):p.moveTo(...c));if(shut)p.closePath()}return p};
   const parks=path(GEO.PARKS.flat(),true),water=path(GEO.WATER,true);
-  g.fillStyle=C.park;g.fill(parks,'evenodd');g.strokeStyle=C.faint;g.lineWidth=.8;g.stroke(parks);
   // blocks first, then every street as an ink line with a paper line laid inside it
-  const blocks=path(BLOCKS,true),sw=Math.min(16,Math.max(.7,2.1*k));
+  const blocks=path(BLOCKS,true),close=z>=14,sw=close?2.2:Math.max(.7,2.1*k);
   g.fillStyle=C.block;g.fill(blocks);
-  const roads=labelsOn.streets?[0,1].map(big=>path(GEO.ROADS.filter(r=>(r[1]||GRAND.test(r[0])?1:0)===big&&(big||z>=12)).flatMap(r=>r[2]))):[],rw=Math.min(20,Math.max(1.1,2.6*k**.8));
-  if(z>=12){g.strokeStyle=C.ink;g.lineWidth=sw+(z>=13?1.1:.5);g.globalAlpha=z>=13?T.outline:T.outline/2;g.stroke(blocks);g.globalAlpha=1}
+  const roads=labelsOn.streets?[0,1].map(big=>path(GEO.ROADS.filter(r=>(r[1]||GRAND.test(r[0])||close&&MALL.test(r[0])?1:0)===big&&(big||z>=12&&!close)).flatMap(r=>r[2]))):[],rw=close?6*k**.35:Math.max(1.1,2.6*k**.8);
+  if(z>=12){g.strokeStyle=C.ink;g.lineWidth=sw+(close?.7:z>=13?1.1:.5);g.globalAlpha=close?T.outline*.3:z>=13?T.outline:T.outline/2;g.stroke(blocks);g.globalAlpha=1}
+  if(z>=12){g.strokeStyle=C.street;g.lineWidth=sw;g.stroke(blocks)}
+  g.fillStyle=C.park;g.fill(parks,'evenodd');g.strokeStyle=C.faint;g.lineWidth=.8;g.stroke(parks);
   roads.forEach((r,i)=>{g.strokeStyle=C.ink;g.globalAlpha=C.road?.22:.7;g.lineWidth=rw*(i?1.25:.8)+1.1;g.stroke(r);g.globalAlpha=1});
-  g.strokeStyle=C.street;if(z>=12){g.lineWidth=sw;g.stroke(blocks)}
+  g.strokeStyle=C.street;
   roads.forEach((r,i)=>{g.strokeStyle=i&&C.road||C.street;g.lineWidth=rw*(i?1.25:.8);g.stroke(r)});
   // water, with engraver's lines echoing the shore
   g.fillStyle=C.water;g.fill(water,'evenodd');
@@ -1846,7 +1958,7 @@ function drawDecor(W,H,dpr,at){
   g.restore();
   g.strokeStyle=C.ink;g.lineWidth=1.3;g.stroke(water);
   if(z>=12){ // woods: little round trees, shaded on the right
-    const s=z>=15?1.9:z>=14?1.45:z>=13?1:.7;
+    const s=z>=15?2.5:z>=14?1.8:z>=13?1:.7;
     for(const[a,b,v]of TREES){if(z<13&&v>.4)continue;const[x,y]=at(a,b);if(x<0||y<0||x>W||y>H)continue;const r=(2+v*1.3)*s;
       g.fillStyle=C.park;g.strokeStyle=C.tree;g.lineWidth=.9;g.beginPath();g.moveTo(x-r,y);g.arc(x,y-r*.5,r,Math.PI*.9,Math.PI*2.1);g.fill();g.stroke();
       g.beginPath();g.moveTo(x+r*.45,y-r*1.1);g.lineTo(x+r*.45,y-r*.1);g.moveTo(x+r*.05,y-r*.7);g.lineTo(x+r*.05,y);g.moveTo(x,y);g.lineTo(x,y+r*.6);g.stroke()}
@@ -1861,6 +1973,11 @@ function drawDecor(W,H,dpr,at){
 }
 const{dc,styleRoads,drawDecor}=(LOOK==='modern'?blackBase:paperBase)();
 
+
+// ── Up close, landmarks grow and the best known grow most ──
+const TOP=new Set(['White House','US Capitol','Washington Monument','Lincoln Memorial','Jefferson Memorial','Chinatown']);
+const SECOND=new Set(['Kennedy Center','Union Station','National Zoo','National Cathedral','Library of Congress','WWII Memorial','MLK Memorial','Vietnam Veterans Memorial','Smithsonian Castle','Arlington Cemetery','The Pentagon','The Wharf','Nationals Park']);
+function landmarkSize(s,z){const g=Math.min(1.5,1+(z-14)*.32)*Math.min(1,.72+innerWidth/4000);return(TOP.has(s[0])?92:SECOND.has(s[0])?60:42)*g}
 
 // ── Labels: placed so they never overlap each other, most useful first ──
 map.createPane('labels').style.cssText+='z-index:450;pointer-events:none';
@@ -1879,14 +1996,22 @@ function drawLabels(){
   const mark=(x0,y0,x1,y1,v)=>{for(let y=Math.max(0,y0/C|0);y<=Math.min(gh-1,y1/C|0);y++)for(let x=Math.max(0,x0/C|0);x<=Math.min(gw-1,x1/C|0);x++)if(G[y*gw+x]<v)G[y*gw+x]=v};
   const test=(x0,y0,x1,y1)=>{if(x0<0||y0<0||x1>W||y1>H)return 1e9;let n=0;for(let y=y0/C|0;y<=(y1/C|0)&&y<gh;y++)for(let x=x0/C|0;x<=(x1/C|0)&&x<gw;x++){const g=G[y*gw+x];if(g===2)return 1e9;n+=g}return n};
   for(const p of PATHS){if(!visible[p.line])continue;let a=null;for(const q of p.xy){const b=at(q.lat,q.lng);if(a&&!(b[0]<0&&a[0]<0||b[1]<0&&a[1]<0||b[0]>W&&a[0]>W||b[1]>H&&a[1]>H)){const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/3)||1;for(let i=0;i<=n;i++){const x=a[0]+(b[0]-a[0])*i/n,y=a[1]+(b[1]-a[1])*i/n;mark(x-6,y-6,x+6,y+6,1)}}a=b}}
+  // keep names and landmarks out from under the cards and buttons that float over the map
+  const mr=map.getContainer().getBoundingClientRect();
+  for(const el of document.querySelectorAll('.title,#leave,.view-picks,.lock-btn,.leaflet-control-zoom')){const b=el.getBoundingClientRect();if(b.width&&b.width<mr.width*.7)mark(b.left-mr.left+px,b.top-mr.top+py,b.right-mr.left+px,b.bottom-mr.top+py,2)}
+  // bar districts go on first, so every name sits on top of them
+  const bars=labelsOn.bars?BARS.map(([name,line,min])=>({name,min,pts:line.map(c=>at(...c))})):[];
+  if(z>=12)for(const o of bars){barStretch(lx,o.pts,z); // names would rather sit beside a stretch than across it
+    o.pts.slice(1).forEach((b,i)=>{const a=o.pts[i],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/4)||1;for(let k=0;k<=n;k++){const x=a[0]+(b[0]-a[0])*k/n,y=a[1]+(b[1]-a[1])*k/n;mark(x-5,y-5,x+5,y+5,1)}})}
   const say=(t,x,y,fill,halo=3.5)=>{lx.lineWidth=halo||.01;lx.strokeStyle=T.halo;lx.strokeText(t,x,y);lx.fillStyle=fill;lx.fillText(t,x,y)};
   const wrap=t=>{if(t.length<11)return[t];const cut=[...t.matchAll(/[ -]/g)].map(m=>m.index+1).sort((a,b)=>Math.abs(a-t.length/2)-Math.abs(b-t.length/2))[0];return cut?[t.slice(0,cut).trim(),t.slice(cut).trim()]:[t]};
   // try the text beside a point in several positions and keep the clearest one
-  const beside=(name,x,y,r,fs,fill,maxLine,ribbon,far)=>{
+  const beside=(name,x,y,r,fs,fill,maxLine,ribbon,far,under)=>{
     let best=null;
     for(const lines of[[name],wrap(name)]){
       const w=Math.max(...lines.map(l=>lx.measureText(l).width)),h=lines.length*fs*1.08;
       const o=[[r,-h/2,0],[-r-w,-h/2,1],[-w/2,r-2,2],[-w/2,-r-h+2,2],[r*.9,r*.4,0],[r*.9,-h-r*.4,0],[-w-r*.9,r*.4,1],[-w-r*.9,-h-r*.4,1],[-w/2,r+8,2],[-w/2,-r-h-8,2]];
+      if(under)o.unshift([-w/2,r+1,2],[-w/2,-r-h-3,2]);
       if(far)o.push([-w*.8,r,2],[-w*.2,r,2],[-w*.8,-r-h,2],[-w*.2,-r-h,2],[r,h*.5,0],[r,-h*1.5,0],[-r-w,h*.5,1],[-r-w,-h*1.5,1],[r+4,h,0],[r+4,-h*2,0],[-r-w-4,h,1],[-r-w-4,-h*2,1],[-w-r*.9,r*1.2,1],[-w-r*.9,r*1.5,1],[-w-r*.9,r*1.8,1]); // interchanges may sit a little further off, so they always get a name
       o.forEach(([dx,dy,al],i)=>{const a=x+dx,b=y+dy,n=test(a-1,b,a+w+1,b+h);if(n>1e8)return;const cost=n/(w*h/16)*60+i*.8+(lines.length>1?2:0);if(!best||cost<best.cost)best={cost,a,b,w,h,al,lines}});
     }
@@ -1896,35 +2021,51 @@ function drawLabels(){
     best.lines.forEach((l,i)=>{const lw=lx.measureText(l).width;say(l,!ribbon&&best.al===0?best.a:!ribbon&&best.al===1?best.a+best.w-lw:best.a+(best.w-lw)/2,best.b+fs*1.08*(i+.5),fill,ribbon?0:3.5)});
     return true;
   };
-  placed={stations:0,sights:0,areas:0,streets:0,missed:[]};
+  placed={stations:0,sights:0,areas:0,streets:0,bars:0,missed:[]};
   const inside=(x,y)=>x>0&&y>0&&x<W&&y<H;
   const stops=stations.filter(s=>s.lines.some(l=>visible[l])).map(s=>({s,p:at(...s.pos)})).filter(o=>inside(...o.p));
-  stops.forEach(({p})=>mark(p[0]-4,p[1]-4,p[0]+4,p[1]+4,2));
+  stops.forEach(({p})=>{const q=z>=14?8:4;mark(p[0]-q,p[1]-q,p[0]+q,p[1]+q,2)});
 
-  const sights=labelsOn.sights?SIGHTS.filter(s=>z>=T.sightZoom(s)).map(s=>({s,p:at(s[2],s[3])})).filter(o=>inside(...o.p)):[];
-  const big=o=>T.icon(z),sight=o=>{
-    const[x,y]=o.p,icon=big(o),r=icon/2;o.done=true;if(!o.held&&test(x-r,y-r,x+r,y+r)>1e8)return;
-    const fs=T.sight.size(z);lx.font=T.sight.font(fs);
-    if(!beside(o.s[0],x,y,r+(T.ribbon?9:5),fs,T.sight.color,o.held?1e6:26,T.ribbon)&&!o.held)return;
+  // slide a landmark off station dots and, where there's room, off the tracks
+  const settle=(o,r)=>{const[x,y]=o.p;let best=null;for(const k of[0,.35,.7,1.05,1.4])for(let i=0;i<(k?8:1);i++){const t=i*Math.PI/4,a=x+Math.sin(t)*k*r,b=y-Math.cos(t)*k*r,n=test(a-r,b-r,a+r,b+r);if(n>1e8)continue;const cost=n/(r*r/4)*2.2+k*.5;if(!best||cost<best.cost)best={cost,p:[a,b]}}if(best)o.p=best.p;return!!best};
+  const near=z>=14,big$=labelsOn.large?1.22:1,sights=labelsOn.sights?SIGHTS.filter(s=>z>=T.sightZoom(s)).map(s=>({s,p:at(s[2],s[3])})).filter(o=>inside(...o.p)):[];
+  if(near)sights.sort((a,b)=>landmarkSize(b.s,z)-landmarkSize(a.s,z));
+  const big=o=>near?landmarkSize(o.s,z):T.icon(z),sight=o=>{
+    const icon=big(o),r=icon/2;let[x,y]=o.p;o.done=true;if(near&&!o.held&&!settle(o,r*.92))return;[x,y]=o.p;if(!o.held&&test(x-r,y-r,x+r,y+r)>1e8)return;
+    const fs=T.sight.size(z)*big$*(near&&icon>60?1.12:1);lx.font=T.sight.font(fs);
+    if(o.s[0]!=='Union Station'&&!beside(o.s[0],x,y,r+(near?1:T.ribbon?9:5),fs,T.sight.color,o.held?1e6:26,T.ribbon,false,near)&&!o.held)return;
     mark(x-r,y-r,x+r,y+r,2);placed.sights++;
-    paint(lx,o.s[1],x,y,icon);
+    BIG[o.s[1]]&&icon>=44?paintBig(lx,o.s[1],x,y,icon):paint(lx,ART[o.s[1]]?o.s[1]:'museum',x,y,icon);
   };
   // the best-known sights hold their spot before any station name is placed
-  const hold=()=>{for(const o of sights)if(o.s[4]<=12){const[x,y]=o.p,r=big(o)/2;if(test(x-r,y-r,x+r,y+r)<1e8){mark(x-r+1,y-r+1,x+r-1,y+r-1,2);o.held=true}}};
+  const hold=()=>{for(const o of sights)if(near?TOP.has(o.s[0]):o.s[4]<=12){const r=big(o)/2;if(near){if(settle(o,r*.92)){mark(o.p[0]-r*.92,o.p[1]-r*.92,o.p[0]+r*.92,o.p[1]+r*.92,2);o.held=true}continue}const[x,y]=o.p;if(test(x-r,y-r,x+r,y+r)<1e8){mark(x-r+1,y-r+1,x+r-1,y+r-1,2);o.held=true}}};
   const named=[];
+  if(T.waters&&z>=14){const[x,y]=at(38.8848,-77.0385);mark(x-60,y-11,x+60,y+11,2)}
+  // a glass sign at the clearest point of each bar stretch, with its name beside it
+  const signs=()=>{
+    for(const o of bars){
+      const r=z<12?6:z<13?8:z<14?10:14,L0=o.pts;let best=null;
+      for(const f of[.5,.25,.75,0,1]){const d=f*(L0.length-1),i=Math.min(L0.length-2,d|0),a=L0[i],b=L0[i+1],x=a[0]+(b[0]-a[0])*(d-i),y=a[1]+(b[1]-a[1])*(d-i);
+        if(!inside(x,y))continue;const n=test(x-r,y-r,x+r,y+r),cost=n>1e8?1e9:n/(r*r/4)+Math.abs(f-.5);if(!best||cost<best.cost)best={cost,x,y}}
+      if(!best||best.cost>=1e9)continue;const{x,y}=best;
+      if(z>=o.min){const fs=(z>=14?14:12.5)*big$;lx.font=T.station.font(fs,true);if(beside(o.name,x,y,r+2,fs,BAR[0],z>=14?60:20,false,z>=14))named.push([o.name,x,y])}
+      barBadge(lx,x,y,r);mark(x-r,y-r,x+r,y+r,2);placed.bars++;
+    }
+  };
+  if(!labelsOn.stations){hold();signs()}
   if(labelsOn.stations){
     const rank=s=>(s.name==='Metro Center'?200:0)+(slots.some(q=>q.st===s)?100:0)+(s.codes.length>1||s.name==='Rosslyn'?50:0)+(PATHS.some(p=>p.stops[0].st===s||p.stops.at(-1).st===s)?40:0)+s.lines.length;
     stops.sort((a,b)=>rank(b.s)-rank(a.s));
-    const put=o=>{const main=rank(o.s)>=40,fs=T.station.size(z,main);lx.font=T.station.font(fs,main);if(beside(o.s.name.replace('Gallery Pl-Chinatown',z<14?'Gallery Place':'$&').replace(/ \((DCA|IAD)\)|-(GWU|CUA|UDC|AU|GMU|MU|Howard U|Gallaudet U|Brentwood|U of Md|Ballpark|Seat Pleasant|Merrifield)$|\/Fairfax-GMU$/,''),...o.p,T.gap,fs,T.station.color(main),z>=13||main?1e6:34,false,main)){placed.stations++;named.push([o.s.name,...o.p])}else placed.missed.push(o.s.name)};
+    const put=o=>{const main=rank(o.s)>=40,fs=T.station.size(z,main)*big$*(near?1.1:1);lx.font=T.station.font(fs,main);if(beside(o.s.name.replace('Gallery Pl-Chinatown',z<14?'Gallery Place':'$&').replace(/ \((DCA|IAD)\)|-(GWU|CUA|UDC|AU|GMU|MU|Howard U|Gallaudet U|Brentwood|U of Md|Ballpark|Seat Pleasant|Merrifield)$|\/Fairfax-GMU$/,''),...o.p,T.gap*(near?1.35:1),fs,T.station.color(main),z>=13||main?1e6:34,false,main)){placed.stations++;named.push([o.s.name,...o.p])}else placed.missed.push(o.s.name)};
     hold();
     stops.filter(o=>rank(o.s)>=40).forEach(put);
+    signs();
     if(z<14)sights.filter(o=>o.s[4]<=12).forEach(sight);
     stops.filter(o=>rank(o.s)<40).forEach(put);
   }
-  if(!labelsOn.stations)hold();
   sights.filter(o=>!o.done).forEach(sight);
   if(labelsOn.areas){
-    const fs=T.area.size(z);lx.font=T.area.font(fs);lx.letterSpacing=T.area.space;
+    const fs=T.area.size(z)*big$;lx.font=T.area.font(fs);lx.letterSpacing=T.area.space;
     for(const[n0,a,b,m]of AREAS){
       const n=T.area.up?n0.toUpperCase():n0;if(z<T.areaZoom(n0,m)||z>16)continue;const[x,y]=at(a,b);if(!inside(x,y)||named.some(q=>q[0].startsWith(n0)&&Math.hypot(q[1]-x,q[2]-y)<170))continue;const w=lx.measureText(n).width;
       for(const[dx,dy]of[[0,0],[0,14],[0,-14],[24,0],[-24,0],[22,18],[-22,18],[22,-18],[-22,-18],[0,28],[0,-28],[48,8],[-48,8]]){const u=x+dx-w/2,v=y+dy-fs*.6;if(test(u-3,v-1,u+w+3,v+fs*1.2+1)>6)continue;mark(u-4,v-2,u+w+4,v+fs*1.2+2,2);say(n,u,y+dy,T.area.color);placed.areas++;break}
@@ -1935,7 +2076,7 @@ function drawLabels(){
   if(T.waters)T.waters(lx,at,z);
   lx.letterSpacing='0px';
   if(labelsOn.streets&&z>=11){
-    const fs=z>=14?13:11.5,cx=W/2,cy=H/2;lx.font=T.street.font(fs);
+    const fs=(z>=14?14:11.5)*big$,cx=W/2,cy=H/2;lx.font=T.street.font(fs);
     const roads=GEO.ROADS.filter(r=>T.showRoad(r,z));
     for(const[n,hw,ls]of[...roads.filter(r=>r[1]),...roads.filter(r=>!r[1])]){
       const w=lx.measureText(n).width+4,spots=[];
@@ -1967,7 +2108,7 @@ map.on('zoomend',styleRoads);
 map.on('moveend resize',()=>{drawLabels();lc.style.opacity=dc.style.opacity=1;trainStage()});
 // the canvas can't ask for a web font until its style sheet is in, so fetch them once the page has loaded, then redraw
 addEventListener('load',()=>Promise.allSettled([T.station.font(14,true),T.station.font(14,false),T.sight.font(13),T.area.font(14),T.water.font,T.street.font(12)].map(f=>document.fonts.load(f))).then(()=>drawLabels()));
-for(const[k,name]of[['stations','Station names'],['areas','Neighborhoods'],['sights','Attractions'],['streets','Large streets']]){
+for(const[k,name]of[['stations','Station names'],['areas','Neighborhoods'],['sights','Attractions'],['streets','Large streets'],['bars','Bar districts'],['letters','Line letters on trains'],['large','Larger text']]){
   const b=document.createElement('button');b.className='line-row';b.setAttribute('aria-pressed',labelsOn[k]);
   b.innerHTML=`<span class="line-lbl">${name}</span><span class="tog"></span>`;
   b.onclick=()=>{labelsOn[k]=!labelsOn[k];b.setAttribute('aria-pressed',labelsOn[k]);store.set('labels',labelsOn);styleRoads();drawLabels()};

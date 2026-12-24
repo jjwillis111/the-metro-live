@@ -12,7 +12,7 @@ const LINES={
 };
 /*THEME*/
 const LANES=['RD','OR','SV','BL','YL','GR']; // side-by-side order where lines share track, left to right
-const LANE_PX=T.lane;
+const lanePx=z=>T.lane*(z>=14?1.6:1); // tracks spread apart up close
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -90,8 +90,9 @@ let key=PREVIEW?'':store.get('key','');
 let mode='',trains=new Map(),predictions=null,predAt=0,keyError='',alerts={},selected=null,feedTime=0,movedAt=0;
 
 // ── Map ───────────────────────────────────────────────────────────
-const last=(()=>{try{return JSON.parse(sessionStorage.getItem('metroLive.view'))}catch{return null}})(); // keep the spot when switching maps
-const map=L.map('map',{center:last?.c||T.center,zoom:last?.z||13,zoomControl:false,minZoom:9});
+let locked=store.get('locked',null); // a view the visitor chose to hold on to
+const last=locked||(()=>{try{return JSON.parse(sessionStorage.getItem('metroLive.view'))}catch{return null}})(); // keep the spot when switching maps
+const map=L.map('map',{center:last?.c||T.center,zoom:last?.z||13,zoomControl:false,minZoom:9,zoomSnap:.5,wheelPxPerZoomLevel:90});
 map.createPane('river').style.zIndex=150;
 map.attributionControl.addAttribution('Trains: WMATA. Map: Open Data DC and MWCOG. Not affiliated with WMATA');
 map.createPane('casing').style.cssText+='z-index:390;pointer-events:none';
@@ -100,7 +101,7 @@ L.control.zoom({position:'bottomright'}).addTo(map);
 function layPath(p){ // screen-space lane offset, so shared track shows every line at any zoom
   const z=map.getZoom(),q=p.pts.map(c=>map.project(c,z));
   p.xy=q.map((c,i)=>{
-    const a=q[Math.max(0,i-2)],b=q[Math.min(q.length-1,i+2)],l=Math.hypot(b.x-a.x,b.y-a.y)||1,o=p.lane[i]*LANE_PX;
+    const a=q[Math.max(0,i-2)],b=q[Math.min(q.length-1,i+2)],l=Math.hypot(b.x-a.x,b.y-a.y)||1,o=p.lane[i]*lanePx(z);
     return map.unproject([c.x-(b.y-a.y)/l*o,c.y+(b.x-a.x)/l*o],z);
   });
 }
@@ -114,7 +115,7 @@ PATHS.forEach(p=>{
   p.poly=L.layerGroup(T.stroke.map(o=>L.polyline([],{color:LINES[p.line].line,smoothFactor:.6,interactive:false,...o})));
   if(visible[p.line])p.poly.addTo(map);
 });
-function layAll(){$('map').classList.toggle('far',map.getZoom()<11);PATHS.forEach(p=>{layPath(p);p.poly.eachLayer(l=>l.setLatLngs(p.xy.slice(p.from)))});moveTrains(true)}
+function layAll(){const z=map.getZoom();$('map').classList.toggle('far',z<11);document.body.classList.toggle('near',z>=14);PATHS.forEach(p=>{layPath(p);p.poly.getLayers().forEach((l,i)=>{l.setStyle({weight:T.stroke[i].weight*(z>=14?1.55:1)});l.setLatLngs(p.xy.slice(p.from))})});moveTrains(true)}
 map.on('zoomend',layAll);
 
 stations.forEach(s=>{
@@ -410,7 +411,7 @@ function stationSearch(label,onPick){
   w.input=inp;return w;
 }
 const sdSearch=stationSearch('Search any station',s=>select(s));$('sdSearch').append(sdSearch);
-function select(s){selected=s;sdSearch.input.value=s.name;map.panTo(s.pos,{duration:.5});renderStation()}
+function select(s){selected=s;sdSearch.input.value=s.name;if(!locked)map.panTo(s.pos,{duration:.5});renderStation()}
 function renderStation(){
   if(!selected){$('sdResult').innerHTML='';return}
   $('sdResult').innerHTML=`<div class="sd-card"><div class="sd-name">${esc(selected.name)}</div><div class="sd-badges">${selected.lines.map(badge).join('')}</div>${arrivalsHtml(selected,6)}<div class="src">${mode==='sample'?'Sample data':mode!=='live'?'':official()?'Times from WMATA':'Estimated from train positions'}</div></div>`;
@@ -447,6 +448,8 @@ function retime(){store.set('timing',timing);showTiming();refreshView()}
 $('sec-key').hidden=PREVIEW;$('keyInput').value=key;
 $('keyForm').onsubmit=e=>{e.preventDefault();key=$('keyInput').value.trim();store.set('key',key);predictions=null;keyError='';circuits=null;refreshView();pollPredictions()};
 /*ART*/
+/*LANDMARKS*/
+/*BARS*/
 /*LABELS*/
 
 // ── Start ─────────────────────────────────────────────────────────

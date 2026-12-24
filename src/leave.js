@@ -6,6 +6,26 @@ $('mapsBtn').onclick=()=>{const up=panelIsOpen()&&document.querySelector('.panel
 function switchRow(name,note,on,click){const b=document.createElement('button');b.className='line-row plain';b.setAttribute('aria-pressed',on);b.innerHTML=`<span class="line-lbl">${name}<small>${note}</small></span><span class="tog"></span>`;b.onclick=()=>click(b);$('mapExtras').append(b);return b}
 if(LOOK!=='modern')switchRow('Night version','Black background, for OLED screens',NIGHT,()=>{store.set('night',!NIGHT);reopen();location.reload()});
 
+// ── Views, and a lock that holds the map still ───────────────────
+const lockBtn=L.DomUtil.create('button','lock-btn'),lockIcon=on=>`<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="9" width="12" height="8" rx="1.500" ${on?'fill="currentColor"':''}/><path d="${on?'M6.500 9V6.500a3.500 3.500 0 0 1 7 0V9':'M6.500 9V5.500a3.500 3.500 0 0 1 6.800-1.200'}"/></svg>`;
+const Lock=L.Control.extend({options:{position:'bottomright'},onAdd(){L.DomEvent.disableClickPropagation(lockBtn);return lockBtn}});map.addControl(new Lock());
+const lockSw=switchRow('Lock this view','Holds the map still, even after a reload',!!locked,()=>setLock(!locked));
+function setLock(on){
+  locked=on?{c:map.getCenter(),z:map.getZoom()}:null;store.set('locked',locked);showLock();
+}
+function showLock(){
+  const on=!!locked;for(const h of['dragging','touchZoom','doubleClickZoom','scrollWheelZoom','boxZoom','keyboard'])map[h]?.[on?'disable':'enable']();
+  document.body.classList.toggle('locked',on);lockBtn.innerHTML=lockIcon(on)+(on?'<span>Locked</span>':'');lockBtn.title=lockBtn.ariaLabel=on?'Unlock the view':'Lock this view';lockBtn.setAttribute('aria-pressed',on);lockSw.setAttribute('aria-pressed',on);
+  document.querySelectorAll('#viewPicks button').forEach(b=>b.disabled=on);
+}
+lockBtn.onclick=()=>setLock(!locked);
+const VIEWS={Downtown:[[38.8800,-77.0530],[38.9060,-77.0030]],City:[[38.8450,-77.1000],[38.9500,-76.9500]],'All lines':[[38.7500,-77.4950],[39.1250,-76.8400]]};
+for(const k in VIEWS){const b=document.createElement('button');b.className='small-btn';b.textContent=k;b.onclick=()=>{
+  const wide=innerWidth>760,o={paddingTopLeft:[wide?150:0,0],paddingBottomRight:[wide&&panelIsOpen()?300:0,0]},c=L.latLngBounds(VIEWS[k]);
+  if(k==='Downtown'){const z=Math.max(14,map.getBoundsZoom(c,false,L.point(o.paddingTopLeft[0]+o.paddingBottomRight[0],0)));map.setView(map.unproject(map.project(c.getCenter(),z).add([(o.paddingBottomRight[0]-o.paddingTopLeft[0])/2,0]),z),z)}else map.fitBounds(c,o);
+  if(innerWidth<=600)openPanel(false)};$('viewPicks').append(b)}
+showLock();
+
 // ── When to leave: next trains at your station, less the walk ─────
 const trip=Object.assign({on:true,name:'',walk:8,dirs:[true,true]},store.get('trip',{}));
 let tripSt=stations.find(s=>s.name===trip.name)||null,tripEdit=!tripSt;
