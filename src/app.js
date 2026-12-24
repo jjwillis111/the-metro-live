@@ -447,7 +447,6 @@ $('sr').oninput=()=>{const r=+$('sr').value;timing={r,y:Math.max(timing.y,r+1)};
 function retime(){store.set('timing',timing);showTiming();refreshView()}
 
 /*LEAVE*/
-/*PLANES*/
 $('sec-key').hidden=PREVIEW;$('keyInput').value=key;
 $('keyForm').onsubmit=e=>{e.preventDefault();key=$('keyInput').value.trim();store.set('key',key);predictions=null;keyError='';circuits=null;refreshView();pollPredictions()};
 /*ART*/
@@ -455,6 +454,7 @@ $('keyForm').onsubmit=e=>{e.preventDefault();key=$('keyInput').value.trim();stor
 /*BARS*/
 /*BOATS*/
 /*LABELS*/
+/*PLANES*/
 
 // ── Start ─────────────────────────────────────────────────────────
 openPanel(false);
