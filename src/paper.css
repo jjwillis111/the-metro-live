@@ -23,7 +23,7 @@
 .p-modern{--a:#c9332a;--b:#d97f08;--c:#0a2135;--d:#000;}.p-pictorial{--a:#b83a27;--b:#e6bd31;--c:#55779a;--d:repeating-linear-gradient(90deg,#f3e8cb 0 2px,transparent 2px 11px),repeating-linear-gradient(0deg,#f3e8cb 0 2px,#dfb869 2px 11px);}
 .p-survey{--a:#2b1d14;--b:#a3301f;--c:#cda985;--d:repeating-linear-gradient(90deg,#2b1d1488 0 1px,transparent 1px 9px),repeating-linear-gradient(0deg,#2b1d1488 0 1px,#c39a72 1px 9px);}.p-fifties{--a:#d63a2b;--b:#fffaf0;--c:#93d0cf;--d:#f7d8a8;}
 .line-row.plain .line-lbl{text-decoration:none!important;color:var(--txt)!important;}
-.plate,.title-block,.engine{display:none;}
+.plate,.title-block{display:none;}
 
 /* ── The printed maps ── */
 html.pictorial{--f-body:'IM Fell English',Georgia,serif;--f-head:'IM Fell English SC',Georgia,serif;--f-go:var(--f-head);--fs:1.16;--accent:#96301b;--btn:#e8cf98;--btn-b:#8a5a2b;--bg:#e9d8b1;--surf:#f3e7c9;--deep:#ead9b2;--bdr:#a68656;--txt:#33241a;--mut:#654b33;--wh:#24170d;--ink:#33241a;--cream:#f6ecd2;}
@@ -48,7 +48,7 @@ header{border-bottom:2px solid var(--ink);}
 .stop-dot.watched{border-color:var(--ink);background:#d9a93c;box-shadow:0 0 0 3px var(--accent);}
 .notice{border-color:var(--ink);}
 
-.metro{display:none;}.engine{display:block;}
+
 .plate{display:block;position:fixed;top:var(--hdr);left:0;right:0;bottom:0;pointer-events:none;z-index:900;}
 .leave{top:calc(var(--hdr) + 24px);right:24px;border-radius:2px;border-color:var(--ink);}.pick,.pick i,.lv-walk button{border-radius:2px;}
 @media(min-width:601px){body.panel-open .leave{right:calc(var(--panel-w) + 14px);}}
@@ -56,7 +56,7 @@ header{border-bottom:2px solid var(--ink);}
 }
 html.pictorial h1{font-size:27px;letter-spacing:.5px;}html.survey h1{font-size:21px;font-weight:700;}html.fifties h1{font-size:32px;}
 @media(max-width:600px){html.pictorial h1{font-size:18px;}html.survey h1{font-size:14px;}html.fifties h1{font-size:23px;}}
-html.fifties header{border-bottom:4px solid #2b8f96;}html.fifties .metro{display:block;}html.fifties .engine{display:none;}
+html.fifties header{border-bottom:4px solid #2b8f96;}
 html.fifties .leave,html.fifties .pick,html.fifties .pick i{border-radius:10px;}html.fifties .leave{border:2px solid #2b8f96;}
 @media(max-width:600px){html.paper .logo-icon{display:none;}}
 html.pictorial .plate{border:3px solid var(--cream);--a:repeating-linear-gradient(90deg,var(--ink) 0 26px,var(--cream) 26px 52px);--d:repeating-linear-gradient(0deg,var(--ink) 0 26px,var(--cream) 26px 52px);

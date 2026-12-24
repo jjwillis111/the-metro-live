@@ -3,9 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>The Metro Live</title>
+<title>Capital in Motion</title>
 <meta name="description" content="Live map of every Metrorail train in the Washington, DC area.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23a3557c'/%3E%3Ctext x='16' y='24' font-family='Arial' font-weight='900' font-size='22' fill='%23fff' text-anchor='middle'%3EM%3C/text%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23c93a2b'/%3E%3Cg fill='%23fff4dc'%3E%3Cpath d='M30 5h4v7h-4z'/%3E%3Cpath d='M17 26C17 15 24 10 32 10S47 15 47 26Z'/%3E%3Cpath d='M12 29h40v18a8 8 0 0 1-8 8H20a8 8 0 0 1-8-8Z'/%3E%3Cpath d='M19 55h7l-4 6h-7zM45 55h-7l4 6h7z'/%3E%3C/g%3E%3Cpath fill='%232a1a2e' d='M17 33h13v9H17zM34 33h13v9H34z'/%3E%3Cg fill='%23f2a71b'%3E%3Ccircle cx='20.500' cy='48.500' r='3.200'/%3E%3Ccircle cx='43.500' cy='48.500' r='3.200'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Capital in Motion">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <script>
 // Which map to show: ?map= in the address wins, then the last one picked.
@@ -814,7 +816,7 @@ h1 .t{color:var(--accent);}
 @media(min-width:601px){body.panel-open .notice{left:calc((100vw - var(--panel-w))/2);}}
 @media(max-width:600px){body.panel-open .notice{display:none;}}
 .far .stop-dot{transform:scale(.7);}
-@media(max-width:600px){header{padding:0 10px;}.logo-icon{display:none;}h1{font-size:calc(15px*var(--fs));}}
+@media(max-width:600px){header{padding:0 10px;}.logo-icon{display:none;}h1{font-size:calc(12.5px*var(--fs));}}
 @media(max-width:350px){.status-bar .word{display:none;}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;}}
 
@@ -842,7 +844,7 @@ h1 .t{color:var(--accent);}
 .p-modern{--a:#c9332a;--b:#d97f08;--c:#0a2135;--d:#000;}.p-pictorial{--a:#b83a27;--b:#e6bd31;--c:#55779a;--d:repeating-linear-gradient(90deg,#f3e8cb 0 2px,transparent 2px 11px),repeating-linear-gradient(0deg,#f3e8cb 0 2px,#dfb869 2px 11px);}
 .p-survey{--a:#2b1d14;--b:#a3301f;--c:#cda985;--d:repeating-linear-gradient(90deg,#2b1d1488 0 1px,transparent 1px 9px),repeating-linear-gradient(0deg,#2b1d1488 0 1px,#c39a72 1px 9px);}.p-fifties{--a:#d63a2b;--b:#fffaf0;--c:#93d0cf;--d:#f7d8a8;}
 .line-row.plain .line-lbl{text-decoration:none!important;color:var(--txt)!important;}
-.plate,.title-block,.engine{display:none;}
+.plate,.title-block{display:none;}
 
 /* ── The printed maps ── */
 html.pictorial{--f-body:'IM Fell English',Georgia,serif;--f-head:'IM Fell English SC',Georgia,serif;--f-go:var(--f-head);--fs:1.16;--accent:#96301b;--btn:#e8cf98;--btn-b:#8a5a2b;--bg:#e9d8b1;--surf:#f3e7c9;--deep:#ead9b2;--bdr:#a68656;--txt:#33241a;--mut:#654b33;--wh:#24170d;--ink:#33241a;--cream:#f6ecd2;}
@@ -867,7 +869,7 @@ header{border-bottom:2px solid var(--ink);}
 .stop-dot.watched{border-color:var(--ink);background:#d9a93c;box-shadow:0 0 0 3px var(--accent);}
 .notice{border-color:var(--ink);}
 
-.metro{display:none;}.engine{display:block;}
+
 .plate{display:block;position:fixed;top:var(--hdr);left:0;right:0;bottom:0;pointer-events:none;z-index:900;}
 .leave{top:calc(var(--hdr) + 24px);right:24px;border-radius:2px;border-color:var(--ink);}.pick,.pick i,.lv-walk button{border-radius:2px;}
 @media(min-width:601px){body.panel-open .leave{right:calc(var(--panel-w) + 14px);}}
@@ -875,7 +877,7 @@ header{border-bottom:2px solid var(--ink);}
 }
 html.pictorial h1{font-size:27px;letter-spacing:.5px;}html.survey h1{font-size:21px;font-weight:700;}html.fifties h1{font-size:32px;}
 @media(max-width:600px){html.pictorial h1{font-size:18px;}html.survey h1{font-size:14px;}html.fifties h1{font-size:23px;}}
-html.fifties header{border-bottom:4px solid #2b8f96;}html.fifties .metro{display:block;}html.fifties .engine{display:none;}
+html.fifties header{border-bottom:4px solid #2b8f96;}
 html.fifties .leave,html.fifties .pick,html.fifties .pick i{border-radius:10px;}html.fifties .leave{border:2px solid #2b8f96;}
 @media(max-width:600px){html.paper .logo-icon{display:none;}}
 html.pictorial .plate{border:3px solid var(--cream);--a:repeating-linear-gradient(90deg,var(--ink) 0 26px,var(--cream) 26px 52px);--d:repeating-linear-gradient(0deg,var(--ink) 0 26px,var(--cream) 26px 52px);
@@ -954,7 +956,7 @@ html .leave .pl .lv-go{font-size:calc(21px*var(--fs));margin:2px 0;}html.fifties
 <body>
 
 <header>
-  <div class="logo"><svg class="logo-icon metro" viewBox="0 0 32 32" aria-hidden="true"><path fill="var(--accent)" d="M8 3h16a5 5 0 0 1 5 5v13a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5V8a5 5 0 0 1 5-5Z"/><path fill="#1c1426" d="M7 8h8v7H7zM17 8h8v7h-8z"/><circle cx="8.5" cy="20.5" r="2" fill="#fff8d6"/><circle cx="23.5" cy="20.5" r="2" fill="#fff8d6"/><path fill="var(--btn-b)" d="M13 19h6v3h-6zM9 26h3l-3 5H6zM20 26h3l3 5h-3z"/></svg><svg class="logo-icon engine" viewBox="0 0 32 32" aria-hidden="true"><g fill="var(--accent)" stroke="var(--ink)" stroke-width="1.2" stroke-linejoin="round"><path d="M19 13V6L17 2.500H25L23 6V13ZM9 12H26Q28 12 28 15V21H9ZM3 7H11V21H3Z"/><path fill="var(--ink)" d="M1.500 5H12.500V7.500H1.500Z"/><path fill="#d9a93c" d="M5 9.500H9V14H5Z"/><path fill="var(--cream)" d="M3.500 24a4 4 0 1 0 8 0a4 4 0 1 0-8 0ZM13.500 24a4 4 0 1 0 8 0a4 4 0 1 0-8 0ZM23 25.300a2.700 2.700 0 1 0 5.400 0a2.700 2.700 0 1 0-5.400 0Z"/></g></svg><h1><span class="t">The Metro</span> Live</h1></div>
+  <div class="logo"><svg class="logo-icon" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#c93a2b"/><g fill="#fff4dc"><path d="M30 5h4v7h-4z"/><path d="M17 26C17 15 24 10 32 10S47 15 47 26Z"/><path d="M12 29h40v18a8 8 0 0 1-8 8H20a8 8 0 0 1-8-8Z"/><path d="M19 55h7l-4 6h-7zM45 55h-7l4 6h7z"/></g><path fill="#2a1a2e" d="M17 33h13v9H17zM34 33h13v9H34z"/><g fill="#f2a71b"><circle cx="20.500" cy="48.500" r="3.200"/><circle cx="43.500" cy="48.500" r="3.200"/></g></svg><h1><span class="t">Capital</span> in Motion</h1></div>
   <div class="status-bar"><div class="pulse-dot off" id="dot"></div><span><span id="trainCount" class="train-count">…</span> <span class="word" id="countWord">trains</span></span></div>
   <button class="hdr-btn" id="mapsBtn" aria-label="Choose a map" title="Choose a map"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M2 5l5-2 6 2 5-2v12l-5 2-6-2-5 2zM7 3v12M13 5v12"/></svg></button>
   <button class="hdr-btn" id="leaveBtn" aria-label="Show or hide when to leave" title="When to leave"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7.500"/><path d="M10 5.500V10l3 2"/></svg></button>

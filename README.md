@@ -1,4 +1,4 @@
-# The Metro Live
+# Capital in Motion
 
 A live map of every Metrorail train in the Washington, DC area, drawn four ways:
 
