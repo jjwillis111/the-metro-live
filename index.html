@@ -2253,7 +2253,7 @@ function drawLabels(){
   const big=o=>near?landmarkSize(o.s,z):farSize(o.s,z),sight=o=>{
     const icon=big(o),r=icon/2;let[x,y]=o.p;o.done=true;if(near&&!o.held&&!settle(o,r*.92))return;[x,y]=o.p;if(!o.held&&test(x-r,y-r,x+r,y+r)>1e8)return;
     const fs=T.sight.size(z)*big$*(near&&icon>60?1.12:1);lx.font=T.sight.font(fs);
-    if(!beside(o.s[0],x,y,r+(near?1:T.ribbon?9:5),fs,T.sight.color,o.held?1e6:26,T.ribbon,false,near)&&!o.held)return;
+    if(!beside(o.s[0],x,y,r+(near?1:T.ribbon?9:5),fs,T.sight.color,o.held?1e6:26,T.ribbon,o.pinned,near)&&!o.held)return;
     mark(x-r,y-r,x+r,y+r,2);placed.sights++;
     const g=o.s[0]==='Union Station'?ux:lx;
     BIG[o.s[1]]&&(icon>=30||!ART[o.s[1]])?paintBig(g,o.s[1],x,y,icon):paint(g,ART[o.s[1]]?o.s[1]:'museum',x,y,icon);
@@ -2261,7 +2261,7 @@ function drawLabels(){
   // the best-known sights hold their spot before any station name is placed
   const hold=()=>{for(const o of sights)if(near?TOP.has(o.s[0]):T.sightZoom(o.s)<=12){const r=big(o)/2; // further out they may step aside to stay on the map
     // Union Station never steps aside: it stands on its Metro stop, with the stop by its doors
-    const pinned=o.s[0]==='Union Station';if(pinned){const p=at(38.89772,-77.00674);o.p=[p[0],p[1]-r*.4]}
+    const pinned=o.pinned=o.s[0]==='Union Station';if(pinned){const p=at(38.89772,-77.00674);o.p=[p[0],p[1]-r*.4]}
     if(pinned||settle(o,r*.92)){mark(o.p[0]-r*.92,o.p[1]-r*.92,o.p[0]+r*.92,o.p[1]+r*.92,2);o.held=true}}};
   const named=[];
   if(T.waters&&z>=14){const[x,y]=at(38.8848,-77.0385);mark(x-60,y-11,x+60,y+11,2)}
@@ -2285,9 +2285,10 @@ function drawLabels(){
     // on a small screen the two names everyone steers by go down before the landmarks
     const first=innerWidth<600&&z<13?stops.filter(o=>['Metro Center',"L'Enfant Plaza"].includes(o.s.name)):[];first.forEach(put);
     hold();
+    sights.filter(o=>o.pinned).forEach(sight);
     stops.filter(o=>rank(o.s)>=40&&!first.includes(o)).forEach(put);
     signs();
-    if(z<14)sights.filter(o=>o.held).forEach(sight);
+    if(z<14)sights.filter(o=>o.held&&!o.done).forEach(sight);
     stops.filter(o=>rank(o.s)<40).forEach(put);
   }
   sights.filter(o=>!o.done).forEach(sight);
