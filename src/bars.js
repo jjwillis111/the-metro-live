@@ -8,7 +8,6 @@ const BARS=[
  ['Shaw bars',38.9113,-77.0220,14,'shaker',2],
  ['Chinatown bars',38.8978,-77.0219,13,'lantern',0],
  ['H Street bars',38.9001,-76.9920,12,'tram',1],
- ['Union Market bars',38.9078,-76.9978,13,'wine',3],
  ['Navy Yard bars',38.8748,-77.0045,12,'anchor',2],
  ['Wharf bars',38.8790,-77.0243,12,'sail',1],
  ['Barracks Row',38.8815,-76.9951,14,'stein',0],

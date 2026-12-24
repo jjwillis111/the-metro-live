@@ -114,3 +114,4 @@ html.paper .near .stop-dot{width:15px;height:15px;}html.paper .near .stop-dot.xf
 .plane{background:none;border:0;}.plane svg{display:block;filter:drop-shadow(2px 4px 3px rgba(20,12,6,.45));}
 html:not(.paper) .plane svg{filter:drop-shadow(0 0 4px rgba(53,224,208,.8));}
 .leaflet-bottom.leaflet-right .plane-btn{font-variant-numeric:tabular-nums;}
+.shade{display:inline-block;width:10px;height:10px;margin-right:3px;border-radius:2px;border:1px solid rgba(128,128,128,.7);vertical-align:-1px;}.dir-lbl .shade:last-of-type{margin-right:6px;}

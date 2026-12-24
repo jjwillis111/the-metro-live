@@ -57,7 +57,7 @@ function renderLeave(){
   const ends=d=>PATHS.filter(p=>stopOn(p,tripSt)).every(p=>stopOn(p,tripSt)===(d?p.stops.at(-1):p.stops[0])); // nothing departs past the last stop
   const all=arrivals(tripSt).filter(r=>trip.dirs[r.dir]&&visible[r.line]&&!ends(r.dir)),ok=all.filter(r=>r.min>=trip.walk).slice(0,3),miss=all.length&&all[0].min<trip.walk;
   if(!ok.length){out.innerHTML=`<p>${miss?`The trains in sight arrive before you could walk ${trip.walk} min.`:'No trains in sight yet.'} The next one will show here.</p>`;return}
-  const[a,...rest]=ok,go=a.min-trip.walk,to=r=>`${badge(r.line)}<span class="dest">${esc(shortName(r.dest||''))}</span>`;
+  const[a,...rest]=ok,go=a.min-trip.walk,to=r=>`${dirBadge(r.line,r.dir)}<span class="dest">${esc(shortName(r.dest||''))}</span>`;
   out.innerHTML=`<div class="lv-go${go<=1?' now':go<=4?' soon':''}">${go<=0?'Leave now':`Leave in ${go} min`}</div><div class="row">${to(a)}<span class="lv-at">train ${clock(a.min).replace(/ ?[AP]M/,"")}</span></div><p>${trip.walk} min walk, train in ${a.min} min${official()?'':' (estimate)'}</p>`+
     (rest.length?`<div class="lv-next">${rest.map(r=>`<div class="row"><span class="time">${clock(r.min-trip.walk)}</span>${to(r)}<span class="lv-at">${r.min} min</span></div>`).join('')}</div>`:'');
 }

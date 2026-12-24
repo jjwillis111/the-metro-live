@@ -20,6 +20,8 @@ const store={get(k,d){try{return JSON.parse(localStorage.getItem('metroLive.'+k)
              set(k,v){try{localStorage.setItem('metroLive.'+k,JSON.stringify(v))}catch{}}};
 const metres=(a,b)=>Math.hypot((a[1]-b[1])*86640,(a[0]-b[0])*110990);
 const inkOn=hex=>{const n=parseInt(hex.slice(1),16);return ((n>>16)*.3+(n>>8&255)*.59+(n&255)*.11)>140?'#16100c':'#fff'};
+// arrivals wear the same light or dark shade as their train on the map
+const dirBadge=(l,d)=>`<span class="badge" style="background:${LINES[l].shade[d]};color:${inkOn(LINES[l].shade[d])}">${l}</span>`;
 const badge=l=>`<span class="badge" style="background:${LINES[l].line};color:${inkOn(LINES[l].line)}">${l}</span>`;
 
 // ── Stations and paths ────────────────────────────────────────────
@@ -172,7 +174,7 @@ function arrivalsHtml(st,max){
   for(const dir of[1,0]){
     const end=PATHS.filter(p=>stopOn(p,st)).every(p=>stopOn(p,st)===(dir?p.stops.at(-1):p.stops[0]));if(end)continue;
     const r=rows.filter(x=>x.dir===dir).slice(0,max);
-    h+=`<div class="dir-lbl">${esc(dirLabel(st,dir))}</div>`+(r.length?r.map(x=>`<div class="row"><span class="time ${minClass(x)}">${minText(x)}</span>${badge(x.line)}<span class="dest">${esc(shortName(x.dest||''))}</span></div>`).join(''):'<div class="none">No trains on the way</div>');
+    h+=`<div class="dir-lbl">${st.lines.map(l=>`<i class="shade" style="background:${LINES[l].shade[dir]}"></i>`).join('')}${esc(dirLabel(st,dir))}</div>`+(r.length?r.map(x=>`<div class="row"><span class="time ${minClass(x)}">${minText(x)}</span>${dirBadge(x.line,x.dir)}<span class="dest">${esc(shortName(x.dest||''))}</span></div>`).join(''):'<div class="none">No trains on the way</div>');
   }
   return h;
 }
