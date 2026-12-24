@@ -5,10 +5,10 @@ const RELAY='https://metro-planes.jj-willis11.workers.dev/';
 const SOURCES={'flyitalyadsb':'https://flyitalyadsb.com','adsb.fi':'https://adsb.fi','adsb.lol':'https://adsb.lol','airplanes.live':'https://airplanes.live'};
 let planesOn=!!RELAY&&store.get('planes',false),skyTimer=0,skyMoves=0,skyBusy=false,skyCredit='';
 const planes=new Map();
-// only what's over downtown and Reagan National; on the ground counts at the airport
+// what's flying within reach of the Metro (just past Shady Grove, short of Herndon); on the ground counts at Reagan National
 const CORE=[38.878,-77.030],DCA=[38.852,-77.040];
 const grounded=a=>a.alt_baro==='ground';
-const wanted=a=>{const ll=[a.lat,a.lon];return metres(CORE,ll)<10000&&(!grounded(a)||metres(DCA,ll)<2500)};
+const wanted=a=>{const ll=[a.lat,a.lon];return metres(CORE,ll)<31000&&(!grounded(a)||metres(DCA,ll)<2500)};
 map.createPane('planes').style.zIndex=660;
 const PLANE_PATHS={ // top view, nose up, in a 32 box
   jet:'M16 1.500Q18.200 3.500 18.200 9V12L30 19V21.500L18.200 18V24.500L22 27.500V29.500L16 28L10 29.500V27.500L13.800 24.500V18L2 21.500V19L13.800 12V9Q13.800 3.500 16 1.500Z',
