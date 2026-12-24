@@ -44,7 +44,9 @@ function takePlanes(list){
 }
 function creditSky(source){
   if(skyCredit)map.attributionControl.removeAttribution(skyCredit);
-  skyCredit=SOURCES[source]?`Planes: <a href="${SOURCES[source]}" target="_blank" rel="noopener">${source}</a>${source==='flyitalyadsb'?' (CC BY-SA 4.0)':''}`:'';
+  // the relay names every feed it combined, joined with +
+  const from=String(source||'').split('+').filter(n=>SOURCES[n]).map(n=>`<a href="${SOURCES[n]}" target="_blank" rel="noopener">${n}</a>${n==='flyitalyadsb'?' (CC BY-SA 4.0)':''}`);
+  skyCredit=from.length?`Planes: ${from.join(', ')}`:'';
   if(skyCredit)map.attributionControl.addAttribution(skyCredit);
 }
 async function pollSky(){
