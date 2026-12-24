@@ -9,10 +9,11 @@ const BOATS=[[0,42,.04,'sail'],[0,55,.36,'tour'],[0,38,.68,'sail'],[1,18,.3,'tou
 // their own sheet, under the names and landmarks so a boat sails behind them
 map.createPane('boats').style.cssText+='z-index:420;pointer-events:none';
 const bcv=map.getPane('boats').appendChild(document.createElement('canvas')),bx=bcv.getContext('2d');
+let realBoats=false; // set while the live boats are showing in place of the drawn ones
 function drawBoats(){
   if(bcv.width!==tcv.width||bcv.height!==tcv.height){bcv.width=tcv.width;bcv.height=tcv.height;bcv.style.width=tcv.style.width;bcv.style.height=tcv.style.height}
   L.DomUtil.setPosition(bcv,origin);bcv.style.opacity=tcv.style.opacity;
-  const g=bx,z=map.getZoom();g.setTransform(tdpr,0,0,tdpr,0,0);g.clearRect(0,0,tcv.width/tdpr,tcv.height/tdpr);if(z<11)return;
+  const g=bx,z=map.getZoom();g.setTransform(tdpr,0,0,tdpr,0,0);g.clearRect(0,0,tcv.width/tdpr,tcv.height/tdpr);if(z<11||realBoats)return;
   const k=z<12?13:z<13?18:z<14?26:z<15?36:44,now=calm?0:Date.now()/1000,paper=LOOK!=='modern',ink=NIGHT||!paper?'#000':'#22160d';
   for(const b of BOATS){
     const len=b.d.at(-1),run=(b.s*len*2+now*b.v)%(len*2),back=run>len,m=back?len*2-run:run; // out, then home again
