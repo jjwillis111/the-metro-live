@@ -20,7 +20,12 @@ const planeSize=a=>({A1:22,A2:27,A4:38,A5:44,A7:29}[a.category]||34)*(map.getZoo
 // Where a flight is from and going: the usual route for its flight number, from the open (CC0) list
 // that Virtual Radar Server users keep. Private, police and military flights aren't in it.
 const ROUTE_DATA='https://raw.githubusercontent.com/vradarserver/standing-data/main/',tables=new Map();
-const HOME={KDCA:'Reagan National',KIAD:'Dulles',KBWI:'BWI'};
+const HOME={KDCA:'Washington, DC (Reagan)',KIAD:'Washington, DC (Dulles)',KBWI:'Baltimore, Maryland (BWI)'};
+const US='AL:Alabama,AK:Alaska,AZ:Arizona,AR:Arkansas,CA:California,CO:Colorado,CT:Connecticut,DE:Delaware,DC:DC,FL:Florida,GA:Georgia,HI:Hawaii,ID:Idaho,IL:Illinois,IN:Indiana,IA:Iowa,KS:Kansas,KY:Kentucky,LA:Louisiana,ME:Maine,MD:Maryland,MA:Massachusetts,MI:Michigan,MN:Minnesota,MS:Mississippi,MO:Missouri,MT:Montana,NE:Nebraska,NV:Nevada,NH:New Hampshire,NJ:New Jersey,NM:New Mexico,NY:New York,NC:North Carolina,ND:North Dakota,OH:Ohio,OK:Oklahoma,OR:Oregon,PA:Pennsylvania,RI:Rhode Island,SC:South Carolina,SD:South Dakota,TN:Tennessee,TX:Texas,UT:Utah,VT:Vermont,VA:Virginia,WA:Washington,WV:West Virginia,WI:Wisconsin,WY:Wyoming';
+const STATE=Object.fromEntries(US.split(',').map(x=>x.split(':')));
+const stateOf=Object.fromEntries(Object.entries(GEO.STATES).flatMap(([st,codes])=>codes.split(' ').map(c=>[c,STATE[st]])));
+const countries=new Intl.DisplayNames(['en'],{type:'region'});
+const country=c=>{try{return countries.of(c)}catch{return c}};
 const csv=line=>(line.match(/("(?:[^"]|"")*"|[^,]*)(,|$)/g)||[]).map(f=>f.replace(/,$/,'').replace(/^"|"$/g,'').replace(/""/g,'"'));
 function table(path){
   if(!tables.has(path))tables.set(path,fetch(ROUTE_DATA+path,{signal:AbortSignal.timeout(15000)}).then(async r=>{
@@ -32,7 +37,8 @@ function table(path){
 async function airport(code){
   const row=(await table(`airports/schema-01/${code[0]}/${code.slice(0,2)}.csv`)).get(code);if(!row)return null;
   const f=csv(row),iata=f[3]||code;
-  return{short:iata,name:HOME[code]||`${f[4]||f[1]} (${iata})`,ll:[+f[6],+f[7]]};
+  const region=stateOf[code]||(f[5]&&f[5]!=='US'?country(f[5]):'');
+  return{short:iata,name:HOME[code]||[f[4]||f[1],region].filter(Boolean).join(', '),ll:[+f[6],+f[7]]};
 }
 async function routeFor(flight,a){
   const m=/^([A-Z]{3})0*(\d[0-9A-Z]*)$/.exec(flight);if(!m)return null;
@@ -63,8 +69,10 @@ function planeIcon(p){
 function planeHtml(p){
   const a=p.a;
   const row=(k,v)=>`<div class="popup-row"><span>${k}</span><span>${esc(String(v))}</span></div>`,climb=a.baro_rate>200?', climbing':a.baro_rate<-200?', descending':'';
-  return`<div class="popup-title">${esc((a.flight||'').trim()||a.r||'Aircraft')}</div>`+(p.route?row('From',p.route.from.name)+row('To',p.route.to.name):p.route===null?row('Route','Not listed'):'')+(a.desc||a.t?row('Aircraft',a.desc||a.t):'')+(a.r?row('Tail number',a.r):'')+
-    (grounded(a)?row('Altitude','On the ground'):'')+(Number.isFinite(a.alt_baro)?row('Altitude',a.alt_baro.toLocaleString()+' ft'+climb):'')+(a.gs?row('Speed',Math.round(a.gs*1.15078)+' mph'):'');
+  return`<div class="popup-title">${esc((a.flight||'').trim()||a.r||'Aircraft')}</div>`+(p.route?row('From',p.route.from.name)+row('To',p.route.to.name):p.route===null?row('Route','Not in the free list'):'')+(a.desc||a.t?row('Aircraft',a.desc||a.t):'')+(a.r?row('Tail number',a.r):'')+
+    (grounded(a)?row('Altitude','On the ground'):'')+(Number.isFinite(a.alt_baro)?row('Altitude',a.alt_baro.toLocaleString()+' ft'+climb):'')+(a.gs?row('Speed',Math.round(a.gs*1.15078)+' mph'):'')+
+    // private and charter flights file plans that only the trackers publish
+    (p.route===null&&(a.flight||a.r)?`<a class="popup-link" href="https://www.flightaware.com/live/flight/${encodeURIComponent((a.flight||a.r).trim())}" target="_blank" rel="noopener">Look it up on FlightAware ›</a>`:'');
 }
 function planeAt(p){ // carry it forward along its heading since it was last heard
   const t=grounded(p.a)?0:Math.min((Date.now()-p.heard)/1000,30),d=(p.a.gs||0)*.514444*t,h=(p.a.track||0)*Math.PI/180;

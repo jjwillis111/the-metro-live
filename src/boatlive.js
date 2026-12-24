@@ -7,12 +7,26 @@ const ships=new Map();
 map.createPane('ships').style.zIndex=620;
 const underway=a=>a.sog>.7;
 const shipKind=t=>t===36?'Sailing boat':t===37?'Pleasure boat':t>=60&&t<70?'Passenger boat':t===31||t===32||t===52?'Tug':t===35?'Military':t===55?'Law enforcement':t===51?'Search and rescue':t===50?'Pilot boat':t===30?'Fishing boat':t>=70&&t<90?'Cargo boat':t===33?'Dredger':'Boat';
-const shipInk={modern:['#7cc4f2','#000'],pictorial:pick(['#fffaf0','#22160d'],['#d9c9a4','#000']),survey:pick(['#f1dcbc','#2b1d14'],['#c79f72','#000']),fifties:pick(['#fff6df','#2f5578'],['#e8d9b4','#000'])}[LOOK];
+// side views in the style of the drawn boats, one for each sort of vessel; y 12 is the waterline
+const shipDay=!NIGHT&&LOOK!=='modern',SHIP={white:NIGHT?'#d9c9a4':'#fffaf0',red:'#c23a2b',blue:LOOK==='survey'?'#4a3222':'#2f5578',wood:LOOK==='survey'?'#4a3222':'#a8432c',
+  sail:LOOK==='fifties'?'#e2513d':NIGHT?'#d9c9a4':'#fffaf0',gray:'#8d99a3',dark:'#3b3148',glass:NIGHT||LOOK==='modern'?'#ffd96a':'#2f5578'};
+const windows=(x0,n,y)=>Array.from({length:n},(_,i)=>`M${x0+i*4} ${y}h2.400v2.800h-2.400Z`).join('');
+const SHIPS={
+  sail:[['','M0 5V-19'],['white','M1.500 -18Q15 -7 15 3H1.500Z'],['sail','M-1.500 -14Q-11 -6 -13 3H-1.500Z'],['wood','M-16 5H17L11 12H-11Z'],['red','M0 -19L8 -17L0 -15Z']],
+  ferry:[['white','M-10 -3H8V4H-10Z'],['white','M-5 -9H4V-3H-5Z'],['red','M-2 -16H2V-9H-2Z'],['glass',windows(-8,4,-1.5)],['blue','M-17 4H19L13 12H-13Z']],
+  yacht:[['white','M-9 4V-2H3L10 4Z'],['white','M-6 -2V-7H0L3 -2Z'],['glass','M-4 -5.500H0L1.500 -3H-4Z'],['white','M-15 4H19L12 12H-13Z'],['red','M-13.500 8H16L14 10H-13Z']],
+  tug:[['white','M-4 -8H9V4H-4Z'],['red','M-11 -10H-6V4H-11Z'],['dark','M-11 -13H-6V-10H-11Z'],['glass',windows(-2,3,-5)],['red','M-16 3H18L15 12H-12Z'],['dark','M-16 3H18V5.500H-16Z']],
+  patrol:[['gray','M-7 4V-4H5L10 4Z'],['gray','M-3 -4V-9H3V-4Z'],['','M0 -9V-18M-4 -14H4'],['glass',windows(-4,3,-1.5)],['white','M-17 4H20L12 12H-14Z'],['red','M7 4H11L7 12H3Z'],['blue','M12 4H14L10 12H8Z']],
+  cargo:[['white','M-15 -8H-8V4H-15Z'],['red','M-4 -3H3V4H-4Z'],['blue','M3 -3H10V4H3Z'],['wood','M10 0H15V4H10Z'],['glass',windows(-13.5,2,-5)],['dark','M-19 4H20L17 12H-16Z']]};
+const shipArt=t=>t===36?'sail':t>=60&&t<70?'ferry':t===31||t===32||t===52||t===33?'tug':t===35||t===50||t===51||t===55||t===58?'patrol':t===30||t>=70&&t<90?'cargo':'yacht';
 function shipIcon(s){
-  const a=s.a,z=map.getZoom(),h=Math.round(Math.max(14,Math.min(30,12+(a.length||12)*.4))*(z<12?.7:z<14?.85:1.1)*(underway(a)?1:.8));
-  const way=a.heading<360?a.heading:underway(a)&&a.cog<360?a.cog:0,tag=underway(a)&&a.name&&z>=13?`<b>${esc(a.name)}</b>`:'';
-  return L.divIcon({className:'ship',iconSize:[h,h],iconAnchor:[h/2,h/2],popupAnchor:[0,-h/2],
-    html:`<svg viewBox="0 0 32 32" width="${h}" height="${h}" style="transform:rotate(${Math.round(way)}deg)">${underway(a)?'<path d="M11 27L7 32M21 27L25 32" stroke="#cfe6f5" stroke-width="2" stroke-linecap="round"/>':''}<path d="M16 1Q23 8 23 15V28H9V15Q9 8 16 1Z" fill="${shipInk[0]}" stroke="${shipInk[1]}" stroke-width="2" stroke-linejoin="round"/><rect x="12" y="15" width="8" height="8" rx="1.500" fill="${shipInk[1]}"/></svg>${tag}`});
+  const a=s.a,z=map.getZoom(),moving=underway(a);
+  const w=Math.round(Math.max(22,Math.min(44,18+(a.length||14)*.55))*(z<12?.65:z<13?.8:z<14?.9:z<15?1:1.2)*(moving?1:.85)),h=Math.round(w*.85);
+  const way=moving&&a.cog<360&&a.cog>180?-1:1,tag=moving&&a.name&&z>=13?`<b>${esc(a.name)}</b>`:'',line=shipDay?'#22160d':'#000';
+  const wake=moving?`<path d="M-18 9Q-22 7 -26 10M-18 13Q-21 11 -23 14" fill="none" stroke="${shipDay?'#fff':'#96c8f0'}" stroke-width="1.600" stroke-linecap="round"/>`:'';
+  const hull=SHIPS[shipArt(a.type)].map(([c,d])=>`<path d="${d}" fill="${c?SHIP[c]:'none'}" stroke="${line}" stroke-width="1.300" stroke-linejoin="round" stroke-linecap="round"/>`).join('');
+  return L.divIcon({className:'ship',iconSize:[w,h],iconAnchor:[w/2,h*.75],popupAnchor:[0,-h*.7],
+    html:`<svg viewBox="-21 -21 42 36" width="${w}" height="${h}" overflow="visible"><g transform="scale(${way} 1)">${wake}${hull}</g></svg>${tag}`});
 }
 function shipHtml(s){
   const a=s.a,row=(k,v)=>`<div class="popup-row"><span>${k}</span><span>${esc(String(v))}</span></div>`;

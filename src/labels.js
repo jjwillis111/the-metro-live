@@ -21,9 +21,19 @@ const farSize=(s,z)=>Math.max(T.icon(z),z<12?26:z<13?34:42)*(TOP.has(s[0])?1.1:1
 map.createPane('labels').style.cssText+='z-index:450;pointer-events:none';
 const lc=map.getPane('labels').appendChild(document.createElement('canvas')),lx=lc.getContext('2d');
 let placed={};
+// Where the Union Station building is drawn it is the stop: no dot, and tapping anywhere on it gives the times
+let unionSize=0,unionShown=0;
+function fitUnion(){
+  if(unionSize===unionShown)return;unionShown=unionSize;
+  const s=stations.find(s=>s.name==='Union Station'),w=Math.round(unionSize)||20,h=Math.round(unionSize*.82)||20;
+  s.marker.setIcon(L.divIcon({className:'',iconSize:[w,h],iconAnchor:[w/2,unionSize?Math.round(h/2+unionSize*.11):h/2],
+    html:`<div class="stop-hit${unionSize?' at-landmark':''}" style="width:${w}px;height:${h}px"><div class="stop-dot"></div></div>`}));
+  markWatched();
+}
 function drawLabels(){
   const size=map.getSize(),z=map.getZoom(),px=Math.round(size.x*.35),py=Math.round(size.y*.35),W=size.x+2*px,H=size.y+2*py,dpr=Math.min(devicePixelRatio||1,2);
   if(!size.x)return;
+  unionSize=0;
   lc.width=W*dpr;lc.height=H*dpr;lc.style.width=W+'px';lc.style.height=H+'px';
   const o=map.containerPointToLayerPoint([-px,-py]);L.DomUtil.setPosition(lc,o);L.DomUtil.setPosition(dc,o);
   lx.setTransform(dpr,0,0,dpr,0,0);lx.textBaseline='middle';lx.lineJoin='round';
@@ -69,6 +79,7 @@ function drawLabels(){
     const fs=T.sight.size(z)*big$*(near&&icon>60?1.12:1);lx.font=T.sight.font(fs);
     if(!beside(o.s[0],x,y,r+(near?1:T.ribbon?9:5),fs,T.sight.color,o.held?1e6:26,T.ribbon,o.pinned,near)&&!o.held)return;
     mark(x-r,y-r,x+r,y+r,2);placed.sights++;
+    if(o.pinned)unionSize=icon;
     BIG[o.s[1]]&&(icon>=30||!ART[o.s[1]])?paintBig(lx,o.s[1],x,y,icon):paint(lx,ART[o.s[1]]?o.s[1]:'museum',x,y,icon);
   };
   // the best-known sights hold their spot before any station name is placed
@@ -144,6 +155,7 @@ function drawLabels(){
       }
     }
   }
+  fitUnion();
 }
 map.on('zoomend',styleRoads);
 map.on('moveend resize',()=>{drawLabels();lc.style.opacity=dc.style.opacity=1;trainStage()});

@@ -8,6 +8,7 @@ const css=r('node_modules/leaflet/dist/leaflet.css').replace(/url\(images\/[^)]*
 const js='/* Leaflet 1.9.4, (c) 2010-2023 Vladimir Agafonkin, (c) 2010-2011 CloudMade, BSD-2-Clause, https://leafletjs.com */\n'+r('node_modules/leaflet/dist/leaflet.js').replace(/\/\/# sourceMappingURL.*/,'');
 const put=(h,k,v)=>h.replace(k,()=>v);
 const S=f=>r('src/'+f);
+geo.STATES=JSON.parse(r('data/states.json'));
 geo.BLOCKS=JSON.parse(r('data/blocks.json'));
 const app=[['/*THEME*/','looks.js'],['/*ART*/','art.js'],['/*LANDMARKS*/','landmarks.js'],['/*BARS*/','bars.js'],['/*BOATS*/','boats.js'],['/*LABELS*/','labels.js'],['/*BASE*/','base.js'],['/*LEAVE*/','leave.js'],['/*PLANES*/','planes.js'],['/*BOATLIVE*/','boatlive.js']].reduce((h,[k,f])=>put(h,k,S(f)),S('app.js').trim());
 const h=[['/*LEAFLET_CSS*/',css],['/*PAPER_CSS*/',S('paper.css')],['<!--TITLES-->',S('titles.html')],['/*LEAFLET_JS*/',js],['/*GEO*/',JSON.stringify(geo)],['/*APP*/',app]].reduce((h,[k,v])=>put(h,k,v),S('page.html'));

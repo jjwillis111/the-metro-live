@@ -61,6 +61,7 @@ h1 .t{color:var(--accent);}
 
 /* Stations */
 .stop-hit{width:20px;height:20px;display:flex;align-items:center;justify-content:center;cursor:pointer;}
+.stop-hit.at-landmark .stop-dot{display:none;}
 .stop-dot{width:9px;height:9px;border-radius:50%;background:#000;border:2px solid #d9d0e0;transition:transform .15s;}
 .stop-dot.xfer{width:14px;height:14px;border-width:3px;border-color:#fff;}
 .stop-hit:hover .stop-dot{transform:scale(1.6);border-color:#fff;}
@@ -83,6 +84,7 @@ h1 .t{color:var(--accent);}
 .popup-title{font-family:var(--f-body);font-weight:700;font-size:calc(16px*var(--fs));color:var(--accent);margin-bottom:7px;}
 .popup-row{display:flex;justify-content:space-between;gap:14px;margin:3px 0;color:var(--mut);}
 .popup-row span:last-child{color:var(--txt);text-align:right;}
+.popup-link{display:block;margin-top:8px;color:var(--accent)!important;font-weight:700;}
 
 /* Panel */
 .panel{position:fixed;top:var(--hdr);right:0;width:var(--panel-w);bottom:0;background:var(--surf);border-left:1px solid var(--bdr);z-index:1000;display:flex;flex-direction:column;transition:transform .3s cubic-bezier(.4,0,.2,1),visibility .3s;overflow:hidden;}
