@@ -886,7 +886,7 @@ html.pictorial.night .plate::after{box-shadow:inset 0 0 0 2px var(--cream),inset
 html.survey .plate{box-shadow:inset 0 0 150px #4a2c1599,inset 0 0 30px #4a2c1566;}html.survey.night .plate{box-shadow:none;border:1px solid var(--bdr);}
 html.fifties .plate{border:9px solid var(--cream);box-shadow:inset 0 0 0 2px #2b8f96,inset 0 0 0 5px var(--cream),inset 0 0 0 7px #e2513d;}html.fifties.night .plate{border-color:#000;}
 html.pictorial .t-pictorial,html.survey .t-survey,html.fifties .t-fifties{display:block;position:fixed;left:26px;bottom:26px;width:236px;height:auto;pointer-events:none;z-index:890;}
-html.survey .t-survey{width:310px;}html.fifties .t-fifties{width:240px;}
+html.survey .t-survey{width:300px;}html.fifties .t-fifties{width:256px;}
 @media(max-width:760px),(max-height:620px){html .title-block.title-block.title-block{display:none;}}
 
 /* ── The leave card, drawn to match each map ── */
@@ -917,6 +917,8 @@ html.fifties .lv-form .sdrop{background:#1d6b73;}
 html.survey .lv-go{font-family:var(--f-head);font-size:25px;color:var(--ink);-webkit-text-stroke:0;filter:none;text-shadow:1.5px 1.5px 0 var(--bg),2.5px 2.5px 0 var(--bdr);}
 html.pictorial .lv-next .time{min-width:54px;font-size:15px;}html.pictorial .leave .row{gap:5px;}
 @media(max-width:600px){html.survey .lv-go{font-size:21px;}}
+/* colors used only in the title blocks */
+html.pictorial{--leaf:#8a9a5b;}html.pictorial.night{--leaf:#3d4f2a;}html.survey{--shade:#8a6244;}html.survey.night{--shade:#5c4329;}
 </style>
 </head>
 <body>
@@ -931,46 +933,55 @@ html.pictorial .lv-next .time{min-width:54px;font-size:15px;}html.pictorial .lea
 
 <div id="map"></div>
 <div class="plate"></div>
-<svg class="title-block t-pictorial" viewBox="0 0 260 236" role="img" aria-label="A map of the City of Washington, shewing the Metro Rail Roads and their trains in motion">
-  <g stroke="var(--ink)" stroke-width="1.3" stroke-linejoin="round">
-    <path fill="#a8371f" d="M34 70L8 40L40 44L46 18L72 48ZM226 70L252 40L220 44L214 18L188 48Z"/>
-    <path fill="var(--cream)" d="M36 78L16 56L42 58L52 36L70 58ZM224 78L244 56L218 58L208 36L190 58Z"/>
-    <path fill="#3c6491" d="M130 34C168 34 176 44 206 56C246 66 254 98 246 128C254 166 236 192 202 200C178 220 156 222 130 230C104 222 82 220 58 200C24 192 6 166 14 128C6 98 14 66 54 56C84 44 92 34 130 34Z"/>
-    <path fill="none" stroke="var(--cream)" d="M58 66C34 70 24 86 28 100c2 9 14 8 13-1M202 66c24 4 34 20 30 34-2 9-14 8-13-1M52 190c-22-4-30-20-26-34 3-9 14-7 13 2M208 190c22-4 30-20 26-34-3-9-14-7-13 2M100 214q30 12 60 0"/>
-    <ellipse cx="130" cy="131" rx="97" ry="79" fill="var(--cream)"/><ellipse cx="130" cy="131" rx="92" ry="74" fill="none" stroke-width=".7"/>
-    <path fill="var(--cream)" d="M110 6H150V30Q150 47 130 54Q110 47 110 30Z"/><path fill="#a8371f" stroke="none" d="M111 23H149V29H111ZM111.500 35H148.500Q147 39 144 42H116Q113 39 111.500 35Z"/>
-    <path fill="#a8371f" stroke="none" d="M118 10l1.300 3h3.200l-2.600 2 1 3.200-2.900-1.900-2.900 1.900 1-3.200-2.600-2h3.200ZM130 10l1.300 3h3.200l-2.600 2 1 3.200-2.900-1.900-2.900 1.900 1-3.200-2.600-2h3.200ZM142 10l1.300 3h3.200l-2.600 2 1 3.200-2.900-1.900-2.900 1.900 1-3.200-2.600-2h3.200Z"/>
+<svg class="title-block t-pictorial" viewBox="0 0 260 246" role="img" aria-label="A map of the City of Washington, shewing the Metro Rail Roads and their trains in motion">
+  <defs><path id="ribArc" d="M66 224Q130 238 194 224"/></defs>
+  <g stroke="var(--ink)" stroke-width="1.2" stroke-linejoin="round">
+    <path fill="var(--leaf)" stroke-width=".9" d="M172.7 204.8Q183.1 203.7 190.8 213.3Q178.6 213.5 172.7 204.8ZM172.7 204.8Q180.3 200.3 189.7 204.6Q180.4 209.1 172.7 204.8ZM190.7 197.9Q200.7 195.3 209.5 203.5Q197.6 205.6 190.7 197.9ZM190.7 197.9Q197.4 192.4 207.1 195.3Q198.8 201.1 190.7 197.9ZM206.9 188.8Q216.1 184.5 225.8 191.2Q214.7 195.2 206.9 188.8ZM206.9 188.8Q212.4 182.3 222.1 183.7Q215.1 190.7 206.9 188.8ZM220.6 177.6Q228.7 171.8 239.2 176.7Q229.2 182.6 220.6 177.6ZM220.6 177.6Q224.6 170.4 234.3 170.1Q228.9 178.1 220.6 177.6ZM231.4 164.9Q238 157.6 249 160.4Q240.7 168.1 231.4 164.9ZM231.4 164.9Q233.8 157.1 243.1 155.1Q239.5 163.8 231.4 164.9ZM239 150.9Q243.8 142.5 254.9 142.9Q248.6 152.1 239 150.9ZM239 150.9Q239.6 142.9 248 139.2Q246.6 148.3 239 150.9ZM243.2 136.1Q245.7 126.9 256.5 125Q252.6 135.2 243.2 136.1ZM243.2 136.1Q241.8 128.4 249.1 123Q249.9 132 243.2 136.1ZM243.8 121Q244 111.7 253.8 107.4Q252.7 118.1 243.8 121ZM243.8 121Q240.6 114 246.4 107.4Q249.3 115.7 243.8 121ZM240.8 106Q238.7 97.1 247.3 90.9Q248.7 101.4 240.8 106ZM240.8 106Q236.1 100.2 240.2 92.6Q244.9 99.8 240.8 106ZM234.3 91.7Q230.3 83.6 237.3 76Q240.9 85.6 234.3 91.7ZM234.3 91.7Q228.5 87.2 230.9 79.2Q237 84.9 234.3 91.7ZM224.5 78.5Q219 71.6 224.3 63Q229.8 71.4 224.5 78.5ZM224.5 78.5Q218.1 75.4 218.9 67.3Q225.9 71.5 224.5 78.5ZM211.7 66.7Q205.1 61.1 208.9 52Q215.7 59.1 211.7 66.7ZM211.7 66.7Q205 65 204.5 57.1Q212 59.8 211.7 66.7ZM87.3 204.8Q81.4 213.5 69.2 213.3Q76.9 203.7 87.3 204.8ZM87.3 204.8Q79.6 209.1 70.3 204.6Q79.7 200.3 87.3 204.8ZM69.3 197.9Q62.4 205.6 50.5 203.5Q59.3 195.3 69.3 197.9ZM69.3 197.9Q61.2 201.1 52.9 195.3Q62.6 192.4 69.3 197.9ZM53.1 188.8Q45.3 195.2 34.2 191.2Q43.9 184.5 53.1 188.8ZM53.1 188.8Q44.9 190.7 37.9 183.7Q47.6 182.3 53.1 188.8ZM39.4 177.6Q30.8 182.6 20.8 176.7Q31.3 171.8 39.4 177.6ZM39.4 177.6Q31.1 178.1 25.7 170.1Q35.4 170.4 39.4 177.6ZM28.6 164.9Q19.3 168.1 11 160.4Q22 157.6 28.6 164.9ZM28.6 164.9Q20.5 163.8 16.9 155.1Q26.2 157.1 28.6 164.9ZM21 150.9Q11.4 152.1 5.1 142.9Q16.2 142.5 21 150.9ZM21 150.9Q13.4 148.3 12 139.2Q20.4 142.9 21 150.9ZM16.8 136.1Q7.4 135.2 3.5 125Q14.3 126.9 16.8 136.1ZM16.8 136.1Q10.1 132 10.9 123Q18.2 128.4 16.8 136.1ZM16.2 121Q7.3 118.1 6.2 107.4Q16 111.7 16.2 121ZM16.2 121Q10.7 115.7 13.6 107.4Q19.4 114 16.2 121ZM19.2 106Q11.3 101.4 12.7 90.9Q21.3 97.1 19.2 106ZM19.2 106Q15.1 99.8 19.8 92.6Q23.9 100.2 19.2 106ZM25.7 91.7Q19.1 85.6 22.7 76Q29.7 83.6 25.7 91.7ZM25.7 91.7Q23 84.9 29.1 79.2Q31.5 87.2 25.7 91.7ZM35.5 78.5Q30.2 71.4 35.7 63Q41 71.6 35.5 78.5ZM35.5 78.5Q34.1 71.5 41.1 67.3Q41.9 75.4 35.5 78.5ZM48.3 66.7Q44.3 59.1 51.1 52Q54.9 61.1 48.3 66.7ZM48.3 66.7Q48 59.8 55.5 57.1Q55 65 48.3 66.7Z"/>
+    <ellipse cx="130" cy="126" rx="111" ry="83" fill="#3c6491"/>
+    <ellipse cx="130" cy="126" rx="105" ry="77" fill="none" stroke="#f6ecd2" stroke-width="1.5" stroke-dasharray="4 3.500"/>
+    <ellipse cx="130" cy="126" rx="99" ry="71" fill="var(--cream)"/><ellipse cx="130" cy="126" rx="95" ry="67" fill="none" stroke-width=".7"/>
+    <path fill="#7d2716" d="M58 205L40 210L44 226L64 224ZM202 205L220 210L216 226L196 224Z"/>
+    <path fill="#a8371f" d="M44 212Q30 209 14 200L23 214L16 230Q38 238 56 238L62 219ZM216 212Q230 209 246 200L237 214L244 230Q222 238 204 238L198 219Z"/>
+    <path fill="#a8371f" d="M50 203Q130 221 210 203L206 227Q130 245 54 227Z"/>
+    <path fill="var(--cream)" d="M106 8Q118 12 130 7Q142 12 154 8V36Q154 56 130 65Q106 56 106 36Z"/>
+    <g fill="#a8371f" stroke="none"><path d="M107 28.500H153V35.500H107ZM107.500 42H152.500Q151 46.500 148 50H112Q109 46.500 107.500 42Z"/><path d="M117 15L118.2 18.4L121.8 18.5L118.9 20.6L119.9 24L117 22L114.1 24L115.1 20.6L112.2 18.5L115.8 18.4ZM130 15L131.2 18.4L134.8 18.5L131.9 20.6L132.9 24L130 22L127.1 24L128.1 20.6L125.2 18.5L128.8 18.4ZM143 15L144.2 18.4L147.8 18.5L144.9 20.6L145.9 24L143 22L140.1 24L141.1 20.6L138.2 18.5L141.8 18.4Z"/></g>
   </g>
   <g fill="var(--txt)" text-anchor="middle" font-family="'IM Fell English',Georgia,serif">
-    <text x="130" y="86" font-size="15" font-style="italic">A Map of the</text>
-    <text x="130" y="111" font-size="25" font-family="'IM Fell English SC',Georgia,serif">City of</text>
-    <text x="130" y="138" font-size="30" fill="var(--accent)" font-family="'IM Fell English SC',Georgia,serif">Washington</text>
-    <text x="130" y="158" font-size="14.500" font-style="italic">shewing the Metro Rail Roads</text>
-    <text x="130" y="175" font-size="14.500" font-style="italic">&amp; their Trains in Motion</text>
-    <text x="130" y="194" font-size="14" letter-spacing="1.500">MMXXVI</text>
+    <text x="130" y="88" font-size="15" font-style="italic">A Map of the City of</text>
+    <text x="130" y="118" font-size="30.500" fill="var(--accent)" font-family="'IM Fell English SC',Georgia,serif">Washington</text>
+    <path d="M88 130H122M138 130H172" stroke="var(--ink)" stroke-width=".9"/><path d="M130 125.500l5 4.500-5 4.500-5-4.500Z" fill="var(--ink)"/>
+    <text x="130" y="151" font-size="14.500" font-style="italic">shewing the Metro Rail Roads</text>
+    <text x="130" y="168" font-size="14.500" font-style="italic">&amp; their Trains in Motion</text>
+    <text font-size="14" letter-spacing="3" fill="#f6ecd2"><textPath href="#ribArc" startOffset="50%">MMXXVI</textPath></text>
   </g>
 </svg>
-
-<svg class="title-block t-survey" viewBox="0 0 330 190" role="img" aria-label="Historical map of the City of Washington and its Metro Rail Roads">
-  <defs><radialGradient id="fade"><stop offset=".55" stop-color="var(--bg)"/><stop offset="1" stop-color="var(--bg)" stop-opacity="0"/></radialGradient><path id="arcA" d="M70 52Q165 26 260 52"/><path id="arcB" d="M12 122Q165 66 318 122"/></defs>
-  <ellipse cx="165" cy="100" rx="165" ry="95" fill="url(#fade)"/>
+<svg class="title-block t-survey" viewBox="0 0 340 206" role="img" aria-label="Historical map of the City of Washington and its Metro Rail Roads">
+  <defs><radialGradient id="fade"><stop offset=".9" stop-color="var(--bg)"/><stop offset="1" stop-color="var(--bg)" stop-opacity="0"/></radialGradient><path id="arcA" d="M60 44Q170 14 280 44"/><path id="arcB" d="M4 116Q170 78 336 116"/></defs>
+  <ellipse cx="170" cy="103" rx="170" ry="103" fill="url(#fade)"/>
   <g fill="var(--ink)" text-anchor="middle" font-family="Cinzel,Georgia,serif">
-    <text font-size="19" font-weight="600" letter-spacing="1.500"><textPath href="#arcA" startOffset="50%">Historical Map</textPath></text>
-    <text x="165" y="66" font-size="11" letter-spacing="2">OF THE</text>
-    <g font-size="31" font-weight="700"><text transform="translate(2.200 2.200)"><textPath href="#arcB" startOffset="50%" textLength="312">City of Washington</textPath></text><text fill="var(--bg)" stroke="var(--ink)" stroke-width="1.100"><textPath href="#arcB" startOffset="50%" textLength="312">City of Washington</textPath></text></g>
-    <text x="165" y="124" font-size="8.500" letter-spacing="1.500">DISTRICT OF COLUMBIA</text>
-    <g font-family="'Sorts Mill Goudy',Georgia,serif"><text x="165" y="146" font-size="16">View of the City &amp; Location of its Trains</text><text x="165" y="165" font-size="14" font-style="italic">by the Metro Rail Roads</text></g>
+    <text font-size="18" font-weight="600" letter-spacing="3"><textPath href="#arcA" startOffset="50%">HISTORICAL MAP</textPath></text>
+    <text x="170" y="62" font-size="16" font-style="italic" font-family="'Sorts Mill Goudy',Georgia,serif">of the City of</text>
+    <g font-size="38" font-weight="700" letter-spacing="1.500">
+      <text transform="translate(2.600 2.600)" fill="var(--shade)"><textPath href="#arcB" startOffset="50%">WASHINGTON</textPath></text>
+      <text stroke="var(--bg)" stroke-width="2.400" stroke-linejoin="round" paint-order="stroke"><textPath href="#arcB" startOffset="50%">WASHINGTON</textPath></text>
+    </g>
+    <g fill="none" stroke="var(--ink)" stroke-width="1.100" stroke-linecap="round"><path d="M156 128C130 118 112 138 88 128C76 123 66 125 66 131C66 136 74 136 75 131M184 128C210 118 228 138 252 128C264 123 274 125 274 131C274 136 266 136 265 131"/><path d="M170 121l6 7-6 7-6-7Z" fill="var(--ink)" stroke="none"/></g>
+    <g font-family="'Sorts Mill Goudy',Georgia,serif"><text x="170" y="156" font-size="16.500">View of the City &amp; its Trains</text><text x="170" y="175" font-size="14.500" font-style="italic">upon the Metro Rail Roads</text></g>
   </g>
 </svg>
-<svg class="title-block t-fifties" viewBox="0 0 280 190" role="img" aria-label="Washington, the Nation's Capital, by Metro rail">
-  <path fill="var(--ink)" opacity=".25" d="M28 58Q150 6 258 40Q286 92 246 160Q130 196 34 168Q-4 112 28 58Z" transform="translate(4 5)"/>
-  <path fill="#2b8f96" d="M28 58Q150 6 258 40Q286 92 246 160Q130 196 34 168Q-4 112 28 58Z"/>
-  <path fill="none" stroke="#fff6df" stroke-width="2" d="M36 65Q150 17 250 48Q274 94 239 152Q130 185 41 160Q8 112 36 65Z"/>
-  <path fill="#e2513d" d="M22 128L262 112L254 142L30 158Z"/>
-  <g stroke="#fff6df" stroke-width="2.200" stroke-linecap="round"><path d="M228 12V60M204 36H252M211 19L245 53M245 19L211 53"/><circle cx="228" cy="36" r="8" fill="#f4bf3a" stroke="none"/></g>
-  <g text-anchor="middle"><text x="118" y="60" font-family="Jost,Futura,sans-serif" font-weight="600" font-size="12.500" letter-spacing="2" fill="#fff6df">SEE THE NATION'S</text>
-  <text x="138" y="105" font-family="Yellowtail,cursive" font-size="54" fill="#fff6df" transform="rotate(-4 138 105)">Washington</text>
-  <text x="142" y="140" font-family="Jost,Futura,sans-serif" font-weight="700" font-size="16" letter-spacing="3" fill="#fff6df" transform="rotate(-3.800 142 140)">CAPITAL BY METRO</text></g>
+<svg class="title-block t-fifties" viewBox="0 0 290 200" role="img" aria-label="Washington, the Nation's Capital, by Metro rail">
+  <defs><path id="signArc" d="M44 66Q145 40 246 66"/></defs>
+  <path fill="#262d35" opacity=".28" d="M26 48Q145 14 264 48Q282 104 264 160Q145 190 26 160Q8 104 26 48Z" transform="translate(4 5)"/>
+  <path fill="#24828a" d="M26 48Q145 14 264 48Q282 104 264 160Q145 190 26 160Q8 104 26 48Z"/>
+  <path fill="none" stroke="#fff6df" stroke-width="2" d="M33 54Q145 22 257 54Q273 104 257 154Q145 182 33 154Q17 104 33 54Z"/>
+  <g text-anchor="middle">
+    <text font-family="Jost,Futura,sans-serif" font-weight="600" font-size="13" letter-spacing="2.200" fill="#ffe08a"><textPath href="#signArc" startOffset="50%">THE NATION’S CAPITAL</textPath></text>
+    <g font-family="Yellowtail,'Brush Script MT',cursive" font-size="53"><text x="146" y="113" fill="#155a61">Washington</text><text x="143" y="110" fill="#fff6df">Washington</text></g>
+  </g>
+  <path fill="#8f2a1b" d="M14 152L30 146V158ZM276 152L260 146V158Z"/>
+  <path fill="#d9472f" d="M14 124H276V152H14Z"/>
+  <text x="145" y="144" text-anchor="middle" font-family="Jost,Futura,sans-serif" font-weight="700" font-size="17" letter-spacing="4" fill="#fff6df">BY METRO RAIL</text>
+  <path fill="#f4bf3a" stroke="#262d35" stroke-width="1.300" stroke-linejoin="round" d="M252 9L254.7 31.6L264.7 25.3L258.4 35.3L281 38L258.4 40.7L264.7 50.7L254.7 44.4L252 67L249.3 44.4L239.3 50.7L245.6 40.7L223 38L245.6 35.3L239.3 25.3L249.3 31.6Z"/><circle cx="252" cy="38" r="4" fill="#fff6df" stroke="#262d35" stroke-width="1.100"/>
 </svg>
 
 <section class="leave" id="leave" aria-label="When to leave" hidden></section>
@@ -1603,7 +1614,7 @@ $('leaveBtn').onclick=()=>showTrip(!trip.on);
 // each map draws this card its own way: crest and scrolls, bare lettering, or a roadside sign
 const CREST={pictorial:'<svg class="lv-crest" viewBox="0 0 150 52" aria-hidden="true"><g stroke="var(--ink)" stroke-width="1.3" stroke-linejoin="round"><path fill="#a8371f" d="M56 22L8 12L20 26L4 38L56 42ZM94 22L142 12L130 26L146 38L94 42Z"/><path fill="var(--cream)" d="M58 18L30 14L36 26L28 36L58 36ZM92 18L120 14L114 26L122 36L92 36Z"/><path fill="var(--cream)" d="M55 2H95V27Q95 43 75 50Q55 43 55 27Z"/><path fill="#a8371f" stroke="none" d="M56 19H94V25H56ZM56.500 31H93.500Q92 35 89 38H61Q58 35 56.500 31Z"/><path fill="#a8371f" stroke="none" d="M63 6l1.300 3h3.200l-2.600 2 1 3.200-2.900-1.900-2.900 1.900 1-3.200-2.600-2h3.200ZM75 6l1.300 3h3.200l-2.600 2 1 3.200-2.900-1.900-2.900 1.900 1-3.200-2.600-2h3.200ZM87 6l1.300 3h3.200l-2.600 2 1 3.200-2.900-1.900-2.900 1.900 1-3.200-2.600-2h3.200Z"/></g></svg>',
   survey:'<div class="lv-crest">Table of Departures</div>',
-  fifties:'<svg class="lv-crest" viewBox="0 0 60 60" aria-hidden="true"><g stroke="#fff6df" stroke-width="2.600" stroke-linecap="round"><path d="M30 2V58M2 30H58M11 11L49 49M49 11L11 49"/><circle cx="30" cy="30" r="10" fill="#f4bf3a" stroke="none"/></g></svg>'}[LOOK]||'';
+  fifties:'<svg class="lv-crest" viewBox="0 0 60 60" aria-hidden="true"><path fill="#f4bf3a" stroke="#262d35" stroke-width="1.300" stroke-linejoin="round" d="M30 1L32.7 23.6L42.7 17.3L36.4 27.3L59 30L36.4 32.7L42.7 42.7L32.7 36.4L30 59L27.3 36.4L17.3 42.7L23.6 32.7L1 30L23.6 27.3L17.3 17.3L27.3 23.6Z"/><circle cx="30" cy="30" r="4" fill="#fff6df" stroke="#262d35" stroke-width="1.100"/></svg>'}[LOOK]||'';
 $('leave').innerHTML=CREST+`<div class="lv-top"><span class="lv-name"></span><button class="lv-edit"></button></div><div class="lv-form"><div class="lv-walk"><span>Walk to the station</span><button aria-label="One minute less">−</button><b></b><button aria-label="One minute more">+</button></div><div class="dir-row"><button class="dir-btn"></button><button class="dir-btn"></button></div></div><div class="lv-out" aria-live="off"></div>`;
 {
   const el=$('leave'),q=s=>el.querySelector(s),search=stationSearch('Your station',s=>{tripSt=s;trip.dirs=[true,true];keepTrip();renderLeave()});
