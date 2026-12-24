@@ -1818,7 +1818,7 @@ if(last?.panel)setTimeout(()=>openPanel(true));
 // Volunteer receivers, open data for personal use with credit. A page can't read them directly,
 // so they come through relay/worker.js. Until its address is filled in here, there is no Planes switch.
 const RELAY='https://metro-planes.jj-willis11.workers.dev/';
-const SOURCES={'adsb.fi':'https://adsb.fi','adsb.lol':'https://adsb.lol','airplanes.live':'https://airplanes.live'};
+const SOURCES={'flyitalyadsb':'https://flyitalyadsb.com','adsb.fi':'https://adsb.fi','adsb.lol':'https://adsb.lol','airplanes.live':'https://airplanes.live'};
 let planesOn=!!RELAY&&store.get('planes',false),skyTimer=0,skyMoves=0,skyBusy=false,skyCredit='';
 const planes=new Map();
 // only what's over downtown and Reagan National; on the ground counts at the airport
@@ -1860,7 +1860,7 @@ function takePlanes(list){
 }
 function creditSky(source){
   if(skyCredit)map.attributionControl.removeAttribution(skyCredit);
-  skyCredit=SOURCES[source]?`Planes: <a href="${SOURCES[source]}" target="_blank" rel="noopener">${source}</a>`:'';
+  skyCredit=SOURCES[source]?`Planes: <a href="${SOURCES[source]}" target="_blank" rel="noopener">${source}</a>${source==='flyitalyadsb'?' (CC BY-SA 4.0)':''}`:'';
   if(skyCredit)map.attributionControl.addAttribution(skyCredit);
 }
 async function pollSky(){
