@@ -40,16 +40,6 @@ function rose(g,x,y,r){
   for(const s of[-1,1]){g.beginPath();g.moveTo(x,n-r*.06);g.quadraticCurveTo(x+s*r*.1,n-r*.3,x+s*r*.24,n-r*.24);g.quadraticCurveTo(x+s*r*.28,n-r*.12,x+s*r*.16,n-r*.1);g.quadraticCurveTo(x+s*r*.1,n-r*.14,x,n-r*.02);g.fill();g.stroke()}
   g.restore();
 }
-function ship(g,x,y,k){ // three masts under full sail, in a 40 by 40 box
-  g.save();g.translate(x,y);g.scale(k,k);g.lineWidth=.9;g.lineJoin='round';g.strokeStyle=NIGHT?C.ink:'#22160d';
-  const p=(d,f)=>{const q=new Path2D(d);if(f){g.fillStyle=f;g.fill(q)}g.stroke(q)};
-  p('M-9 8V-14M1 8V-19M11 8V-12M15 7L25 0M1 -19L-9 -14L-17 6M1 -19L11 -12L24 0');
-  const s=NIGHT?'#cdb58a':'#fbf5e4';
-  for(const[m,t,h]of[[-9,-12,6],[1,-17,7.5],[11,-10,5.5]])for(let i=0;i<3;i++){const w=2.6+i*1.3,a=t+i*h*.93;p(`M${m-w} ${a}H${m+w}Q${m+w+2.4} ${a+h*.45} ${m+w+.6} ${a+h*.82}H${m-w+.8}Q${m-w+2.4} ${a+h*.45} ${m-w} ${a}Z`,s)}
-  p('M13 5L24 1L15 -8Z',s);p('M-18 5L-16 9H15L20 6L15 15H-13Q-17 12 -18 5Z','#8a5a33');p('M-16.5 11.2H17','');
-  p('M1 -19L8 -21L1 -23Z',C.red);
-  g.strokeStyle=C.wave;p('M-22 16q3-2.5 6 0t6 0 6 0 6 0 6 0 6 0 6 0');g.restore();
-}
 function star8(g,x,y,r){ // the plain black and white star of a surveyor's map
   g.save();g.strokeStyle=g.fillStyle=C.ink;g.lineWidth=.9;g.lineJoin='round';
   for(const[turn,o]of[[Math.PI/4,.72],[0,1.1]])for(let k=0;k<4;k++){const t=turn+k*Math.PI/2;for(const s of[-1,1]){const q=t+s*Math.PI/4;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.sin(t)*r*o,y-Math.cos(t)*r*o);g.lineTo(x+Math.sin(q)*r*.24,y-Math.cos(q)*r*.24);g.closePath();g.fillStyle=s>0?C.ink:C.cream;g.fill();g.stroke()}}
@@ -95,7 +85,6 @@ function drawDecor(W,H,dpr,at){
   }
   g.strokeStyle=C.red;g.globalAlpha=.75;g.lineWidth=1.6;g.setLineDash([9,4,2,4]);g.stroke(path([[[38.9345,-77.1198],[38.9955,-77.041],[38.8929,-76.9094],[38.7916,-77.039]]]));g.setLineDash([]);g.globalAlpha=1;
   if(z>=12){({rose,star:star8,atom})[T.compass](g,rx,ry,R*(T.compass==='rose'?1:.85));
-    const[sx,sy]=at(38.8560,-77.0203);if(T.boat)ship(g,sx,sy,Math.min(3,.95*k**.8));
     if(T.plane){const[a,b]=at(38.8455,-77.0165),s=Math.min(90,34*k**.7);g.save();g.translate(a,b);g.rotate(.75);paint(g,'plane',0,0,s);g.setLineDash([5,5]);g.strokeStyle=C.ink;g.lineWidth=1.2;g.beginPath();g.moveTo(0,s*.6);g.quadraticCurveTo(-s*.1,s*1.6,-s*.9,s*2.3);g.stroke();g.restore()}}
   g.fillStyle=g.createPattern(grain,'repeat');g.fillRect(0,0,W,H);
 }

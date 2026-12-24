@@ -13,7 +13,9 @@ const labelsOn=Object.assign({stations:true,streets:true,areas:true,sights:true,
 // ── Up close, landmarks grow and the best known grow most ──
 const TOP=new Set(['Union Station','White House','US Capitol','Washington Monument','Lincoln Memorial','Jefferson Memorial','Chinatown']);
 const SECOND=new Set(['Kennedy Center','National Zoo','National Cathedral','Library of Congress','WWII Memorial','MLK Memorial','Vietnam Veterans Memorial','Smithsonian Castle','Arlington Cemetery','The Pentagon','The Wharf','Nationals Park']);
-function landmarkSize(s,z){const g=Math.min(1.5,1+(z-14)*.32)*Math.min(1,.72+innerWidth/4000);return(TOP.has(s[0])?92:SECOND.has(s[0])?60:42)*g}
+function landmarkSize(s,z){const g=Math.min(1.5,1+(z-14)*.32)*Math.min(1,.8+innerWidth/4000);return(TOP.has(s[0])?100:SECOND.has(s[0])?74:58)*g}
+// further out, never smaller than a bar sign
+const farSize=(s,z)=>Math.max(T.icon(z),z<12?26:z<13?34:42)*(TOP.has(s[0])?1.1:1)*(innerWidth<600?(z<13?.7:.85):1)*(s[0]==='US Capitol'||s[0]==='Union Station'?1.15:1);
 
 // ── Labels: placed so they never overlap each other, most useful first ──
 map.createPane('labels').style.cssText+='z-index:450;pointer-events:none';
@@ -62,23 +64,22 @@ function drawLabels(){
   const settle=(o,r)=>{const[x,y]=o.p;let best=null;for(const k of[0,.35,.7,1.05,1.4])for(let i=0;i<(k?8:1);i++){const t=i*Math.PI/4,a=x+Math.sin(t)*k*r,b=y-Math.cos(t)*k*r,n=test(a-r,b-r,a+r,b+r);if(n>1e8)continue;const cost=n/(r*r/4)*2.2+k*.5;if(!best||cost<best.cost)best={cost,p:[a,b]}}if(best)o.p=best.p;return!!best};
   const near=z>=14,big$=labelsOn.large?1.22:1,sights=labelsOn.sights?SIGHTS.filter(s=>z>=T.sightZoom(s)).map(s=>({s,p:at(s[2],s[3])})).filter(o=>inside(...o.p)):[];
   if(near)sights.sort((a,b)=>landmarkSize(b.s,z)-landmarkSize(a.s,z));
-  const big=o=>near?landmarkSize(o.s,z)*(o.s[0]==='Union Station'?.8:1):T.icon(z)*(o.s[0]==='Union Station'?1.4:1),sight=o=>{
+  const big=o=>near?landmarkSize(o.s,z):farSize(o.s,z),sight=o=>{
     const icon=big(o),r=icon/2;let[x,y]=o.p;o.done=true;if(near&&!o.held&&!settle(o,r*.92))return;[x,y]=o.p;if(!o.held&&test(x-r,y-r,x+r,y+r)>1e8)return;
     const fs=T.sight.size(z)*big$*(near&&icon>60?1.12:1);lx.font=T.sight.font(fs);
-    // up close the station's own name serves; further out the landmark carries it
-    if(o.s[0]!=='Union Station'||!near){if(beside(o.s[0],x,y,r+(near?1:T.ribbon?9:5),fs,T.sight.color,o.held?1e6:26,T.ribbon,false,near)){if(o.s[0]==='Union Station')named.push([o.s[0],x,y])}else if(!o.held)return}
+    if(!beside(o.s[0],x,y,r+(near?1:T.ribbon?9:5),fs,T.sight.color,o.held?1e6:26,T.ribbon,false,near)&&!o.held)return;
     mark(x-r,y-r,x+r,y+r,2);placed.sights++;
-    BIG[o.s[1]]&&(icon>=44||!ART[o.s[1]])?paintBig(lx,o.s[1],x,y,icon):paint(lx,ART[o.s[1]]?o.s[1]:'museum',x,y,icon);
+    BIG[o.s[1]]&&(icon>=30||!ART[o.s[1]])?paintBig(lx,o.s[1],x,y,icon):paint(lx,ART[o.s[1]]?o.s[1]:'museum',x,y,icon);
   };
   // the best-known sights hold their spot before any station name is placed
-  const hold=()=>{for(const o of sights)if(near?TOP.has(o.s[0]):o.s[4]<=12){const r=big(o)/2;if(near||o.s[0]==='Union Station'){ // the station may step aside from its own dot to stay on the map
-      if(settle(o,r*.92)){mark(o.p[0]-r*.92,o.p[1]-r*.92,o.p[0]+r*.92,o.p[1]+r*.92,2);o.held=true}continue}const[x,y]=o.p;if(test(x-r,y-r,x+r,y+r)<1e8){mark(x-r+1,y-r+1,x+r-1,y+r-1,2);o.held=true}}};
+  const hold=()=>{for(const o of sights)if(near?TOP.has(o.s[0]):T.sightZoom(o.s)<=12){const r=big(o)/2; // further out they may step aside to stay on the map
+    if(settle(o,r*.92)){mark(o.p[0]-r*.92,o.p[1]-r*.92,o.p[0]+r*.92,o.p[1]+r*.92,2);o.held=true}}};
   const named=[];
   if(T.waters&&z>=14){const[x,y]=at(38.8848,-77.0385);mark(x-60,y-11,x+60,y+11,2)}
   // each district's sign takes the clearest spot nearest its bars
   const signs=()=>{
     if(!labelsOn.bars)return;
-    const r=z<12?7:z<13?9:z<14?12:z<15?17:20;
+    const r=z<12?6:z<13?8:z<14?11:z<15?15:17;
     for(const[name,lat,lng,min,emblem,hue]of BARS){
       const o={p:at(lat,lng),emblem,hue};if(!inside(...o.p)||!settle(o,r*1.15))continue;const[x,y]=o.p;
       mark(x-r,y-r*1.15,x+r,y+r*1.15,2);
@@ -90,11 +91,14 @@ function drawLabels(){
   if(labelsOn.stations){
     const rank=s=>(s.name==='Metro Center'?200:0)+(slots.some(q=>q.st===s)?100:0)+(s.codes.length>1||s.name==='Rosslyn'?50:0)+(PATHS.some(p=>p.stops[0].st===s||p.stops.at(-1).st===s)?40:0)+s.lines.length;
     stops.sort((a,b)=>rank(b.s)-rank(a.s));
-    const put=o=>{if(o.s.name==='Union Station'&&named.some(q=>q[0]===o.s.name))return;const main=rank(o.s)>=40,fs=T.station.size(z,main)*big$*(near?1.1:1);lx.font=T.station.font(fs,main);if(beside(o.s.name.replace('Gallery Pl-Chinatown',z<14?'Gallery Place':'$&').replace(/ \((DCA|IAD)\)|-(GWU|CUA|UDC|AU|GMU|MU|Howard U|Gallaudet U|Brentwood|U of Md|Ballpark|Seat Pleasant|Merrifield)$|\/Fairfax-GMU$/,''),...o.p,T.gap*(near?1.35:1),fs,T.station.color(main),z>=13||main?1e6:34,false,main)){placed.stations++;named.push([o.s.name,...o.p])}else placed.missed.push(o.s.name)};
+    const put=o=>{if(o.s.name==='Union Station'&&labelsOn.sights&&z>=12)return; // the landmark carries the name
+      const main=rank(o.s)>=40,fs=T.station.size(z,main)*big$*(near?1.1:1);lx.font=T.station.font(fs,main);if(beside(o.s.name.replace('Gallery Pl-Chinatown',z<14?'Gallery Place':'$&').replace(/ \((DCA|IAD)\)|-(GWU|CUA|UDC|AU|GMU|MU|Howard U|Gallaudet U|Brentwood|U of Md|Ballpark|Seat Pleasant|Merrifield)$|\/Fairfax-GMU$/,''),...o.p,T.gap*(near?1.35:1),fs,T.station.color(main),z>=13||main?1e6:34,false,main)){placed.stations++;named.push([o.s.name,...o.p])}else placed.missed.push(o.s.name)};
+    // on a small screen the two names everyone steers by go down before the landmarks
+    const first=innerWidth<600&&z<13?stops.filter(o=>['Metro Center',"L'Enfant Plaza"].includes(o.s.name)):[];first.forEach(put);
     hold();
-    stops.filter(o=>rank(o.s)>=40).forEach(put);
+    stops.filter(o=>rank(o.s)>=40&&!first.includes(o)).forEach(put);
     signs();
-    if(z<14)sights.filter(o=>o.s[4]<=12).forEach(sight);
+    if(z<14)sights.filter(o=>o.held).forEach(sight);
     stops.filter(o=>rank(o.s)<40).forEach(put);
   }
   sights.filter(o=>!o.done).forEach(sight);

@@ -72,6 +72,7 @@ function drawTrains(){
   if(!origin)return;
   const W=tcv.width/tdpr,H=tcv.height/tdpr,l=carL,w=carW,step=(l+1.6)*mpp,z=map.getZoom(),beat=calm?.5:(Math.sin(performance.now()/190)+1)/2;
   tx.setTransform(tdpr,0,0,tdpr,0,0);tx.clearRect(0,0,W,H);
+  drawBoats();
   const list=[...trains.values()].filter(t=>visible[t.line]).sort((a,b)=>(alerts[a.id]?1:0)-(alerts[b.id]?1:0));
   const tags=[];
   for(const t of list){
@@ -110,4 +111,4 @@ function drawTrains(){
     if(shown.some(q=>Math.abs(q[0]-x)<24&&Math.abs(q[1]-y)<h+1))continue;shown.push([x,y]);
     tx.beginPath();tx.roundRect(x-11,y-h/2,22,h,h/2);tx.fillStyle=LINES[l].line;tx.fill();tx.strokeStyle='rgba(10,6,4,.75)';tx.lineWidth=1.2;tx.stroke();tx.fillStyle=inkOn(LINES[l].line);tx.fillText(l,x,y+.5)}
 }
-map.on('zoomstart',()=>{tcv.style.opacity=0;lc.style.opacity=0;dc.style.opacity=0});
+map.on('zoomstart',()=>{tcv.style.opacity=0;bcv.style.opacity=0;lc.style.opacity=0;dc.style.opacity=0});

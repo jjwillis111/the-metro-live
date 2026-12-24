@@ -1,10 +1,10 @@
 // ── The four maps. LOOK and NIGHT are set in the page head, before anything is drawn. ──
-const FAMOUS=new Set(['White House','US Capitol','Washington Monument','Lincoln Memorial','National Zoo','Chinatown','National Cathedral','Arlington Cemetery','Union Station']);
-const KNOWN=new Set(['Georgetown','Dupont Circle','Adams Morgan','Capitol Hill','H Street','Anacostia','Petworth','Brookland','Arlington','Alexandria','Old Town']);
+const FAMOUS=new Set(['White House','US Capitol','Washington Monument','Lincoln Memorial','National Zoo','Chinatown','National Cathedral','Arlington Cemetery','Union Station','Jefferson Memorial','The Wharf','Nationals Park','Union Market','Kennedy Center']);
+const KNOWN=new Set(['Navy Yard','Georgetown','Dupont Circle','Adams Morgan','Capitol Hill','H Street','Anacostia','Petworth','Brookland','Arlington','Alexandria','Old Town']);
 const GRAND=/^(Connecticut|Massachusetts|Pennsylvania|Wisconsin|Georgia|New York|Rhode Island|Constitution) Ave$|^(16th|14th|K|North Capitol) St$/;
 const MALL=/^(Independence|Maryland|Virginia) Ave$|^(7th|17th|East Capitol) St$/; // the few extra streets worth drawing up close
 const DOWNTOWN=new Set(['Foggy Bottom','Downtown','Penn Quarter','Navy Yard','Southwest','Logan Circle','Shaw']);
-const sightZoom=s=>FAMOUS.has(s[0])?12:s[0]==='Jefferson Memorial'||s[0]==='Kennedy Center'?14:s[4]>=14?s[4]+.5:14;
+const sightZoom=s=>FAMOUS.has(s[0])?12:s[4]>=14?s[4]+.5:14;
 const LOOKS=[['modern','Modern','Black and calm'],['pictorial','Pictorial','In the style of 1926'],['survey','Survey','In the style of 1801'],['fifties','Road map','In the style of the 1950s']];
 const F='Fredoka,"Trebuchet MS",sans-serif',FELL='"IM Fell English",Georgia,serif',CAPS='"IM Fell English SC",Georgia,serif',GOUDY='"Sorts Mill Goudy",Georgia,serif',ROMAN='Cinzel,Georgia,serif',JOST='Jost,"Century Gothic",Futura,sans-serif',SCRIPT='Yellowtail,"Brush Script MT",cursive';
 const pick=(day,night)=>NIGHT?night:day;
@@ -43,14 +43,14 @@ const T={
   area:{size:z=>z>=14?15:13.5,font:s=>`500 ${s}px ${F}`,color:'#8a7db0',space:'.4px'},
   water:{font:`italic 400 13px ${F}`,color:'#3f7ba3',space:'0px'},
   street:{font:s=>`400 ${s}px ${F}`,color:hw=>hw?'#6d6486':'#6a637c'}}),
- pictorial:()=>({...paperLook(),ribbon:true,engrave:pick(C.ink,'#0d0803'),compass:'rose',boat:true,outline:.75,waves:1,
+ pictorial:()=>({...paperLook(),ribbon:true,engrave:pick(C.ink,'#0d0803'),compass:'rose',outline:.75,waves:1,
   ink:{c:'#f4ead2',s:'#c9b791',d:'#4a3a2c',p:'#d99a92',q:'#b5605c',g:'#8a9a5b',h:'#5f7443',r:'#b5422b',b:'#5d83aa',y:'#d9a93c',t:'#7a5433',w:'#fbf5e4',o:'#c9772b',k:'#4f4438'},
   station:{size:(z,main)=>(z>=14?16:14)+(main?3:0),font:(s,main)=>`400 ${s}px ${main?CAPS:FELL}`,color:()=>C.text},
   sight:{size:z=>z>=14?14:13,font:s=>`400 ${s}px ${CAPS}`,color:C.text},
   area:{size:z=>z>=14?19:17,font:s=>`400 ${s}px ${CAPS}`,color:C.red,space:'2.5px'},
   water:{font:`italic 400 19px ${FELL}`,at:s=>`italic 400 ${s}px ${FELL}`,color:C.blue,space:'2px'},
   street:{font:s=>`italic 400 ${s+1.5}px ${FELL}`,color:()=>C.soft}}),
- survey:()=>({...paperLook(),engrave:C.ink,compass:'star',boat:true,outline:.8,waves:.5,edge:C.halo,edgeW:3,
+ survey:()=>({...paperLook(),engrave:C.ink,compass:'star',outline:.8,waves:.5,edge:C.halo,edgeW:3,
   stroke:[{weight:6.6,color:pick(C.ink,'#000'),pane:'casing'},{weight:4}],
   ink:pick({c:'#dcbc98',s:'#a67c57',d:'#2b1d14',p:'#a67c57',q:'#7d5a3f',g:'#8d6846',h:'#5c4029',r:'#5c4029',b:'#a67c57',y:'#dcbc98',t:'#4a3222',w:'#e8cdae',o:'#8d6846',k:'#2b1d14'},
     {c:'#c79f72',s:'#7d5f40',d:'#1a1009',p:'#7d5f40',q:'#5c4329',g:'#6a4d30',h:'#4a3520',r:'#5c4329',b:'#7d5f40',y:'#c79f72',t:'#4a3520',w:'#e0bd92',o:'#6a4d30',k:'#2a1c10'}),

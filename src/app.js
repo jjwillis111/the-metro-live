@@ -450,6 +450,7 @@ $('keyForm').onsubmit=e=>{e.preventDefault();key=$('keyInput').value.trim();stor
 /*ART*/
 /*LANDMARKS*/
 /*BARS*/
+/*BOATS*/
 /*LABELS*/
 
 // ── Start ─────────────────────────────────────────────────────────
