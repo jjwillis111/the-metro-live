@@ -111,3 +111,6 @@ html.pictorial{--leaf:#8a9a5b;}html.pictorial.night{--leaf:#3d4f2a;}html.survey{
 .near .stop-dot{width:14px;height:14px;border-width:3px;}.near .stop-dot.xfer{width:23px;height:23px;border-width:4px;}
 html.paper .near .stop-dot{width:15px;height:15px;}html.paper .near .stop-dot.xfer{width:25px;height:25px;border-width:3px;}
 @media(min-width:761px){html.pictorial .near .title-block{width:176px;}html.survey .near .title-block{width:216px;}html.fifties .near .title-block{width:190px;}}
+.plane{background:none;border:0;}.plane svg{display:block;filter:drop-shadow(2px 4px 3px rgba(20,12,6,.45));}
+html:not(.paper) .plane svg{filter:drop-shadow(0 0 4px rgba(53,224,208,.8));}
+.leaflet-bottom.leaflet-right .plane-btn{font-variant-numeric:tabular-nums;}
