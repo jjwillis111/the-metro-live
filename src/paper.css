@@ -115,3 +115,17 @@ html.paper .near .stop-dot{width:15px;height:15px;}html.paper .near .stop-dot.xf
 html:not(.paper) .plane svg{filter:drop-shadow(0 0 4px rgba(53,224,208,.8));}
 .leaflet-bottom.leaflet-right .plane-btn{font-variant-numeric:tabular-nums;}
 .shade{display:inline-block;width:10px;height:10px;margin-right:3px;border-radius:2px;border:1px solid rgba(128,128,128,.7);vertical-align:-1px;}.dir-lbl .shade:last-of-type{margin-right:6px;}
+/* saved places */
+.lv-out,.lv-form{max-height:calc(100vh - var(--hdr) - 200px);overflow-y:auto;scrollbar-width:thin;}
+.pl{border-top:1px solid var(--bdr);margin-top:8px;padding-top:6px;}.pl:first-child{border-top:0;margin-top:2px;}
+.pl-head{display:flex;justify-content:space-between;gap:8px;align-items:baseline;}.pl-head b{color:var(--wh);}.pl-head span{color:var(--mut);font-size:calc(12px*var(--fs));}
+html .leave .pl .lv-go{font-size:calc(21px*var(--fs));margin:2px 0;}html.fifties .leave .pl .lv-go{margin:4px -12px 5px;padding:2px 12px 4px;}
+.leave .pl p{font-size:calc(12.5px*var(--fs));}.leave p.pl-note{font-size:calc(11.5px*var(--fs));opacity:.85;}
+.pl-foot{border-top:1px solid var(--bdr);margin-top:9px;padding-top:6px;color:var(--mut);font-size:calc(11.5px*var(--fs));line-height:1.4;}
+.pl-tools{display:flex;gap:6px;align-items:center;justify-content:center;margin:6px 0;flex-wrap:wrap;}
+.pl-tools button,.lv-add,.f-addr button{border:1px solid var(--btn-b);border-radius:8px;background:var(--btn);color:var(--accent);cursor:pointer;padding:5px 10px;font:inherit;font-size:calc(12.5px*var(--fs));}
+.lv-add{display:block;margin:8px auto 2px;}.lv-add:disabled{opacity:.45;cursor:default;}
+.lv-form .sinput{width:100%;box-sizing:border-box;margin:3px 0;}.f-addr{display:flex;gap:6px;align-items:center;}.f-addr .sinput{min-width:0;flex:1;}
+.f-where{color:var(--mut);font-size:calc(12.5px*var(--fs));margin:6px 0 2px;}.f-by{display:block;margin-top:8px;color:var(--mut);font-size:calc(12.5px*var(--fs));}
+.f-by input{background:var(--btn);color:var(--txt);border:1px solid var(--btn-b);border-radius:6px;padding:2px 4px;font:inherit;}
+@media(max-width:600px){.lv-out,.lv-form{max-height:36vh;}.leave.picking .lv-form,.leave.picking .lv-out{max-height:0;overflow:hidden;}.leave.picking{opacity:.85;}.pl p,.pl-note,.pl-foot span{display:none;}.leave .pl p:not(.pl-note){display:block;}}

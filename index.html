@@ -934,6 +934,20 @@ html.paper .near .stop-dot{width:15px;height:15px;}html.paper .near .stop-dot.xf
 html:not(.paper) .plane svg{filter:drop-shadow(0 0 4px rgba(53,224,208,.8));}
 .leaflet-bottom.leaflet-right .plane-btn{font-variant-numeric:tabular-nums;}
 .shade{display:inline-block;width:10px;height:10px;margin-right:3px;border-radius:2px;border:1px solid rgba(128,128,128,.7);vertical-align:-1px;}.dir-lbl .shade:last-of-type{margin-right:6px;}
+/* saved places */
+.lv-out,.lv-form{max-height:calc(100vh - var(--hdr) - 200px);overflow-y:auto;scrollbar-width:thin;}
+.pl{border-top:1px solid var(--bdr);margin-top:8px;padding-top:6px;}.pl:first-child{border-top:0;margin-top:2px;}
+.pl-head{display:flex;justify-content:space-between;gap:8px;align-items:baseline;}.pl-head b{color:var(--wh);}.pl-head span{color:var(--mut);font-size:calc(12px*var(--fs));}
+html .leave .pl .lv-go{font-size:calc(21px*var(--fs));margin:2px 0;}html.fifties .leave .pl .lv-go{margin:4px -12px 5px;padding:2px 12px 4px;}
+.leave .pl p{font-size:calc(12.5px*var(--fs));}.leave p.pl-note{font-size:calc(11.5px*var(--fs));opacity:.85;}
+.pl-foot{border-top:1px solid var(--bdr);margin-top:9px;padding-top:6px;color:var(--mut);font-size:calc(11.5px*var(--fs));line-height:1.4;}
+.pl-tools{display:flex;gap:6px;align-items:center;justify-content:center;margin:6px 0;flex-wrap:wrap;}
+.pl-tools button,.lv-add,.f-addr button{border:1px solid var(--btn-b);border-radius:8px;background:var(--btn);color:var(--accent);cursor:pointer;padding:5px 10px;font:inherit;font-size:calc(12.5px*var(--fs));}
+.lv-add{display:block;margin:8px auto 2px;}.lv-add:disabled{opacity:.45;cursor:default;}
+.lv-form .sinput{width:100%;box-sizing:border-box;margin:3px 0;}.f-addr{display:flex;gap:6px;align-items:center;}.f-addr .sinput{min-width:0;flex:1;}
+.f-where{color:var(--mut);font-size:calc(12.5px*var(--fs));margin:6px 0 2px;}.f-by{display:block;margin-top:8px;color:var(--mut);font-size:calc(12.5px*var(--fs));}
+.f-by input{background:var(--btn);color:var(--txt);border:1px solid var(--btn-b);border-radius:6px;padding:2px 4px;font:inherit;}
+@media(max-width:600px){.lv-out,.lv-form{max-height:36vh;}.leave.picking .lv-form,.leave.picking .lv-out{max-height:0;overflow:hidden;}.leave.picking{opacity:.85;}.pl p,.pl-note,.pl-foot span{display:none;}.leave .pl p:not(.pl-note){display:block;}}
 </style>
 </head>
 <body>
@@ -1646,41 +1660,156 @@ for(const k in VIEWS){const b=document.createElement('button');b.className='smal
   if(innerWidth<=600)openPanel(false)};$('viewPicks').append(b)}
 showLock();
 
-// ── When to leave: next trains at your station, less the walk ─────
-const trip=Object.assign({on:true,name:'',walk:8,dirs:[true,true]},store.get('trip',{}));
-let tripSt=stations.find(s=>s.name===trip.name)||null,tripEdit=!tripSt;
-const tripSw=switchRow('When to leave','Walk time and trains, top right',trip.on,()=>showTrip(!trip.on));
-const keepTrip=()=>store.set('trip',{...trip,name:tripSt?.name||''});
-function showTrip(on){trip.on=on;keepTrip();$('leave').hidden=!on;for(const b of[tripSw,$('leaveBtn')])b.setAttribute('aria-pressed',on);$('leaveBtn').classList.toggle('active',on)}
+// ── When to leave: how long until you walk out the door, for each saved place ──
+// Places and the last known spot stay in this browser (localStorage). Nothing about them is in the code.
+const trip=Object.assign({on:true,places:[],from:null,useGps:true,nudge:0},store.get('trip',{}));
+delete trip.name;delete trip.walk;delete trip.dirs;trip.places||=[];
+const keepTrip=()=>store.set('trip',trip);
+let here=null,gpsState='',tripForm=null,tripPick=null;
+const tripSw=switchRow('When to leave','Your places, top right',trip.on,()=>showTrip(!trip.on));
+function showTrip(on){trip.on=on;keepTrip();$('leave').hidden=!on;for(const b of[tripSw,$('leaveBtn')])b.setAttribute('aria-pressed',on);$('leaveBtn').classList.toggle('active',on);if(on){findMe();renderLeave()}}
 $('leaveBtn').onclick=()=>showTrip(!trip.on);
+
+// Walking is estimated from the straight line: streets add about 30%, at 3 miles an hour.
+const WALK=80; // metres a minute
+const walkMin=(a,b)=>Math.ceil(metres(a,b)*1.3/WALK);
+const origin0=()=>trip.useGps&&here?here:trip.from?.ll||null;
+function findMe(){
+  if(!trip.on||!trip.useGps||!trip.places.length||gpsState||!navigator.geolocation)return;
+  gpsState='asking';
+  navigator.geolocation.watchPosition(p=>{gpsState='on';const ll=[p.coords.latitude,p.coords.longitude];if(!here||metres(here,ll)>25){here=ll;renderLeave()}},
+    e=>{if(e.code===1){gpsState='denied';renderLeave()}},{enableHighAccuracy:true,maximumAge:30000,timeout:20000});
+}
+
+// ── Getting there by Metro ──
+const HOP=(a,b)=>(b-a)/16/60+.6,CHANGE=7; // minutes: a ride between stops, and changing trains with the wait
+const LEGS=new Map(); // station -> the stations next to it, by line and direction
+for(const p of PATHS)p.stops.forEach((s,i)=>{for(const j of[i-1,i+1]){const n=p.stops[j];if(!n)continue;const list=LEGS.get(s.st)||LEGS.set(s.st,[]).get(s.st);
+  list.push({to:n.st,line:p.line,dir:j>i?1:0,min:HOP(Math.min(s.d,n.d),Math.max(s.d,n.d))})}});
+const rides=new Map();
+function ride(a){ // from station a: the quickest way to every other, keyed by the first train's line and direction
+  if(rides.has(a))return rides.get(a);
+  const out=new Map();
+  for(const first of LEGS.get(a)){
+    const key=first.line+first.dir,best=new Map(),todo=[{st:first.to,line:first.line,t:first.min,changes:0}];
+    while(todo.length){
+      todo.sort((x,y)=>y.t-x.t);const c=todo.pop(),id=c.st.name+c.line;if(best.has(id))continue;best.set(id,c);
+      for(const l of LEGS.get(c.st))if(l.to!==a)todo.push({st:l.to,line:l.line,t:c.t+l.min+(l.line===c.line?0:CHANGE),changes:c.changes+(l.line===c.line?0:1)});
+    }
+    for(const c of best.values()){const m=out.get(c.st)||out.set(c.st,new Map()).get(c.st),o=m.get(key);if(!o||c.t<o.t)m.set(key,{line:first.line,dir:first.dir,t:c.t,changes:c.changes})}
+  }
+  rides.set(a,out);return out;
+}
+const closest=(ll,n)=>stations.filter(s=>s.lines.some(l=>visible[l])).map(s=>({s,walk:walkMin(ll,s.pos)})).sort((a,b)=>a.walk-b.walk).slice(0,n);
+
+// Every way to get there: walk to a station, take a train, walk on. Times are minutes from now.
+function ways(from,place){
+  const out=[],ends=closest(place.ll,3);
+  for(const a of closest(from,3)){
+    const walk=Math.max(0,a.walk+trip.nudge),table=ride(a.s),trains0=mode&&mode!=='down'?arrivals(a.s):[];
+    for(const b of ends){
+      if(a.s===b.s)continue;const opts=table.get(b.s);if(!opts)continue;
+      const fastest=Math.min(...[...opts.values()].map(o=>o.t));
+      for(const o of opts.values()){
+        if(o.t>fastest+8)continue;
+        const base={st:a.s,end:b.s,walk,line:o.line,dir:o.dir,ride:o.t,off:b.walk,changes:o.changes};
+        const seen=trains0.filter(r=>r.line===o.line&&r.dir===o.dir);
+        for(const r of seen)out.push({...base,train:r.min,leave:r.min-walk,arrive:r.min+o.t+b.walk,dest:r.dest});
+        out.push({...base,train:null,leave:null,total:walk+5+o.t+b.walk}); // a typical five minute wait
+      }
+    }
+  }
+  return out;
+}
+const clock=m=>new Date(Date.now()+m*60000).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/New_York'});
+function minutesUntil(hhmm){ // minutes from now to the next time the clock in Washington reads hh:mm
+  const p=new Intl.DateTimeFormat('en-US',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:'America/New_York'}).format(new Date()).split(':'),[h,m]=hhmm.split(':').map(Number);
+  let d=h*60+m-(+p[0]*60+ +p[1]);if(d<-30)d+=1440;return d;
+}
+function plan(from,place){
+  const foot=walkMin(from,place.ll),all=ways(from,place),typical=all.filter(w=>w.train===null).sort((a,b)=>a.total-b.total)[0];
+  const due=place.by?minutesUntil(place.by):null;
+  if(!typical||foot<=typical.total)return{foot,leave:due===null?null:due-foot,total:foot};
+  const live=all.filter(w=>w.train!==null&&w.leave>=0);
+  if(due!==null){ // the latest train that still gets there in time
+    const ok=live.filter(w=>w.arrive<=due).sort((a,b)=>b.leave-a.leave)[0],paper=due-typical.total;
+    if(ok&&ok.leave>=paper-6)return{...ok,total:ok.arrive-ok.leave,due};
+    if(paper>0)return{...typical,leave:Math.floor(paper),total:typical.total,due,guess:true};
+    const next=live.sort((a,b)=>a.arrive-b.arrive)[0];
+    return next?{...next,total:next.arrive-next.leave,due,late:Math.ceil(next.arrive-due)}:{...typical,leave:0,due,late:Math.ceil(typical.total-due),guess:true};
+  }
+  let best=live.sort((a,b)=>a.arrive-b.arrive||b.leave-a.leave)[0];
+  if(best&&best.arrive>typical.total+4)best=null; // a quicker way has its train still out of sight
+  return best?{...best,total:best.arrive-best.leave,after:live.filter(w=>w.st===best.st&&w.line===best.line&&w.leave>best.leave).sort((a,b)=>a.leave-b.leave)[0]}:{...typical,total:typical.total,waiting:true};
+}
+
 // each map draws this card its own way: crest and scrolls, bare lettering, or a roadside sign
 const CREST={pictorial:'<svg class="lv-crest" viewBox="0 0 150 52" aria-hidden="true"><g stroke="var(--ink)" stroke-width="1.3" stroke-linejoin="round"><path fill="#a8371f" d="M56 22L8 12L20 26L4 38L56 42ZM94 22L142 12L130 26L146 38L94 42Z"/><path fill="var(--cream)" d="M58 18L30 14L36 26L28 36L58 36ZM92 18L120 14L114 26L122 36L92 36Z"/><path fill="var(--cream)" d="M55 2H95V27Q95 43 75 50Q55 43 55 27Z"/><path fill="#a8371f" stroke="none" d="M56 19H94V25H56ZM56.500 31H93.500Q92 35 89 38H61Q58 35 56.500 31Z"/><path fill="#a8371f" stroke="none" d="M63 6l1.300 3h3.200l-2.600 2 1 3.200-2.900-1.900-2.900 1.900 1-3.200-2.600-2h3.200ZM75 6l1.300 3h3.200l-2.600 2 1 3.200-2.900-1.900-2.900 1.900 1-3.200-2.600-2h3.200ZM87 6l1.300 3h3.200l-2.600 2 1 3.200-2.900-1.900-2.900 1.900 1-3.200-2.600-2h3.200Z"/></g></svg>',
   survey:'<div class="lv-crest">Table of Departures</div>',
   fifties:'<svg class="lv-crest" viewBox="0 0 60 60" aria-hidden="true"><path fill="#f4bf3a" stroke="#262d35" stroke-width="1.300" stroke-linejoin="round" d="M30 1L32.7 23.6L42.7 17.3L36.4 27.3L59 30L36.4 32.7L42.7 42.7L32.7 36.4L30 59L27.3 36.4L17.3 42.7L23.6 32.7L1 30L23.6 27.3L17.3 17.3L27.3 23.6Z"/><circle cx="30" cy="30" r="4" fill="#fff6df" stroke="#262d35" stroke-width="1.100"/></svg>'}[LOOK]||'';
-$('leave').innerHTML=CREST+`<div class="lv-top"><span class="lv-name"></span><button class="lv-edit"></button></div><div class="lv-form"><div class="lv-walk"><span>Walk to the station</span><button aria-label="One minute less">−</button><b></b><button aria-label="One minute more">+</button></div><div class="dir-row"><button class="dir-btn"></button><button class="dir-btn"></button></div></div><div class="lv-out" aria-live="off"></div>`;
-{
-  const el=$('leave'),q=s=>el.querySelector(s),search=stationSearch('Your station',s=>{tripSt=s;trip.dirs=[true,true];keepTrip();renderLeave()});
-  q('.lv-form').prepend(search);if(tripSt)search.input.value=tripSt.name;
-  q('.lv-edit').onclick=()=>{tripEdit=!tripEdit;renderLeave()};
-  const[less,more]=el.querySelectorAll('.lv-walk button'),step=n=>{trip.walk=Math.max(0,Math.min(60,trip.walk+n));keepTrip();renderLeave()};
-  less.onclick=()=>step(-1);more.onclick=()=>step(1);
-  el.querySelectorAll('.dir-btn').forEach((b,i)=>b.onclick=()=>{const d=1-i;trip.dirs[d]=!trip.dirs[d];if(!trip.dirs[0]&&!trip.dirs[1])trip.dirs[1-d]=true;keepTrip();renderLeave()});
+$('leave').innerHTML=CREST+`<div class="lv-top"><span class="lv-name">When to leave</span><button class="lv-edit"></button></div><div class="lv-out" aria-live="off"></div><div class="lv-form" hidden></div>`;
+const lvq=s=>$('leave').querySelector(s);
+let managing=false;
+lvq('.lv-edit').onclick=()=>{if(tripForm){tripForm=null;tripPick=null}else managing=!managing;renderForm();renderLeave()};
+
+function card(pl,i){
+  const from=origin0(),r=plan(from,pl),head=`<div class="pl-head"><b>${esc(pl.name)}</b>${pl.by?`<span>by ${new Date('2000-01-01T'+pl.by).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}</span>`:''}</div>`;
+  const go=r.leave===null?null:Math.floor(r.leave);
+  const big=r.late?`Leave now, ${r.late} min late`:go===null?(r.foot===r.total&&!r.st?`${r.foot} min walk`:`About ${Math.round(r.total)} min`):go<=0?'Leave now':go<90?`Leave in ${go} min`:`Leave at ${clock(go)}`;
+  let how;
+  if(!r.st)how=`Walk the whole way, ${r.foot} min. Arrive ${clock((go&&go>0?go:0)+r.foot)}.`;
+  else how=`${r.walk} min walk to ${esc(r.st.name)}, ${dirBadge(r.line,r.dir)} ${r.train===null?'':`at ${clock(r.train).replace(/ ?[AP]M/,'')}`}${r.changes?`, ${r.changes} change${r.changes>1?'s':''}`:''}, off at ${esc(r.end.name)}, ${r.off} min walk. ${Math.round(r.total)} min in all${go===null?'':`, arrive ${clock((go>0?go:0)+r.total)}`}.`;
+  const note=r.waiting?'Its train is not in sight yet, so this is the usual time.':r.guess?'That train is too far off to see, so this uses the usual wait.':r.after?`Next chance: leave in ${Math.floor(r.after.leave)} min.`:'';
+  return`<div class="pl">${head}<div class="lv-go${go!==null&&go<=1?' now':go!==null&&go<=4?' soon':''}">${big}</div><p>${how}</p>${note?`<p class="pl-note">${note}</p>`:''}${managing?`<div class="pl-tools"><button data-edit="${i}">Edit</button><button data-del="${i}">Remove</button></div>`:''}</div>`;
 }
-const clock=m=>new Date(Date.now()+m*60000).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/New_York'});
 function renderLeave(){
   if(!trip.on)return;
-  const el=$('leave'),q=s=>el.querySelector(s),out=q('.lv-out');
-  q('.lv-name').textContent=tripSt?tripSt.name:'When to leave';q('.lv-edit').textContent=tripEdit?'Done':'Change';q('.lv-edit').hidden=!tripSt;q('.lv-form').hidden=!tripEdit;
-  q('.lv-walk b').textContent=trip.walk+' min';el.querySelectorAll('.dir-btn').forEach((b,i)=>{b.textContent=dirLabel(tripSt,1-i);b.setAttribute('aria-pressed',trip.dirs[1-i])});q('.dir-row').hidden=!tripSt;
-  if(!tripSt){out.innerHTML='<p>Pick your station and how long the walk takes.</p>';return}
-  if(!mode||mode==='down'){out.innerHTML=`<p>${mode?'Live data is unavailable.':'Loading…'}</p>`;return}
-  const ends=d=>PATHS.filter(p=>stopOn(p,tripSt)).every(p=>stopOn(p,tripSt)===(d?p.stops.at(-1):p.stops[0])); // nothing departs past the last stop
-  const all=arrivals(tripSt).filter(r=>trip.dirs[r.dir]&&visible[r.line]&&!ends(r.dir)),ok=all.filter(r=>r.min>=trip.walk).slice(0,3),miss=all.length&&all[0].min<trip.walk;
-  if(!ok.length){out.innerHTML=`<p>${miss?`The trains in sight arrive before you could walk ${trip.walk} min.`:'No trains in sight yet.'} The next one will show here.</p>`;return}
-  const[a,...rest]=ok,go=a.min-trip.walk,to=r=>`${dirBadge(r.line,r.dir)}<span class="dest">${esc(shortName(r.dest||''))}</span>`;
-  out.innerHTML=`<div class="lv-go${go<=1?' now':go<=4?' soon':''}">${go<=0?'Leave now':`Leave in ${go} min`}</div><div class="row">${to(a)}<span class="lv-at">train ${clock(a.min).replace(/ ?[AP]M/,"")}</span></div><p>${trip.walk} min walk, train in ${a.min} min${official()?'':' (estimate)'}</p>`+
-    (rest.length?`<div class="lv-next">${rest.map(r=>`<div class="row"><span class="time">${clock(r.min-trip.walk)}</span>${to(r)}<span class="lv-at">${r.min} min</span></div>`).join('')}</div>`:'');
+  const out=lvq('.lv-out'),edit=lvq('.lv-edit');
+  edit.textContent=tripForm?'Cancel':managing?'Done':'Edit';edit.hidden=!tripForm&&!trip.places.length;
+  if(tripForm){out.innerHTML='';return}
+  if(!trip.places.length){out.innerHTML='<p>Save work and a few other places. This shows when to walk out the door for each.</p><button class="lv-add">Add a place</button>';return}
+  const from=origin0();let top='';
+  if(!from)top=`<p>${gpsState==='denied'?'Location is turned off for this site.':'Finding where you are…'} You can also set your starting point.</p><button class="lv-add" data-start>Set starting point</button>`;
+  else top=trip.places.map(card).join('');
+  const src=trip.useGps&&here?'From where you are now':trip.from?`From ${esc(trip.from.label)}`:'';
+  const html=top+(from?`<div class="pl-foot">${src?`<span>${src}. Walk times are estimates.</span>`:''}${managing?`<div class="pl-tools"><button data-nudge="-1">Walk −1</button><b>${trip.nudge>=0?'+':''}${trip.nudge} min</b><button data-nudge="1">Walk +1</button></div><div class="pl-tools"><button data-start>Change start</button>${trip.useGps?'':'<button data-gps>Use my location</button>'}</div>`:''}${trip.places.length<4?'<button class="lv-add">Add a place</button>':''}</div>`:'');
+  if(out.dataset.was!==html||!out.innerHTML){out.innerHTML=html;out.dataset.was=html} // leave buttons alone while nothing changes
 }
+lvq('.lv-out').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if('nudge'in d){trip.nudge=Math.max(-10,Math.min(15,trip.nudge+ +d.nudge));keepTrip()}
+  else if('del'in d){trip.places.splice(+d.del,1);if(!trip.places.length)managing=false;keepTrip()}
+  else if('gps'in d){trip.useGps=true;keepTrip();findMe()}
+  else{tripForm='start'in d?{start:true,label:trip.from?.label||'',ll:trip.from?.ll}:'edit'in d?{i:+d.edit,...trip.places[+d.edit]}:{name:trip.places.length?'':'Work'};renderForm()}
+  renderLeave();
+};
+// ── Adding a place: a station, an address, or a tap on the map ──
+function renderForm(){
+  const el=lvq('.lv-form'),f=tripForm;el.hidden=!f;if(!f){el.innerHTML='';return}
+  el.innerHTML=(f.start?'<p>Where do you start from?</p>':`<input class="sinput f-name" placeholder="Name, like Work" value="${esc(f.name||'')}" aria-label="Name">`)+
+    `<div class="f-where">${f.ll?`Set: ${esc(f.label||'a spot on the map')}`:'Where is it?'}</div><form class="f-addr"><input class="sinput" placeholder="Street address" aria-label="Street address"><button>Find</button></form><div class="f-hits"></div>
+    <div class="pl-tools"><button class="f-map">${tripPick?'Now tap the map…':'Tap it on the map'}</button></div>`+
+    (f.start?'':`<label class="f-by">Be there by <input type="time" value="${f.by||''}"> <small>optional</small></label>`)+`<button class="lv-add f-save"${f.ll?'':' disabled'}>Save</button><p class="pl-note">Kept only in this browser. Find sends the address to OpenStreetMap.</p>`;
+  const search=stationSearch('Or a Metro station',s=>set(s.pos,s.name));el.querySelector('.f-hits').after(search);
+  const set=(ll,label)=>{keepDraft();Object.assign(f,{ll,label});renderForm()},keepDraft=()=>{const n=el.querySelector('.f-name'),t=el.querySelector('.f-by input');if(n)f.name=n.value;if(t)f.by=t.value};
+  el.querySelector('.f-addr').onsubmit=async e=>{
+    e.preventDefault();const q=e.target.querySelector('input').value.trim(),hits=el.querySelector('.f-hits');if(!q)return;hits.textContent='Looking…';
+    try{
+      const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=4&countrycodes=us&viewbox=-77.6,39.2,-76.8,38.7&bounded=1&q='+encodeURIComponent(q),{signal:AbortSignal.timeout(8000)}),j=await r.json();
+      if(!j.length){hits.textContent='No match near Washington. Try a street number and name.';return}
+      hits.replaceChildren(...j.map(h=>{const b=document.createElement('button');b.type='button';b.className='sopt';b.textContent=h.display_name.split(',').slice(0,3).join(',');b.onclick=()=>set([+h.lat,+h.lon],b.textContent);return b}));
+    }catch{hits.textContent="Address search isn't answering. Pick a station or tap the map."}
+  };
+  el.querySelector('.f-map').onclick=()=>{keepDraft();tripPick=ll=>{tripPick=null;set(ll,'a spot on the map')};renderForm();if(innerWidth<=600){$('leave').classList.add('picking')}};
+  el.querySelector('.f-save').onclick=()=>{
+    keepDraft();if(!f.ll)return;
+    if(f.start){trip.from={ll:f.ll,label:f.label};trip.useGps=false}
+    else{const p={name:(f.name||'').trim()||'Place',ll:f.ll,label:f.label,by:f.by||''};f.i===undefined?trip.places.push(p):trip.places[f.i]=p}
+    tripForm=tripPick=null;keepTrip();renderForm();findMe();renderLeave();
+  };
+}
+map.on('click',e=>{if(tripPick){$('leave').classList.remove('picking');tripPick([+e.latlng.lat.toFixed(5),+e.latlng.lng.toFixed(5)])}});
+setInterval(renderLeave,20000);
 showTrip(trip.on);
 if(last?.panel)setTimeout(()=>openPanel(true));
 
@@ -1692,6 +1821,10 @@ const RELAY='https://metro-planes.jj-willis11.workers.dev/';
 const SOURCES={'adsb.fi':'https://adsb.fi','adsb.lol':'https://adsb.lol','airplanes.live':'https://airplanes.live'};
 let planesOn=!!RELAY&&store.get('planes',false),skyTimer=0,skyMoves=0,skyBusy=false,skyCredit='';
 const planes=new Map();
+// only what's over downtown and Reagan National; on the ground counts at the airport
+const CORE=[38.878,-77.030],DCA=[38.852,-77.040];
+const grounded=a=>a.alt_baro==='ground';
+const wanted=a=>{const ll=[a.lat,a.lon];return metres(CORE,ll)<10000&&(!grounded(a)||metres(DCA,ll)<2500)};
 map.createPane('planes').style.zIndex=660;
 const PLANE_PATHS={ // top view, nose up, in a 32 box
   jet:'M16 1.500Q18.200 3.500 18.200 9V12L30 19V21.500L18.200 18V24.500L22 27.500V29.500L16 28L10 29.500V27.500L13.800 24.500V18L2 21.500V19L13.800 12V9Q13.800 3.500 16 1.500Z',
@@ -1699,25 +1832,25 @@ const PLANE_PATHS={ // top view, nose up, in a 32 box
   copter:'M16 8Q21 9 20.500 15Q20 19 17 20V25H20V27.500H12V25H15V20Q12 19 11.500 15Q11 9 16 8ZM3 4.500L4.500 3L29 27.500L27.500 29ZM27.500 3L29 4.500L4.500 29L3 27.500Z'};
 const PLANE_INK={modern:['#f2f6ff','#35e0d0'],pictorial:pick(['#3a2718','#fbf1d8'],['#e0c48e','#000']),survey:pick(['#2b1d14','#f1dcbc'],['#c79f72','#000']),fifties:pick(['#c8382a','#fff6df'],['#e8705c','#000'])}[LOOK];
 const planeKind=a=>a.category==='A7'?'copter':LOOK==='pictorial'||LOOK==='survey'?'prop':'jet';
-const planeSize=a=>({A1:22,A2:27,A4:38,A5:44,A7:29}[a.category]||34)*(map.getZoom()<12?.8:1);
+const planeSize=a=>({A1:22,A2:27,A4:38,A5:44,A7:29}[a.category]||34)*(map.getZoom()<12?.8:1)*(grounded(a)?.65:1);
 function planeIcon(p){
   const s=Math.round(planeSize(p.a));
   return L.divIcon({className:'plane',iconSize:[s,s],iconAnchor:[s/2,s/2],popupAnchor:[0,-s/2],
-    html:`<svg viewBox="0 0 32 32" width="${s}" height="${s}" style="transform:rotate(${Math.round(p.a.track||0)}deg)"><path d="${PLANE_PATHS[planeKind(p.a)]}" fill="${PLANE_INK[0]}" stroke="${PLANE_INK[1]}" stroke-width="1.400" stroke-linejoin="round"/></svg>`});
+    html:`<svg viewBox="0 0 32 32" width="${s}" height="${s}" style="transform:rotate(${Math.round(p.a.track??p.a.true_heading??0)}deg)"><path d="${PLANE_PATHS[planeKind(p.a)]}" fill="${PLANE_INK[0]}" stroke="${PLANE_INK[1]}" stroke-width="1.400" stroke-linejoin="round"/></svg>`});
 }
 function planeHtml(a){
   const row=(k,v)=>`<div class="popup-row"><span>${k}</span><span>${esc(String(v))}</span></div>`,climb=a.baro_rate>200?', climbing':a.baro_rate<-200?', descending':'';
   return`<div class="popup-title">${esc((a.flight||'').trim()||a.r||'Aircraft')}</div>`+(a.desc||a.t?row('Aircraft',a.desc||a.t):'')+(a.r?row('Tail number',a.r):'')+
-    (Number.isFinite(a.alt_baro)?row('Altitude',a.alt_baro.toLocaleString()+' ft'+climb):'')+(a.gs?row('Speed',Math.round(a.gs*1.15078)+' mph'):'');
+    (grounded(a)?row('Altitude','On the ground'):'')+(Number.isFinite(a.alt_baro)?row('Altitude',a.alt_baro.toLocaleString()+' ft'+climb):'')+(a.gs?row('Speed',Math.round(a.gs*1.15078)+' mph'):'');
 }
 function planeAt(p){ // carry it forward along its heading since it was last heard
-  const t=Math.min((Date.now()-p.heard)/1000,30),d=(p.a.gs||0)*.514444*t,h=(p.a.track||0)*Math.PI/180;
+  const t=grounded(p.a)?0:Math.min((Date.now()-p.heard)/1000,30),d=(p.a.gs||0)*.514444*t,h=(p.a.track||0)*Math.PI/180;
   return[p.a.lat+d*Math.cos(h)/111320,p.a.lon+d*Math.sin(h)/(111320*Math.cos(p.a.lat*Math.PI/180))];
 }
 function takePlanes(list){
   const seen=new Set();
   for(const a of list){
-    if(!a.hex||!Number.isFinite(a.lat)||!Number.isFinite(a.lon)||a.alt_baro==='ground'||a.seen_pos>30||/^C/.test(a.category||''))continue;
+    if(!a.hex||!Number.isFinite(a.lat)||!Number.isFinite(a.lon)||a.seen_pos>(grounded(a)?60:30)||/^C/.test(a.category||'')||!wanted(a))continue;
     seen.add(a.hex);let p=planes.get(a.hex);const fresh=!p;if(fresh)planes.set(a.hex,p={});
     p.a=a;p.heard=Date.now()-(a.seen_pos||0)*1000;
     if(fresh)p.marker=L.marker(planeAt(p),{pane:'planes',icon:planeIcon(p),alt:'Plane'}).bindPopup(()=>planeHtml(p.a),{autoPan:false}).addTo(map);
