@@ -73,8 +73,6 @@ function drawDecor(W,H,dpr,at){
   g.fillStyle=C.water;g.fill(water,'evenodd');
   g.save();g.clip(water,'evenodd');
   for(let i=z>=12?4:2;i>0;i--){const o=i*(z>=14?5:3.6)+i*i*.5;g.strokeStyle=C.wave;g.globalAlpha=(1.05-i*.2)*T.waves;g.lineWidth=2*o+1;g.stroke(water);g.globalAlpha=1;g.strokeStyle=C.water;g.lineWidth=2*o-1;g.stroke(water)}
-  const[rx,ry]=at(38.8445,-77.0305),R=Math.min(110,32*k);
-  if(z>=12&&T.compass==='rose'){g.strokeStyle=C.wave;g.lineWidth=.8;g.globalAlpha=.6;g.beginPath();for(let i=0;i<32;i++){const t=i*Math.PI/16;g.moveTo(rx,ry);g.lineTo(rx+Math.sin(t)*380*k,ry-Math.cos(t)*380*k)}g.stroke();g.globalAlpha=1}
   g.restore();
   g.strokeStyle=C.ink;g.lineWidth=1.3;g.stroke(water);
   if(z>=12){ // woods: little round trees, shaded on the right
@@ -84,8 +82,6 @@ function drawDecor(W,H,dpr,at){
       g.beginPath();g.moveTo(x+r*.45,y-r*1.1);g.lineTo(x+r*.45,y-r*.1);g.moveTo(x+r*.05,y-r*.7);g.lineTo(x+r*.05,y);g.moveTo(x,y);g.lineTo(x,y+r*.6);g.stroke()}
   }
   g.strokeStyle=C.red;g.globalAlpha=.75;g.lineWidth=1.6;g.setLineDash([9,4,2,4]);g.stroke(path([[[38.9345,-77.1198],[38.9955,-77.041],[38.8929,-76.9094],[38.7916,-77.039]]]));g.setLineDash([]);g.globalAlpha=1;
-  if(z>=12){({rose,star:star8,atom})[T.compass](g,rx,ry,R*(T.compass==='rose'?1:.85));
-    if(T.plane){const[a,b]=at(38.8455,-77.0165),s=Math.min(90,34*k**.7);g.save();g.translate(a,b);g.rotate(.75);paint(g,'plane',0,0,s);g.setLineDash([5,5]);g.strokeStyle=C.ink;g.lineWidth=1.2;g.beginPath();g.moveTo(0,s*.6);g.quadraticCurveTo(-s*.1,s*1.6,-s*.9,s*2.3);g.stroke();g.restore()}}
   g.fillStyle=g.createPattern(grain,'repeat');g.fillRect(0,0,W,H);
 }
   return{dc,styleRoads,drawDecor,compassArt:({rose,atom,star:star8})[T.compass]};

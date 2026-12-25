@@ -135,8 +135,7 @@ function places(g,at,z,mark,test){
  const ref=at(39,-77),c=map.latLngToContainerPoint([39,-77]),dx=ref[0]-c.x,dy=ref[1]-c.y;
  const scr=(lat,lng)=>{const q=map.latLngToContainerPoint([lat,lng]);return[q.x,q.y]};
  // nothing is printed under the title sign in the corner
- const sign=[...document.querySelectorAll('.title-block')].find(e=>e.getClientRects().length);
- if(sign){const r=sign.getBoundingClientRect(),m=map.getContainer().getBoundingClientRect();mark(r.left-m.left+dx,r.top-m.top+dy,r.right-m.left+dx,r.bottom-m.top+dy,2)}
+ for(const sign of [...document.querySelectorAll('.title-block,.notice')].filter(e=>e.getClientRects().length)){const r=sign.getBoundingClientRect(),m=map.getContainer().getBoundingClientRect();mark(r.left-m.left+dx,r.top-m.top+dy,r.right-m.left+dx,r.bottom-m.top+dy,2)}
  g.save();g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.strokeStyle=halo;g.fillStyle=ink;
  const put=(t,a,b,w,h)=>{a+=dx;b+=dy;mark(a-w/2,b-h/2,a+w/2,b+h/2,2);g.lineWidth=3;g.strokeText(t,a,b);g.fillText(t,a,b)};
  // airports, at the airfields; one that is off the screen is pointed to from the edge
@@ -165,11 +164,23 @@ function places(g,at,z,mark,test){
 }
 // Somewhere for the compass and its scale that is dry land and clear of labels and controls, whatever the
 // shape of the screen. It looks for the clear spot nearest the usual place.
-const probe=document.createElement('canvas').getContext('2d');
+const MW=2400,MH=2600;
+let waterMask,compassAt=null; // where the compass was last drawn, in screen points
 function dryLand(at,z,r,test){
  if(!region)return null;
  const {x:W,y:H}=map.getSize(),phone=W<650,ref=at(39,-77),c=map.latLngToContainerPoint([39,-77]),dx=ref[0]-c.x,dy=ref[1]-c.y,k=2**(z-11);
- const wet=(a,b)=>probe.isPointInPath(region.water,(a+dx-ref[0])/k,(b+dy-ref[1])/k,'evenodd');
+ if(!waterMask){ // both shorelines painted once into a small black and white grid, so each look-up is instant
+  const o=map.project([39,-77],11),sheet=document.createElement('canvas');sheet.width=MW;sheet.height=MH;
+  const m=sheet.getContext('2d',{willReadFrequently:true});m.setTransform(.5,0,0,.5,MW/2,MH/2);
+  m.fill(region.water,'evenodd');
+  const dc=new Path2D();
+  for(const ring of GEO.WATER){ring.forEach((c,i)=>{const q=map.project(c,11).subtract(o);i?dc.lineTo(q.x,q.y):dc.moveTo(q.x,q.y)});dc.closePath()}
+  m.fill(dc,'evenodd');
+  const px=m.getImageData(0,0,MW,MH).data;waterMask=new Uint8Array(MW*MH);
+  for(let i=0;i<waterMask.length;i++)waterMask[i]=px[i*4+3]>40?1:0;
+  sheet.width=sheet.height=0;
+ }
+ const wet=(a,b)=>{const u=Math.round((a+dx-ref[0])/k/2+MW/2),v=Math.round((b+dy-ref[1])/k/2+MH/2);return u>=0&&v>=0&&u<MW&&v<MH&&waterMask[v*MW+u]===1};
  const [px,py]=phone?[W*.45,H*.8]:[W*.24,H*.14],spots=[];
  // the corner cards, the buttons down the side and the edge shading are all kept clear
  for(let b=r+30;b<H-r-70;b+=12)for(let a=r+30;a<W-r-30;a+=12){
@@ -177,13 +188,15 @@ function dryLand(at,z,r,test){
   spots.push([a,b,Math.hypot(a-px,b-py)]);
  }
  spots.sort((p,q)=>p[2]-q[2]);
- const dry=([a,b])=>{for(let v=-r-12;v<=r+44;v+=8)for(let u=-r-12;u<=r+12;u+=8)if(wet(a+u,b+v))return false;return true};
+ const dry=([a,b])=>{for(let v=-r-12;v<=r+44;v+=8)for(let u=-r-12;u<=r+12;u+=8)if(wet(a+u,b+v))return false;
+  for(let v=-r-4;v<=r+4;v+=2)for(let u=-r-4;u<=r+4;u+=2)if(u*u+v*v<=(r+4)*(r+4)&&wet(a+u,b+v))return false;return true};
  const free=([a,b])=>test(a+dx-r-9,b+dy-r-15,a+dx+r+9,b+dy+r+40)===0;
  const hit=spots.find(p=>free(p)&&dry(p))||spots.find(p=>dry(p)&&test(p[0]+dx-r,p[1]+dy-r,p[0]+dx+r,p[1]+dy+r+30)<40);
+ compassAt=hit?{p:[hit[0],hit[1]],r,wet:(a,b)=>wet(a,b)}:null;
  return hit&&[hit[0]+dx,hit[1]+dy];
 }
 function marginalia(g,at,z,mark,test){
- places(g,at,z,mark,test);
+ compassAt=null;places(g,at,z,mark,test);
  if(z>11.5)return;
  const phone=map.getSize().x<650,modern=LOOK==='modern',road=LOOK==='fifties',survey=LOOK==='survey';
  const ink=modern?'#7be3d5':NIGHT?C.text:C.ink,accent=modern?'#eee':NIGHT?C.soft:C.red,paper=modern?'#02080c':NIGHT?'#100f0c':C.cream;
