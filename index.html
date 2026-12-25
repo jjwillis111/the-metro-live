@@ -2304,7 +2304,7 @@ function drawLabels(){
   const o=map.containerPointToLayerPoint([-px,-py]);L.DomUtil.setPosition(lc,o);L.DomUtil.setPosition(dc,o);
   lx.setTransform(dpr,0,0,dpr,0,0);lx.textBaseline='middle';lx.lineJoin='round';
   const at=(a,b)=>{const p=map.latLngToContainerPoint([a,b]);return[p.x+px,p.y+py]};
-  drawDecor(W,H,dpr,at);
+  drawDecor(W,H,dpr,at);chart(W,H,at,z);
   // occupancy grid: 1 = a Metro line runs here, 2 = taken
   const C=4,gw=Math.ceil(W/C),gh=Math.ceil(H/C),G=new Uint8Array(gw*gh);
   const mark=(x0,y0,x1,y1,v)=>{for(let y=Math.max(0,y0/C|0);y<=Math.min(gh-1,y1/C|0);y++)for(let x=Math.max(0,x0/C|0);x<=Math.min(gw-1,x1/C|0);x++)if(G[y*gw+x]<v)G[y*gw+x]=v};
@@ -2335,6 +2335,28 @@ function drawLabels(){
   const inside=(x,y)=>x>0&&y>0&&x<W&&y<H;
   const stops=stations.filter(s=>s.lines.some(l=>visible[l])).map(s=>({s,p:at(...s.pos)})).filter(o=>inside(...o.p));
   stops.forEach(({p})=>{const q=z>=14?8:4;mark(p[0]-q,p[1]-q,p[0]+q,p[1]+q,2)});
+  // At regional scale, use small architectural engravings with fine leader lines.
+  if(z<12&&labelsOn.sights){
+    const small=map.getSize().x<600,sz=small?21:34,r=sz*.56;
+    for(const key of (small?['dome','obelisk']:['dome','obelisk','house','temple'])){
+      const s=SIGHTS.find(q=>q[1]===key);if(!s)continue;
+      const [x,y]=at(s[2],s[3]);if(!inside(x,y))continue;
+      const dir={dome:0,obelisk:1.9,house:-1.9,temple:3.14}[key];
+      let spot=null;
+      for(let radius=sz*.8;radius<=sz*3.8&&!spot;radius+=5){
+        for(const d of [0,.2,-.2,.4,-.4,.6,-.6,.8,-.8]){
+          const a=x+radius*Math.cos(dir+d),b=y+radius*Math.sin(dir+d);
+          if(test(a-r,b-r,a+r,b+r)===0){spot=[a,b];break}
+        }
+      }
+      if(!spot)continue;
+      const [a,b]=spot;
+      lx.save();lx.strokeStyle=LOOK==='modern'?'#82caca':C.ink;lx.lineWidth=.8;lx.setLineDash([2,2]);
+      lx.beginPath();lx.moveTo(x,y);lx.lineTo(a,b);lx.stroke();lx.restore();
+      if(BIG[key])paintBig(lx,key,a,b,sz);else paint(lx,key,a,b,sz);
+      mark(a-r,b-r,a+r,b+r,2);placed.sights++;
+    }
+  }
 
   // slide a landmark off station dots and, where there's room, off the tracks
   const settle=(o,r)=>{const[x,y]=o.p;let best=null;for(const k of[0,.35,.7,1.05,1.4])for(let i=0;i<(k?8:1);i++){const t=i*Math.PI/4,a=x+Math.sin(t)*k*r,b=y-Math.cos(t)*k*r,n=test(a-r,b-r,a+r,b+r);if(n>1e8)continue;const cost=n/(r*r/4)*2.2+k*.5;if(!best||cost<best.cost)best={cost,p:[a,b]}}if(best)o.p=best.p;return!!best};
@@ -2645,54 +2667,88 @@ map.options.maxBoundsViscosity=1;
 map.setMaxBounds(L.latLngBounds([38.62,-77.66],[39.28,-76.64]));
 fence();map.on('resize',fence);
 
-// Atlas margins. Each scene samples a feathered ellipse on one shared plate.
-{
- const pane=map.createPane('atlas');
- const dark=LOOK==='modern'||NIGHT;
- pane.style.cssText='z-index:170;pointer-events:none;mix-blend-mode:'+(dark?'screen':'multiply');
- const layers=L.layerGroup().addTo(map);
- let compact;
- function layoutAtlas(){
-  const phone=map.getSize().x<600;
-  if(compact===phone)return;
-  compact=phone;
-  layers.clearLayers();
-  // Source rectangle as fractions, then geographic center and longitude span.
-  function scene(x,y,w,h,lat,lng,width){
-   const span=width/w, height=span*2/3*Math.cos(lat*Math.PI/180);
-   const top=lat+(y+h/2)*height,left=lng-(x+w/2)*span;
-   const layer=L.imageOverlay('art/'+LOOK+'-atlas.webp',[[top-height,left],[top,left+span]],
-    {pane:'atlas',interactive:false,alt:''}).addTo(layers);
-   const mask='radial-gradient(ellipse '+w*50+'% '+h*50+'% at '+(x+w/2)*100+'% '+(y+h/2)*100+'%,black 49%,rgba(0,0,0,.82) 67%,transparent 100%)';
-   const style=layer.getElement().style;
-   style.webkitMaskImage=style.maskImage=mask;
-   if(LOOK!=='modern')style.filter=(LOOK==='survey'?'brightness(1.25)':'brightness(1.1)')+(NIGHT?' invert(1) grayscale(1) sepia(.7)':'');
-  }
-  const north=phone?39.32:39.095,south=phone?38.65:38.77;
-  const west=phone?-77.315:-77.425,east=phone?-76.905:-76.815;
-  if(LOOK==='survey'){
-   scene(0,.31,.45,.69,south,west,.33);
-   scene(.49,0,.51,.42,north,-77.38,.31);
-   scene(.56,.42,.44,.58,south,east,.25);
-  }else if(LOOK==='pictorial'){
-   scene(0,0,.52,.39,north,phone?-77.31:-77.395,.35);
-   scene(.59,.21,.41,.79,south+.016,east,.22);
-   scene(.25,.65,.4,.35,south,west,.30);
-  }else if(LOOK==='modern'){
-   scene(0,0,.62,.42,north,phone?-77.31:-77.395,.36);
-   scene(.52,.46,.48,.54,south,phone?-76.92:-76.865,.30);
-   scene(.77,0,.23,.32,south,west+.03,.18);
-  }else{
-   scene(0,.25,.52,.75,south+.02,west,.32);
-   scene(.39,0,.61,.43,north,phone?-77.31:-77.395,.35);
-  }
+// The chart ends at an imaginary shoreline around the real transit geography.
+// Lat/lon control points stay fixed during pans; midpoint displacement adds inlets.
+const coastPoints=[
+ [39.055,-77.54],[39.07,-77.46],[39.028,-77.402],[39.01,-77.344],[38.98,-77.32],
+ [38.967,-77.245],[38.981,-77.19],[39.02,-77.17],[39.05,-77.2],[39.102,-77.203],
+ [39.16,-77.195],[39.165,-77.12],[39.096,-77.087],[39.078,-77.019],[39.044,-76.997],
+ [39.053,-76.905],[39.01,-76.865],[38.962,-76.849],[38.92,-76.81],[38.86,-76.794],
+ [38.82,-76.852],[38.782,-76.891],[38.765,-76.964],[38.71,-77.023],[38.728,-77.103],
+ [38.727,-77.202],[38.799,-77.216],[38.836,-77.271],[38.899,-77.335],[38.909,-77.38],
+ [38.865,-77.449],[38.918,-77.516],[38.985,-77.56]
+];
+const plate=new Image();
+plate.onload=()=>drawLabels();
+function chart(W,H,at,z){
+ if(z>=12.5)return;
+ if(!plate.src)plate.src='art/'+LOOK+'-sea.webp';
+ if(!plate.naturalWidth)return;
+ const g=dc.getContext('2d'),modern=LOOK==='modern',k=2**(z-11);
+ const alpha=Math.min(1,12.5-z);
+ const shore=new Path2D(),pts=coastPoints.map(p=>at(...p));
+ let seed=31;
+ function coast(a,b,n){
+  if(!n){shore.lineTo(...b);return}
+  seed=seed*16807%2147483647;
+  const d=(seed/2147483647-.5)*.43;
+  const mid=[(a[0]+b[0])/2+(b[1]-a[1])*d,(a[1]+b[1])/2-(b[0]-a[0])*d];
+  coast(a,mid,n-1);coast(mid,b,n-1);
  }
- function shadeAtlas(){
-  pane.style.opacity=.95*Math.max(0,Math.min(1,map.getMinZoom()+2-map.getZoom()));
+ shore.moveTo(...pts[0]);
+ pts.forEach((p,i)=>coast(p,pts[(i+1)%pts.length],modern?1:5));shore.closePath();
+ const sea=new Path2D(shore);sea.rect(0,0,W,H);
+ g.save();g.setLineDash([]);g.lineJoin='round';g.globalAlpha=alpha;
+ const [x,y]=at(38.95,-77.15);
+ g.save();g.clip(sea,'evenodd');
+ const w=Math.max(1536*k,innerHeight*1.53),h=w*2/3;
+ // Mirror the outer sheets so the engraved water continues beyond the bounds.
+ const left=x-w*.5,top=y-h*(LOOK==="survey"?.38:.5);
+ for(let i=Math.floor(-left/w);i*w+left<W;i++)for(let j=Math.floor(-top/h);j*h+top<H;j++){
+  g.save();g.translate(Math.round(left+i*w),Math.round(top+j*h));
+  if(i%2){g.translate(Math.ceil(w),0);g.scale(-1,1)}
+  if(j%2){g.translate(0,Math.ceil(h));g.scale(1,-1)}
+  g.drawImage(plate,0,0,Math.ceil(w)+1,Math.ceil(h)+1);g.restore();
  }
- layoutAtlas();shadeAtlas();
- map.on('resize',()=>{layoutAtlas();shadeAtlas()});
- map.on('zoom',shadeAtlas);
+ if(NIGHT&&!modern){g.fillStyle='rgba(0,5,14,.65)';g.fillRect(0,0,W,H)}
+ const ink=modern?'#63d9ce':C.ink;
+ for(const [width,color,opacity] of [[25,ink,.3],[23,modern?'#000':C.water,.52],[15,ink,.55],[13,modern?'#000':C.water,.88],[7,ink,.85],[5,modern?'#000':C.land,1]]){
+  g.globalAlpha=alpha*opacity;g.strokeStyle=color;g.lineWidth=width;g.stroke(shore)
+ }
+ g.restore();g.strokeStyle=ink;g.lineWidth=1.6;g.stroke(shore);
+ g.clip(shore);
+ // Geographic graticule, registered to the road network.
+ g.save();g.lineWidth=.65;g.globalAlpha=.19*alpha;
+ g.strokeStyle=modern?'#59a0b2':C.ink;
+ g.beginPath();
+ for(let i=0;i<18;i++){
+  const lng=-77.7+i*.075,lat=38.6+i*.06;
+  g.moveTo(...at(38.5,lng));g.lineTo(...at(39.4,lng));
+  g.moveTo(...at(lat,-77.7));g.lineTo(...at(lat,-76.6));
+ }
+ g.stroke();g.restore();
+ // Fine inner contours, and stippled shading along the engraved banks.
+ g.strokeStyle=ink;
+ for(const width of [9,16,25,38,56,78]){
+  g.lineWidth=width*Math.max(.5,k);
+  g.globalAlpha=alpha*(modern?.045:.032);
+  g.stroke(shore);
+ }
+ if(!modern){
+  g.setLineDash([.7,2.6]);g.globalAlpha=.18*alpha;
+  for(const width of [11,20,32]){
+   g.lineWidth=width*Math.max(.5,k);g.stroke(shore);g.globalAlpha*=.48;
+  }
+  g.setLineDash([]);
+ }
+ if(labelsOn.streets&&z<12){
+  g.beginPath();
+  for(const road of GEO.ROADS)for(const segment of road[2]){
+   segment.forEach((p,i)=>i?g.lineTo(...at(...p)):g.moveTo(...at(...p)))
+  }
+  g.globalAlpha=modern?.38:.28;g.strokeStyle=modern?'#667d90':C.ink;g.lineWidth=.65;g.stroke();
+ }
+ g.restore();
 }
 // ── Start ─────────────────────────────────────────────────────────
 openPanel(false);
