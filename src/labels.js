@@ -70,28 +70,6 @@ function drawLabels(){
   const inside=(x,y)=>x>0&&y>0&&x<W&&y<H;
   const stops=stations.filter(s=>s.lines.some(l=>visible[l])).map(s=>({s,p:at(...s.pos)})).filter(o=>inside(...o.p));
   stops.forEach(({p})=>{const q=z>=14?8:4;mark(p[0]-q,p[1]-q,p[0]+q,p[1]+q,2)});
-  // At regional scale, use small architectural engravings with fine leader lines.
-  if(z<12&&labelsOn.sights){
-    const small=map.getSize().x<600,sz=small?21:34,r=sz*.56;
-    for(const key of (small?['dome','obelisk']:['dome','obelisk','house','temple'])){
-      const s=SIGHTS.find(q=>q[1]===key);if(!s)continue;
-      const [x,y]=at(s[2],s[3]);if(!inside(x,y))continue;
-      const dir={dome:0,obelisk:1.9,house:-1.9,temple:3.14}[key];
-      let spot=null;
-      for(let radius=sz*.8;radius<=sz*3.8&&!spot;radius+=5){
-        for(const d of [0,.2,-.2,.4,-.4,.6,-.6,.8,-.8]){
-          const a=x+radius*Math.cos(dir+d),b=y+radius*Math.sin(dir+d);
-          if(test(a-r,b-r,a+r,b+r)===0){spot=[a,b];break}
-        }
-      }
-      if(!spot)continue;
-      const [a,b]=spot;
-      lx.save();lx.strokeStyle=LOOK==='modern'?'#82caca':C.ink;lx.lineWidth=.8;lx.setLineDash([2,2]);
-      lx.beginPath();lx.moveTo(x,y);lx.lineTo(a,b);lx.stroke();lx.restore();
-      if(BIG[key])paintBig(lx,key,a,b,sz);else paint(lx,key,a,b,sz);
-      mark(a-r,b-r,a+r,b+r,2);placed.sights++;
-    }
-  }
 
   // slide a landmark off station dots and, where there's room, off the tracks
   const settle=(o,r)=>{const[x,y]=o.p;let best=null;for(const k of[0,.35,.7,1.05,1.4])for(let i=0;i<(k?8:1);i++){const t=i*Math.PI/4,a=x+Math.sin(t)*k*r,b=y-Math.cos(t)*k*r,n=test(a-r,b-r,a+r,b+r);if(n>1e8)continue;const cost=n/(r*r/4)*2.2+k*.5;if(!best||cost<best.cost)best={cost,p:[a,b]}}if(best)o.p=best.p;return!!best};

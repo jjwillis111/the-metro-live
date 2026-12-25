@@ -2096,7 +2096,7 @@ const PLANE_ART={
 const planeArt=a=>PLANE_ART[LOOK][a.category==='A7'?'copter':a.category==='A5'?'heavy':a.category==='A1'||a.category==='B1'||a.category==='B4'?'light':'airliner'];
 const night=NIGHT||LOOK==='modern';
 const PLANE_INK={
-  modern:{line:'#35e0d0',body:'#f2f6ff',wing:'#35e0d0',ink:'#0b3b37'},
+  modern:{line:'#10151c',body:'#f4f6fa',wing:'#cdd4de',ink:'#3a4350'},
   pictorial:{line:night?'#000':'#22160d',body:night?'#d9c9a4':'#fffaf0',wing:'#b4553f',ink:'#22160d'},
   survey:{line:night?'#000':'#2b1d14',body:night?'#c79f72':'#f1dcbc',wing:night?'#8a6841':'#a8472f',wood:night?'#5a4029':'#6f4e2f',ink:'#2b1d14'},
   fifties:{line:night?'#000':'#2f3a44',body:night?'#d7dfe2':'#eef3f4',wing:'#e2513d',beak:'#f08a3c',glass:'#7cc4f2',ink:'#22160d'}}[LOOK];
@@ -2336,28 +2336,6 @@ function drawLabels(){
   const inside=(x,y)=>x>0&&y>0&&x<W&&y<H;
   const stops=stations.filter(s=>s.lines.some(l=>visible[l])).map(s=>({s,p:at(...s.pos)})).filter(o=>inside(...o.p));
   stops.forEach(({p})=>{const q=z>=14?8:4;mark(p[0]-q,p[1]-q,p[0]+q,p[1]+q,2)});
-  // At regional scale, use small architectural engravings with fine leader lines.
-  if(z<12&&labelsOn.sights){
-    const small=map.getSize().x<600,sz=small?21:34,r=sz*.56;
-    for(const key of (small?['dome','obelisk']:['dome','obelisk','house','temple'])){
-      const s=SIGHTS.find(q=>q[1]===key);if(!s)continue;
-      const [x,y]=at(s[2],s[3]);if(!inside(x,y))continue;
-      const dir={dome:0,obelisk:1.9,house:-1.9,temple:3.14}[key];
-      let spot=null;
-      for(let radius=sz*.8;radius<=sz*3.8&&!spot;radius+=5){
-        for(const d of [0,.2,-.2,.4,-.4,.6,-.6,.8,-.8]){
-          const a=x+radius*Math.cos(dir+d),b=y+radius*Math.sin(dir+d);
-          if(test(a-r,b-r,a+r,b+r)===0){spot=[a,b];break}
-        }
-      }
-      if(!spot)continue;
-      const [a,b]=spot;
-      lx.save();lx.strokeStyle=LOOK==='modern'?'#82caca':C.ink;lx.lineWidth=.8;lx.setLineDash([2,2]);
-      lx.beginPath();lx.moveTo(x,y);lx.lineTo(a,b);lx.stroke();lx.restore();
-      if(BIG[key])paintBig(lx,key,a,b,sz);else paint(lx,key,a,b,sz);
-      mark(a-r,b-r,a+r,b+r,2);placed.sights++;
-    }
-  }
 
   // slide a landmark off station dots and, where there's room, off the tracks
   const settle=(o,r)=>{const[x,y]=o.p;let best=null;for(const k of[0,.35,.7,1.05,1.4])for(let i=0;i<(k?8:1);i++){const t=i*Math.PI/4,a=x+Math.sin(t)*k*r,b=y-Math.cos(t)*k*r,n=test(a-r,b-r,a+r,b+r);if(n>1e8)continue;const cost=n/(r*r/4)*2.2+k*.5;if(!best||cost<best.cost)best={cost,p:[a,b]}}if(best)o.p=best.p;return!!best};
@@ -2775,7 +2753,7 @@ function marginalia(g,at,z,mark,test){
  };
  const rule=(x1,y1,x2,y2)=>{g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()};
  g.save();g.textAlign='center';g.textBaseline='middle';
- if(test(x-143*s,y-68*s,x+143*s,y+68*s)<1e8){
+ if(modern&&test(x-143*s,y-68*s,x+143*s,y+68*s)<1e8){
   mark(x-145*s,y-70*s,x+145*s,y+70*s,2);
   g.save();g.translate(x,y);g.scale(s,s);g.strokeStyle=ink;g.lineWidth=1;
   const frame=new Path2D(survey?'M-136 -33 Q-112 -33 -111 -53 H-41 Q0 -76 41 -53 H111 Q112 -33 136 -33 V33 Q112 33 111 53 H41 Q0 76 -41 53 H-111 Q-112 33 -136 33Z':road?'M-124 -53 L134 -46 121 55 -135 46Z':'M-131 -44 L-119 -56 H119 L131 -44 V44 L119 56 H-119 L-131 44Z');
@@ -2811,32 +2789,20 @@ function marginalia(g,at,z,mark,test){
    g.beginPath();g.arc(0,0,r*.78,0,7);g.stroke();g.fillStyle=ink;g.fill(new Path2D('M0 -25L-9 14 0 8 9 14Z'));letter('N',-r-11,'bold 11px sans-serif');
   }
   g.restore();
+  if(!modern){
+   const miles=z<10?10:z<11?5:3;
+   const len=map.getZoomScale(z,0)*256*miles*1609.344/(40075016.686*Math.cos(39*Math.PI/180)),top=b+r+22;
+   mark(a-len/2-8,top-6,a+len/2+8,top+26,2);
+   g.strokeStyle=g.fillStyle=ink;g.lineWidth=.9;g.strokeRect(a-len/2,top,len,4);
+   for(let i=0;i<6;i+=2)g.fillRect(a-len/2+i*len/6,top,len/6,4);
+   g.font='10px '+(survey?ROMAN:'sans-serif');g.letterSpacing='1.5px';g.fillText(miles+' MILES',a,top+16);g.letterSpacing='0px';
+  }
+
  }
  g.restore();
 }
-// Stationary map anchors, with movement confined to small SVG details.
-const movingPane=map.createPane('countryside');
-movingPane.style.cssText='pointer-events:none;z-index:180';
-const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const animate=(type,values,dur)=>still?'':'<animateTransform attributeName="transform" type="'+type+'" values="'+values+'" dur="'+dur+'s" repeatCount="indefinite"/>';
-function scene(){
- const phone=map.getSize().x<650,modern=LOOK==='modern';
- const ink=modern?'#65e8da':C.ink,paper=modern?'#080e15':C.cream;
- const blade='<path d="M0 0V-27H5V-6H0M0 -11H5M0 -16H5M0 -21H5"/>';
- const svg=LOOK==='survey'?'<path d="M-36 21Q-12 14 34 21M-22 24H27M-11 19L-6 -9H6L11 19ZM-9 -9L0 -18 9 -9ZM-2 18V11H2V18"/><g transform="translate(0 -8)"><g>'+animate('rotate','0;360',23)+[0,90,180,270].map(i=>'<g transform="rotate('+i+')">'+blade+'</g>').join('')+'<circle r="2"/></g></g>':
- LOOK==='pictorial'?'<g>'+animate('translate','-10 2;10 -2;-10 2',26)+'<path d="M-27 0L-31 -13L-17 -9V7L-31 11ZM-29 0Q-15 -14 20 -10Q40 -6 33 2Q26 10 -6 7Z"/><path fill="none" d="M-27 0Q2 -11 34 -2M-27 0Q9 7 34 -1M-12 -9Q-7 0 -12 6M10 -10Q15 0 10 7M22 -9Q27 -1 22 6"/><path d="M3 7H17L14 11H5Z"/></g>':
- LOOK==='fifties'?'<path d="M-35 18H37M-31 18V0H23V18ZM-35 0L-25 -6H21L28 0ZM-22 5H-4V12H-22ZM3 18V4H11V18M29 18V-23"/><path fill="#b43926" d="M-3 -21L38 -25 35 -10 -6 -8Z"/><text fill="ivory" stroke="none" x="16" y="-13" font-size="10" font-family="sans-serif" font-weight="bold" text-anchor="middle">DINER</text><g fill="#edaf31">'+(still?'':'<animate attributeName="opacity" values=".45;1;.45" dur="4s" repeatCount="indefinite"/>')+'<path d="M-19 -29L-16 -20 -8 -23 -14 -16 -8 -11 -18 -13 -23 -8 -22 -16 -30 -20 -21 -20Z"/></g>':
- '<circle r="3" fill="'+ink+'"/><circle r="10" fill="none" opacity=".65"/><circle r="18" fill="none" opacity=".6">'+(still?'':'<animate attributeName="r" values="7;26" dur="6s" repeatCount="indefinite"/><animate attributeName="opacity" values=".6;0" dur="6s" repeatCount="indefinite"/>')+'</circle>';
- const size=phone?62:90;
- return L.marker(phone?[39.204,-77.33]:[39.027,-77.483],{pane:'countryside',interactive:false,keyboard:false,icon:L.divIcon({className:'regional-detail',iconSize:[size,size],html:'<svg viewBox="-45 -45 90 90" width="'+size+'" height="'+size+'" stroke="'+ink+'" stroke-width="1.15" stroke-linejoin="round" fill="'+paper+'">'+svg+'</svg>'})});
-}
-let movement;
-function placeScene(){
- if(movement)movement.remove();
- movement=scene().addTo(map);shadeScene();
-}
-function shadeScene(){movingPane.style.display=map.getZoom()<=11.5?'':'none'}
-placeScene();map.on('resize',placeScene);map.on('zoom',shadeScene);
+
+
 // ── Start ─────────────────────────────────────────────────────────
 openPanel(false);
 showTiming();styleRoads();layAll();trainStage();drawLabels();(function loop(){moveTrains();requestAnimationFrame(loop)})();showStations();refreshView();poll();pollPredictions();

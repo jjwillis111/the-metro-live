@@ -25,7 +25,7 @@ const PLANE_ART={
 const planeArt=a=>PLANE_ART[LOOK][a.category==='A7'?'copter':a.category==='A5'?'heavy':a.category==='A1'||a.category==='B1'||a.category==='B4'?'light':'airliner'];
 const night=NIGHT||LOOK==='modern';
 const PLANE_INK={
-  modern:{line:'#35e0d0',body:'#f2f6ff',wing:'#35e0d0',ink:'#0b3b37'},
+  modern:{line:'#10151c',body:'#f4f6fa',wing:'#cdd4de',ink:'#3a4350'},
   pictorial:{line:night?'#000':'#22160d',body:night?'#d9c9a4':'#fffaf0',wing:'#b4553f',ink:'#22160d'},
   survey:{line:night?'#000':'#2b1d14',body:night?'#c79f72':'#f1dcbc',wing:night?'#8a6841':'#a8472f',wood:night?'#5a4029':'#6f4e2f',ink:'#2b1d14'},
   fifties:{line:night?'#000':'#2f3a44',body:night?'#d7dfe2':'#eef3f4',wing:'#e2513d',beak:'#f08a3c',glass:'#7cc4f2',ink:'#22160d'}}[LOOK];
