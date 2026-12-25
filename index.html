@@ -2297,7 +2297,7 @@ function fitUnion(){
   markWatched();
 }
 function drawLabels(){
-  const size=map.getSize(),z=map.getZoom(),px=Math.round(size.x*.35),py=Math.round(size.y*.35),W=size.x+2*px,H=size.y+2*py,dpr=Math.min(devicePixelRatio||1,2);
+  const size=map.getSize(),z=map.getZoom(),px=Math.round(size.x*.35),py=Math.round(size.y*.35),W=size.x+2*px,H=size.y+2*py,dpr=Math.min(devicePixelRatio||1,Math.max(2,Math.min(3,Math.sqrt(8000000/(W*H)))));
   if(!size.x)return;
   unionSize=0;
   lc.width=W*dpr;lc.height=H*dpr;lc.style.width=W+'px';lc.style.height=H+'px';
@@ -2679,10 +2679,41 @@ const coastPoints=[
  [38.865,-77.449],[38.918,-77.516],[38.985,-77.56]
 ];
 const plate=new Image();
-plate.onload=()=>drawLabels();
+const field=new Image(),tide=document.createElement("canvas");
+field.onload=()=>{
+ tide.width=field.width;tide.height=field.height;
+ const ctx=tide.getContext("2d");ctx.drawImage(field,0,0);
+ ctx.globalCompositeOperation="destination-in";
+ for(const [u,v] of [[tide.width,0],[0,tide.height]]){
+  const grad=ctx.createLinearGradient(0,0,u,v);
+  grad.addColorStop(0,"transparent");grad.addColorStop(.075,"black");grad.addColorStop(.925,"black");grad.addColorStop(1,"transparent");
+  ctx.fillStyle=grad;ctx.fillRect(0,0,tide.width,tide.height);
+ }
+ drawLabels();
+};
+const printCache=new Map();
+plate.onload=()=>{
+ const parts={survey:[[0,.31,.49,.69],[.43,0,.57,.42],[.53,.42,.47,.58]]};
+ parts.fifties=[[0,.22,.64,.78],[.36,0,.64,.44]];
+ for(const rect of parts[LOOK]||[[0,0,.63,.46],[.50,.25,.50,.75],[.74,0,.26,.28]]){
+  const [x,y,w,h]=rect,c=document.createElement('canvas');
+  c.width=Math.round(1536*w);c.height=Math.round(1024*h);
+  const ctx=c.getContext('2d');
+  ctx.drawImage(plate,-Math.round(x*1536),-Math.round(y*1024));
+  ctx.globalCompositeOperation='destination-in';
+  for(const [u,v] of [[c.width,0],[0,c.height]]){
+   const grad=ctx.createLinearGradient(0,0,u,v);
+   grad.addColorStop(0,'transparent');grad.addColorStop(.16,'black');grad.addColorStop(.84,'black');grad.addColorStop(1,'transparent');
+   ctx.fillStyle=grad;ctx.fillRect(0,0,c.width,c.height);
+  }
+  printCache.set(rect.join(),c);
+ }
+ drawLabels();
+};
 function chart(W,H,at,z){
  if(z>=12.5)return;
- if(!plate.src)plate.src='art/'+LOOK+'-sea.webp';
+ if(!plate.src)plate.src='art/'+LOOK+'-atlas.webp';
+ if(!field.src)field.src="art/"+LOOK+"-sea.webp";
  if(!plate.naturalWidth)return;
  const g=dc.getContext('2d'),modern=LOOK==='modern',k=2**(z-11);
  const alpha=Math.min(1,12.5-z);
@@ -2701,15 +2732,84 @@ function chart(W,H,at,z){
  g.save();g.setLineDash([]);g.lineJoin='round';g.globalAlpha=alpha;
  const [x,y]=at(38.95,-77.15);
  g.save();g.clip(sea,'evenodd');
- const w=Math.max(1536*k,innerHeight*1.53),h=w*2/3;
- // Mirror the outer sheets so the engraved water continues beyond the bounds.
- const left=x-w*.5,top=y-h*(LOOK==="survey"?.38:.5);
- for(let i=Math.floor(-left/w);i*w+left<W;i++)for(let j=Math.floor(-top/h);j*h+top<H;j++){
-  g.save();g.translate(Math.round(left+i*w),Math.round(top+j*h));
-  if(i%2){g.translate(Math.ceil(w),0);g.scale(-1,1)}
-  if(j%2){g.translate(0,Math.ceil(h));g.scale(1,-1)}
-  g.drawImage(plate,0,0,Math.ceil(w)+1,Math.ceil(h)+1);g.restore();
+ // Use native-resolution print details. Zoom changes the distances between
+ // illustrations, never magnifies their pixels beyond the original engraving.
+ const ratio=g.getTransform().a,phone=map.getSize().x<620;
+ const w=Math.min(plate.naturalWidth/ratio,phone?540:1200),h=w*2/3;
+ const ground={survey:'#e9c798',pictorial:'#f7e5cb',fifties:'#ffe8c3',modern:'#000'}[LOOK];
+ g.fillStyle=ground;g.fillRect(0,0,W,H);
+ const line=modern?'#8bd9e5':LOOK==='survey'?'#5f442b':'#365565';
+ g.strokeStyle=line;g.lineWidth=.65;
+ const [ox,oy]=at(38.94,-77.12);
+ // A finer second plate supplies continuous detail between the large subjects.
+ if(field.naturalWidth&&tide.width===field.width){
+  const fw=Math.round(Math.min(1536,1040*ratio)),fh=Math.round(fw*2/3);
+  const l=Math.round(ox*ratio-fw*.5),t=Math.round(oy*ratio-fh*.5);
+  g.save();g.setTransform(1,0,0,1,0,0);
+  g.globalAlpha=alpha*({survey:.47,pictorial:.38,fifties:.34,modern:.69}[LOOK]);
+  for(let i=Math.floor(-l/fw);l+i*fw<W*ratio;i++)for(let j=Math.floor(-t/fh);t+j*fh<H*ratio;j++){
+   g.drawImage(tide,l+i*fw,t+j*fh,fw,fh);
+  }
+  g.restore();
  }
+ // Lines of current and stars below the illustrated geography.
+ if(modern){
+  g.fillStyle='#fff';
+  for(let i=0;i<3000;i++){
+   const u=(i*173.13+Math.sin(i)*24+ox)%1600,v=(i*307.67+Math.cos(i)*32+oy)%1100;
+   g.globalAlpha=alpha*(.28+.68*(i%11)/10);
+   for(let a=u-1600;a<W;a+=1600)for(let b=v-1100;b<H;b+=1100)if(a>=0&&b>=0)g.fillRect(a,b,i%9?1:1.6,i%9?1:1.6);
+  }
+ }else{
+  g.globalAlpha=alpha*.16;g.beginPath();
+  for(let j=Math.floor(-oy/6);j*6+oy<H;j++){
+   for(let i=Math.floor(-ox/6);i*6+ox<W+6;i++){
+    const u=i*6+ox,v=j*6+oy+1.6*Math.sin(i*.34+j*.22)+.6*Math.sin(i*.73-j*.6)+3*Math.sin(i*.08+j*.04);
+    if(i===Math.floor(-ox/6)||Math.sin(i*.34+j*7)>.91)g.moveTo(u,v);else g.lineTo(u,v);
+   }
+  }
+  g.stroke();
+ }
+ g.globalAlpha=alpha;
+ const span=Math.min(map.getSize().x*.5,760*k),rise=Math.min(map.getSize().y*.5,500*k+(phone?240:0));
+ // Align plates on physical pixels to preserve the thin hatch marks.
+ function printPart(u,v,bw,bh,ax,ay){
+  const img=printCache.get([u,v,bw,bh].join());if(!img)return;
+  g.drawImage(img,Math.round((ax-bw*w/2)*ratio)/ratio,Math.round((ay-bh*h/2)*ratio)/ratio,img.width*w/1536,img.height*w/1536);
+ }
+ const X=ox,Y=oy;
+ const dx=phone?0:span*.59,dy=phone?rise*.72:rise*.71;
+ if(LOOK==='survey'){
+  printPart(0,.31,.49,.69,X-dx,Y+dy);
+  printPart(.43,0,.57,.42,X+(phone?0:-dx*.82),Y-dy);
+  if(!phone)printPart(.53,.42,.47,.58,X+dx*1.18,Y+dy);
+ }else if(LOOK==='fifties'){
+  printPart(0,.22,.64,.78,X-dx,Y+dy);
+  printPart(.36,0,.64,.44,X+(phone?0:-dx*.83),Y-dy);
+ }else{
+  printPart(0,0,.63,.46,X-dx,Y-dy);
+  printPart(.50,.25,.50,.75,X+dx*1.14,Y+dy*.84);
+  if(!phone)printPart(.74,0,.26,.28,X+dx*.9,Y-dy);
+ }
+ // Navigation bearings are redrawn at display density.
+ const cx=X+(LOOK==='survey'||LOOK==='fifties'?1:-1)*span*.68,cy=Y+(phone?rise*.5:rise*(LOOK==="survey"?.53:.69));
+ const R=phone?25:48;
+ g.save();g.translate(cx,cy);g.strokeStyle=line;g.lineWidth=.7;
+ for(let i=0;i<32;i++){
+  g.rotate(Math.PI/16);g.globalAlpha=alpha*(i%2?.13:.32);
+  g.beginPath();g.moveTo(0,R);g.lineTo(0,Math.hypot(W,H));g.stroke();
+ }
+ g.globalAlpha=alpha*.95;
+ for(const r of [R,R*.93,R*.75,R*.41]){
+  g.beginPath();g.arc(0,0,r,0,Math.PI*2);
+  if(r===R){g.fillStyle=ground;g.fill()}g.stroke();
+ }
+ for(let i=0;i<16;i++){
+  g.rotate(Math.PI/8);const r=R*(i%2?.48:i%4?.68:1.05);
+  g.beginPath();g.moveTo(0,0);g.lineTo(-R*.09,R*.22);g.lineTo(0,r);g.lineTo(R*.09,R*.22);g.closePath();g.stroke();
+  g.beginPath();g.moveTo(0,0);g.lineTo(-R*.09,R*.22);g.lineTo(0,r);g.fillStyle=i%4?line:modern?'#fff':'#a74329';g.fill();
+ }
+ g.restore();
  if(NIGHT&&!modern){g.fillStyle='rgba(0,5,14,.65)';g.fillRect(0,0,W,H)}
  const ink=modern?'#63d9ce':C.ink;
  for(const [width,color,opacity] of [[25,ink,.3],[23,modern?'#000':C.water,.52],[15,ink,.55],[13,modern?'#000':C.water,.88],[7,ink,.85],[5,modern?'#000':C.land,1]]){
