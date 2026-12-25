@@ -20,7 +20,7 @@
 .pick b,.pick small{display:block;font-size:calc(13.5px*var(--fs));}.pick b{color:var(--wh);}.pick small{font-size:calc(11.5px*var(--fs));color:var(--mut);}
 .pick[aria-pressed=true]{outline:2px solid var(--accent);}
 .pick i{display:block;height:40px;margin-bottom:5px;border-radius:5px;background:linear-gradient(115deg,transparent 45%,var(--a) 45% 51%,var(--b) 51% 57%,transparent 57%),linear-gradient(20deg,var(--c) 32%,transparent 32.5%),var(--d);}
-.p-modern{--a:#c9332a;--b:#d97f08;--c:#0a2135;--d:#000;}.p-pictorial{--a:#b83a27;--b:#e6bd31;--c:#55779a;--d:repeating-linear-gradient(90deg,#f3e8cb 0 2px,transparent 2px 11px),repeating-linear-gradient(0deg,#f3e8cb 0 2px,#dfb869 2px 11px);}
+.p-modern{--a:#c9332a;--b:#d97f08;--c:#2f6f94;--d:#121a2b;}.p-pictorial{--a:#b83a27;--b:#e6bd31;--c:#55779a;--d:repeating-linear-gradient(90deg,#f3e8cb 0 2px,transparent 2px 11px),repeating-linear-gradient(0deg,#f3e8cb 0 2px,#dfb869 2px 11px);}
 .p-survey{--a:#2b1d14;--b:#a3301f;--c:#cda985;--d:repeating-linear-gradient(90deg,#2b1d1488 0 1px,transparent 1px 9px),repeating-linear-gradient(0deg,#2b1d1488 0 1px,#c39a72 1px 9px);}.p-fifties{--a:#d63a2b;--b:#fffaf0;--c:#93d0cf;--d:#f7d8a8;}
 .line-row.plain .line-lbl{text-decoration:none!important;color:var(--txt)!important;}
 .plate,.title-block{display:none;}
@@ -74,7 +74,7 @@ html.survey .t-survey{width:300px;}html.modern .t-modern{width:240px;}html.fifti
 /* ── The leave card, drawn to match each map ── */
 html.modern .leave{padding-top:17px;overflow:visible;}
 html.modern .leave::before{content:'';position:absolute;left:0;right:0;top:0;height:6px;border-radius:14px 14px 0 0;background:linear-gradient(90deg,#c9332a 0 16.6%,#d97f08 0 33.3%,#98a3ab 0 50%,#2560d8 0 66.6%,#d9b80f 0 83.3%,#00994a 0);}
-html.modern .lv-go{font-family:var(--f-head);font-weight:400;font-size:21px;}
+html.modern .lv-go{font-weight:700;font-size:24px;}
 html.pictorial .leave{top:calc(var(--hdr) + 54px);right:36px;width:252px;padding:28px 20px 16px;border:1.3px solid var(--ink);border-radius:46px/38px;background:var(--cream);box-shadow:0 0 0 9px #3c6491,0 0 0 10.500px var(--ink);text-align:center;}
 html.pictorial .leave::before{content:'';position:absolute;inset:5px;border:.8px solid var(--ink);border-radius:41px/33px;pointer-events:none;}
 html.pictorial .leave::after{content:'';position:absolute;inset:-6px;border:1.4px dashed #f6ecd2;border-radius:52px/44px;pointer-events:none;opacity:.75;}
@@ -113,7 +113,7 @@ html.pictorial{--leaf:#8a9a5b;}html.pictorial.night{--leaf:#3d4f2a;}html.survey{
 html.paper .near .stop-dot{width:15px;height:15px;}html.paper .near .stop-dot.xfer{width:25px;height:25px;border-width:3px;}
 @media(min-width:761px){html.modern .near .title-block{width:180px;}html.pictorial .near .title-block{width:176px;}html.survey .near .title-block{width:216px;}html.fifties .near .title-block{width:190px;}}
 .plane,.ship,.beast{background:none;border:0;}.beast svg{display:block;}.beast i{position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font-family:var(--f-body);font-style:italic;}.ship svg{display:block;filter:drop-shadow(1px 2px 2px rgba(20,12,6,.45));}.plane svg{display:block;filter:drop-shadow(2px 4px 3px rgba(20,12,6,.45));}
-html:not(.paper) .plane svg{filter:drop-shadow(0 0 4px rgba(53,224,208,.8));}
+html:not(.paper) .plane svg{filter:drop-shadow(2px 4px 3px rgba(0,0,0,.6));}
 .plane b,.ship b{position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font:600 10px/1.1 var(--f-body);color:var(--txt);text-shadow:0 0 3px var(--surf),0 0 3px var(--surf),0 0 2px var(--surf);}
 .leaflet-bottom.leaflet-right .plane-btn{font-variant-numeric:tabular-nums;}
 .shade{display:inline-block;width:10px;height:10px;margin-right:3px;border-radius:2px;border:1px solid rgba(128,128,128,.7);vertical-align:-1px;}.dir-lbl .shade:last-of-type{margin-right:6px;}
@@ -184,3 +184,30 @@ html.survey.night .vignette,html.pictorial.night .vignette,html.fifties.night .v
   header .hdr-btn{width:34px;min-width:34px;padding:0;}.status-bar{gap:4px;}.status-bar .word{display:none;}}
 @media(max-height:500px){.leave.empty .lv-crest,.leave.empty .lv-out>p,.leave.empty .lv-top{display:none;}html .leave.empty{width:auto;}html.pictorial .leave.empty{padding:8px 10px;}}
 @media(max-height:500px){html.fifties .logo h1{font-size:19px!important;}html.fifties .logo h1 .m{padding-left:10px;}}
+/* the modern map: a flat city poster */
+html.modern{
+header{border-bottom:0;}h1{font-weight:700;letter-spacing:.8px;text-transform:uppercase;font-size:25px;}
+.logo h1{font-size:25px;}
+.stop-dot{background:var(--bg);border:2.2px solid #f5ecd7;}
+.stop-dot.xfer{background:#f5ecd7;border:3px solid var(--bg);box-shadow:0 0 0 2px #f5ecd7;width:13px;height:13px;}
+.stop-dot.watched{background:#fff;box-shadow:0 0 0 3px #FFD700;}
+.near .stop-dot{width:14px;height:14px;border-width:3px;}.near .stop-dot.xfer{width:20px;height:20px;border-width:4px;}
+.tm-board{fill:var(--surf);}.tm-name{font:700 44px var(--f-head);letter-spacing:.8px;text-transform:uppercase;fill:var(--wh);}.tm-sub{font:600 14px var(--f-body);letter-spacing:2.6px;fill:var(--accent);}
+.vignette{--v:9,14,26;}
+@media(max-width:700px){.logo h1{font-size:20px;}}
+}
+/* its dark mode: true black with the brown boards, square corners and white dots of a Metro station sign */
+html.modern.night{
+--f-body:'Inter Tight',Helvetica,Arial,sans-serif;--f-head:var(--f-body);--lg:#5a4131;--lb:#fff;
+--accent:#fff;--btn:#5a4131;--btn-b:#8a6b56;--bg:#000;--surf:#2b1e16;--deep:#1c130d;--bdr:#4a372b;--txt:#efe8e0;--mut:#b7a698;--wh:#fff;
+.logo h1{letter-spacing:-.3px;text-transform:none;font-size:20px;}
+.hdr-btn,.leave,.small-btn,.lock-btn,.leaflet-bar,.leaflet-bar a,.leaflet-popup-content-wrapper,.stop-tooltip,.pick,.pick i,.notice{border-radius:3px!important;}
+.leave::before{border-radius:3px 3px 0 0;}
+.stop-dot{background:#fff;border:2.5px solid #000;box-shadow:0 0 0 1px #000;width:11px;height:11px;}
+.stop-dot.xfer{background:radial-gradient(circle,#000 0 2.4px,#fff 3.2px);border:3px solid #fff;box-shadow:0 0 0 2.5px #000;width:18px;height:18px;}
+.near .stop-dot{width:14px;height:14px;border-width:3px;}.near .stop-dot.xfer{width:24px;height:24px;border-width:4px;}
+.stop-dot.watched{box-shadow:0 0 0 3px #FFD700;}
+.tm-name{font-size:42px;letter-spacing:-1px;text-transform:none;}.tm-sub{fill:var(--mut);letter-spacing:2px;}
+.vignette{--v:0,0,0;}
+@media(max-width:700px){.logo h1{font-size:17px;}}
+}

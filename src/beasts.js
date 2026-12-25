@@ -73,15 +73,15 @@ function chart(W,H,at,z){
  }
  const g=dc.getContext('2d'),modern=LOOK==='modern',survey=LOOK==='survey',road=LOOK==='fifties';
  const k=2**(z-11),fade=Math.min(1,13-z),[x,y]=at(39,-77);
- const ink=modern?'#80cdc9':C.ink,blue=modern?'#0d2b3d':NIGHT?'#204559':survey?'#89aaa1':C.water;
+ const ink=modern?'#80cdc9':C.ink,blue=modern?MOD.water:NIGHT?'#204559':survey?'#89aaa1':C.water;
  g.save();g.setLineDash([]);g.lineJoin=g.lineCap='round';
  g.translate(x,y);g.scale(k,k);
  function stroke(p,color,width,a){
   g.strokeStyle=color;g.globalAlpha=a*fade;g.lineWidth=width/k;g.stroke(p);
  }
  // Elevation contours, in alternating 25 metre bands.
- stroke(region.relief0,modern?'#447572':road?C.tree:ink,.75,modern?.49:road?.32:.27);
- stroke(region.relief1,modern?'#457a79':road?C.tree:ink,.55,modern?.38:.2);
+ stroke(region.relief0,modern?'#447572':road?C.tree:ink,.75,modern?0:road?.32:.27);
+ stroke(region.relief1,modern?'#457a79':road?C.tree:ink,.55,modern?0:.2);
  if(!modern){
   g.strokeStyle=ink;g.globalAlpha=.12*fade;g.lineWidth=.7/k;
   g.beginPath();
@@ -110,28 +110,28 @@ function chart(W,H,at,z){
    }
   }
  }
- g.fillStyle=blue;g.globalAlpha=fade*(modern?.75:.84);g.fill(region.water,'evenodd');
- stroke(region.water,modern?'#1b4c5c':ink,1,.78);
+ g.fillStyle=blue;g.globalAlpha=fade*(modern?1:.84);g.fill(region.water,'evenodd');
+ stroke(region.water,modern?MOD.water:ink,1,.78);
  if(!modern){
   g.save();g.clip(region.water,'evenodd');
   for(const w of [5,10,16])stroke(region.water,C.cream,w,.14);
   g.restore();
  }
  if(labelsOn.streets){
-  stroke(region.roads0,modern?'#455268':ink,road?1.8:.85,modern?.65:.43);
+  stroke(region.roads0,modern?MOD.hw0:ink,road?1.8:.85,modern?1:.43);
   if(road)stroke(region.roads0,C.street,1.1,.96);
-  stroke(region.roads1,modern?'#22394a':ink,road?3:1.7,.74);
-  stroke(region.roads1,modern?'#3c5a70':road?C.red:C.street,road?1.85:.88,.91);
+  stroke(region.roads1,modern?MOD.land:ink,road?3:1.7,.74);
+  stroke(region.roads1,modern?MOD.hw1:road?C.red:C.street,road?1.85:modern?1.6:.88,.91);
  }
  g.restore();
  g.save();g.beginPath();STATELINE.forEach(p=>g.lineTo(...at(...p)));
- g.strokeStyle=modern?'#8f86b8':NIGHT?C.soft:C.ink;g.globalAlpha=(modern?.75:.7)*fade;g.lineWidth=1.6;g.setLineDash([10,4,2,4]);g.stroke();g.restore();
+ g.strokeStyle=modern?MOD.dc:NIGHT?C.soft:C.ink;g.globalAlpha=(modern?.75:.7)*fade;g.lineWidth=1.6;g.setLineDash([10,4,2,4]);g.stroke();g.restore();
 }
 // Period lettering, distance scale and compass, placed before secondary names.
 function places(g,at,z,mark,test){
  if(z>=13)return;
  const {x:W,y:H}=map.getSize(),modern=LOOK==='modern',phone=W<650;
- const ink=modern?'#c9c2ea':NIGHT?C.text:C.ink,halo=modern?'#000':NIGHT?'#000':C.cream;
+ const ink=modern?MOD.state:NIGHT?C.text:C.ink,halo=modern?MOD.land:NIGHT?'#000':C.cream;
  // the label canvas is larger than the screen, so work in screen points and shift when drawing
  const ref=at(39,-77),c=map.latLngToContainerPoint([39,-77]),dx=ref[0]-c.x,dy=ref[1]-c.y;
  const scr=(lat,lng)=>{const q=map.latLngToContainerPoint([lat,lng]);return[q.x,q.y]};
@@ -152,7 +152,7 @@ function places(g,at,z,mark,test){
   mark(a+dx-11,b+dy-11,a+dx+11,b+dy+11,2);put(text,a,b+19,w,13);
  }
  // state names, in the first clear spot
- g.letterSpacing=(phone?4:8)+'px';g.font=(phone?'700 13px ':'700 19px ')+(modern?'sans-serif':'Georgia,serif');g.globalAlpha=.8;
+ g.letterSpacing=(phone?4:8)+'px';g.font=(phone?'700 13px ':'700 19px ')+(modern?F:'Georgia,serif');g.globalAlpha=.8;
  for(const [name,spots] of [['VIRGINIA',[[38.83,-77.39],[38.9,-77.5],[38.74,-77.36],[38.66,-77.5],[38.97,-77.45],[38.56,-77.42]]],
    ['MARYLAND',[[39.13,-77.0],[39.19,-77.14],[39.11,-76.82],[38.73,-76.86],[39.27,-77.0],[38.62,-76.86]]]]){
   const w=g.measureText(name).width+6,h=phone?18:24;
@@ -201,7 +201,7 @@ function marginalia(g,at,z,mark,test){
  compassAt=null;
  if(z>11.5)return places(g,at,z,mark,test);
  const phone=map.getSize().x<650,modern=LOOK==='modern',road=LOOK==='fifties',survey=LOOK==='survey';
- const ink=modern?'#7be3d5':NIGHT?C.text:C.ink,accent=modern?'#eee':NIGHT?C.soft:C.red,paper=modern?'#02080c':NIGHT?'#100f0c':C.cream;
+ const ink=modern?MOD.mark:NIGHT?C.text:C.ink,accent=modern?MOD.main:NIGHT?C.soft:C.red,paper=modern?MOD.land:NIGHT?'#100f0c':C.cream;
  const rule=(x1,y1,x2,y2)=>{g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()};
  g.save();g.textAlign='center';g.textBaseline='middle';
  places(g,at,z,mark,test);
@@ -211,10 +211,10 @@ function marginalia(g,at,z,mark,test){
   mark(a-r-10,b-r-16,a+r+10,b+r+14,2);
   g.save();g.translate(a,b);g.strokeStyle=ink;
   g.fillStyle=paper;g.globalAlpha=.86;g.beginPath();g.arc(0,0,r,0,7);g.fill();g.globalAlpha=1;
-  for(let i=0;i<72;i++){g.rotate(Math.PI/36);g.lineWidth=i%3?.55:1.25;rule(0,r-1,0,r+(i%3?2:5))}
+  if(!modern)for(let i=0;i<72;i++){g.rotate(Math.PI/36);g.lineWidth=i%3?.55:1.25;rule(0,r-1,0,r+(i%3?2:5))}
   if(!modern)compassArt(g,0,0,r*.83);
   else{
-   g.beginPath();g.arc(0,0,r*.78,0,7);g.stroke();g.fillStyle=ink;g.fill(new Path2D('M0 -25L-9 14 0 8 9 14Z'));g.font='bold 11px sans-serif';g.fillText('N',0,-r-11);
+   const q=r/46;g.scale(q,q);g.fillStyle=ink;g.fill(new Path2D('M0 -22L-15 26 0 16 15 26Z'));g.font='700 '+13/q+'px '+F;g.fillText('N',0,-22-9/q); // a plain north arrow, no dial
   }
   g.restore();
   { // every compass carries a scale, true at whatever zoom it is drawn
@@ -223,7 +223,7 @@ function marginalia(g,at,z,mark,test){
    mark(a-len/2-8,top-6,a+len/2+8,top+26,2);
    g.strokeStyle=g.fillStyle=ink;g.lineWidth=.9;g.strokeRect(a-len/2,top,len,4);
    for(let i=0;i<6;i+=2)g.fillRect(a-len/2+i*len/6,top,len/6,4);
-   g.lineWidth=3;g.strokeStyle=paper;g.font='10px '+(survey?ROMAN:'sans-serif');g.strokeText(miles+' MILES',a,top+16);g.letterSpacing='1.5px';g.fillText(miles+' MILES',a,top+16);g.letterSpacing='0px';
+   g.lineWidth=3;g.strokeStyle=paper;g.font='10px '+(survey?ROMAN:modern?F:'sans-serif');g.strokeText(miles+' MILES',a,top+16);g.letterSpacing='1.5px';g.fillText(miles+' MILES',a,top+16);g.letterSpacing='0px';
   }
 
  }

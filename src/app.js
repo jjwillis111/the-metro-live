@@ -433,7 +433,7 @@ slots.forEach((s,i)=>{ // built once and updated in place, so typing is never in
   s.render=()=>{
     hdr.setAttribute('aria-expanded',s.open);body.hidden=!s.open;
     const[dot,lbl,next]=hdr.children;
-    dot.style.background=s.color||(s.st?'#a3557c':'var(--bdr)');lbl.textContent=s.st?s.st.name:`Choose station ${i+1}`;lbl.classList.toggle('empty',!s.st);
+    dot.style.background=s.color||(s.st?'var(--btn-b)':'var(--bdr)');lbl.textContent=s.st?s.st.name:`Choose station ${i+1}`;lbl.classList.toggle('empty',!s.st);
     next.textContent=s.st&&s.next?minText(s.next):'';clear.hidden=!s.st;
     [[b1,1],[b0,0]].forEach(([b,d])=>{b.textContent=dirLabel(s.st,d);b.setAttribute('aria-pressed',s.dirs[d])});
   };

@@ -12,8 +12,8 @@
 <script>
 // Which map to show: ?map= in the address wins, then the last one picked.
 const [LOOK,NIGHT]=(()=>{const get=k=>{try{return JSON.parse(localStorage.getItem('metroLive.'+k))}catch{return null}};
-  const all={modern:'Chango&family=Fredoka:wght@400;500;600;700',pictorial:'IM+Fell+English:ital@0;1&family=IM+Fell+English+SC',survey:'Cinzel:wght@400..700&family=Sorts+Mill+Goudy:ital@0;1',fifties:'Yellowtail&family=Jost:wght@400;500;600;700'};
-  const q=new URLSearchParams(location.search).get('map'),look=[q,get('look')].find(k=>Object.hasOwn(all,k))||'modern',night=look!=='modern'&&!!get('night');
+  const all={modern:get('night')?'Inter+Tight:wght@400;500;600;700;800':'Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700',pictorial:'IM+Fell+English:ital@0;1&family=IM+Fell+English+SC',survey:'Cinzel:wght@400..700&family=Sorts+Mill+Goudy:ital@0;1',fifties:'Yellowtail&family=Jost:wght@400;500;600;700'};
+  const q=new URLSearchParams(location.search).get('map'),look=[q,get('look')].find(k=>Object.hasOwn(all,k))||'modern',night=!!get('night');
   document.documentElement.className=(look==='modern'?'':'paper ')+look+(night?' night':'');
   document.head.insertAdjacentHTML('beforeend','<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family='+all[look]+'&display=swap">');
   return[look,night]})();
@@ -682,10 +682,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
 </style>
 <style>
 :root{
-  --f-body:Fredoka,'Trebuchet MS',sans-serif;--f-head:Chango,'Trebuchet MS',sans-serif;--fs:1;
-  --accent:#ffb3cc;--btn:#43233a;--btn-b:#a3557c;
-  --bg:#000;--surf:#0f0c14;--deep:#17121f;--bdr:#2d2538;
-  --txt:#ece4f2;--mut:#a497b5;--wh:#fff8ee;
+  --f-body:Barlow,'Trebuchet MS',sans-serif;--f-head:'Barlow Condensed',Barlow,sans-serif;--lg:#eebb4d;--lb:#121a2b;--fs:1;
+  --accent:#eebb4d;--btn:#2a3a5c;--btn-b:#51658f;
+  --bg:#121a2b;--surf:#0d1423;--deep:#18223a;--bdr:#2b3856;
+  --txt:#ece6d8;--mut:#9aa8c2;--wh:#fbf4e2;
   --panel-w:300px;--hdr:58px;
 }
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
@@ -711,7 +711,7 @@ h1 .t{color:var(--accent);}
 /* Map */
 #map{position:fixed;top:var(--hdr);left:0;right:0;bottom:0;}
 .leaflet-container{background:var(--bg)!important;font-family:var(--f-body);}
-.leaflet-control-attribution{background:#0f0c14cc!important;color:var(--mut)!important;font-size:calc(11px*var(--fs))!important;}
+.leaflet-control-attribution{background:color-mix(in srgb,var(--surf) 80%,transparent)!important;color:var(--mut)!important;font-size:calc(11px*var(--fs))!important;}
 .leaflet-control-attribution a{color:var(--mut)!important;}
 .leaflet-bar a{background:var(--surf)!important;color:var(--txt)!important;border-color:var(--bdr)!important;}
 .leaflet-bar{border:1px solid var(--bdr)!important;}
@@ -723,7 +723,7 @@ h1 .t{color:var(--accent);}
 /* Stations */
 .stop-hit{width:20px;height:20px;display:flex;align-items:center;justify-content:center;cursor:pointer;}
 .stop-hit.at-landmark .stop-dot{display:none;}
-.stop-dot{width:9px;height:9px;border-radius:50%;background:#000;border:2px solid #d9d0e0;transition:transform .15s;}
+.stop-dot{width:9px;height:9px;border-radius:50%;background:#000;border:2px solid #f5ecd7;transition:transform .15s;}
 .stop-dot.xfer{width:14px;height:14px;border-width:3px;border-color:#fff;}
 .stop-hit:hover .stop-dot{transform:scale(1.6);border-color:#fff;}
 .stop-dot.watched{border-color:#fff;background:#fff;box-shadow:0 0 0 3px #FFD700,0 0 10px #FFD70099;transform:scale(1.3);}
@@ -814,7 +814,7 @@ h1 .t{color:var(--accent);}
 .src a,.leg a{color:var(--accent);}
 .small-btn{padding:7px 10px;background:var(--btn);border:1px solid var(--btn-b);border-radius:10px;color:var(--accent);font-size:calc(13.5px*var(--fs));cursor:pointer;}
 
-.notice{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--surf);border:1px solid #a3557c;color:var(--txt);padding:11px 14px;border-radius:14px;font-size:calc(13.5px*var(--fs));line-height:1.5;z-index:1050;width:min(400px,calc(100vw - 24px));display:flex;gap:10px;align-items:center;}
+.notice{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--surf);border:1px solid var(--btn-b);color:var(--txt);padding:11px 14px;border-radius:14px;font-size:calc(13.5px*var(--fs));line-height:1.5;z-index:1050;width:min(400px,calc(100vw - 24px));display:flex;gap:10px;align-items:center;}
 @media(min-width:601px){body.panel-open .notice{left:calc((100vw - var(--panel-w))/2);}}
 @media(max-width:600px){body.panel-open .notice{display:none;}}
 .far .stop-dot{transform:scale(.7);}
@@ -843,7 +843,7 @@ h1 .t{color:var(--accent);}
 .pick b,.pick small{display:block;font-size:calc(13.5px*var(--fs));}.pick b{color:var(--wh);}.pick small{font-size:calc(11.5px*var(--fs));color:var(--mut);}
 .pick[aria-pressed=true]{outline:2px solid var(--accent);}
 .pick i{display:block;height:40px;margin-bottom:5px;border-radius:5px;background:linear-gradient(115deg,transparent 45%,var(--a) 45% 51%,var(--b) 51% 57%,transparent 57%),linear-gradient(20deg,var(--c) 32%,transparent 32.5%),var(--d);}
-.p-modern{--a:#c9332a;--b:#d97f08;--c:#0a2135;--d:#000;}.p-pictorial{--a:#b83a27;--b:#e6bd31;--c:#55779a;--d:repeating-linear-gradient(90deg,#f3e8cb 0 2px,transparent 2px 11px),repeating-linear-gradient(0deg,#f3e8cb 0 2px,#dfb869 2px 11px);}
+.p-modern{--a:#c9332a;--b:#d97f08;--c:#2f6f94;--d:#121a2b;}.p-pictorial{--a:#b83a27;--b:#e6bd31;--c:#55779a;--d:repeating-linear-gradient(90deg,#f3e8cb 0 2px,transparent 2px 11px),repeating-linear-gradient(0deg,#f3e8cb 0 2px,#dfb869 2px 11px);}
 .p-survey{--a:#2b1d14;--b:#a3301f;--c:#cda985;--d:repeating-linear-gradient(90deg,#2b1d1488 0 1px,transparent 1px 9px),repeating-linear-gradient(0deg,#2b1d1488 0 1px,#c39a72 1px 9px);}.p-fifties{--a:#d63a2b;--b:#fffaf0;--c:#93d0cf;--d:#f7d8a8;}
 .line-row.plain .line-lbl{text-decoration:none!important;color:var(--txt)!important;}
 .plate,.title-block{display:none;}
@@ -897,7 +897,7 @@ html.survey .t-survey{width:300px;}html.modern .t-modern{width:240px;}html.fifti
 /* ── The leave card, drawn to match each map ── */
 html.modern .leave{padding-top:17px;overflow:visible;}
 html.modern .leave::before{content:'';position:absolute;left:0;right:0;top:0;height:6px;border-radius:14px 14px 0 0;background:linear-gradient(90deg,#c9332a 0 16.6%,#d97f08 0 33.3%,#98a3ab 0 50%,#2560d8 0 66.6%,#d9b80f 0 83.3%,#00994a 0);}
-html.modern .lv-go{font-family:var(--f-head);font-weight:400;font-size:21px;}
+html.modern .lv-go{font-weight:700;font-size:24px;}
 html.pictorial .leave{top:calc(var(--hdr) + 54px);right:36px;width:252px;padding:28px 20px 16px;border:1.3px solid var(--ink);border-radius:46px/38px;background:var(--cream);box-shadow:0 0 0 9px #3c6491,0 0 0 10.500px var(--ink);text-align:center;}
 html.pictorial .leave::before{content:'';position:absolute;inset:5px;border:.8px solid var(--ink);border-radius:41px/33px;pointer-events:none;}
 html.pictorial .leave::after{content:'';position:absolute;inset:-6px;border:1.4px dashed #f6ecd2;border-radius:52px/44px;pointer-events:none;opacity:.75;}
@@ -936,7 +936,7 @@ html.pictorial{--leaf:#8a9a5b;}html.pictorial.night{--leaf:#3d4f2a;}html.survey{
 html.paper .near .stop-dot{width:15px;height:15px;}html.paper .near .stop-dot.xfer{width:25px;height:25px;border-width:3px;}
 @media(min-width:761px){html.modern .near .title-block{width:180px;}html.pictorial .near .title-block{width:176px;}html.survey .near .title-block{width:216px;}html.fifties .near .title-block{width:190px;}}
 .plane,.ship,.beast{background:none;border:0;}.beast svg{display:block;}.beast i{position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font-family:var(--f-body);font-style:italic;}.ship svg{display:block;filter:drop-shadow(1px 2px 2px rgba(20,12,6,.45));}.plane svg{display:block;filter:drop-shadow(2px 4px 3px rgba(20,12,6,.45));}
-html:not(.paper) .plane svg{filter:drop-shadow(0 0 4px rgba(53,224,208,.8));}
+html:not(.paper) .plane svg{filter:drop-shadow(2px 4px 3px rgba(0,0,0,.6));}
 .plane b,.ship b{position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font:600 10px/1.1 var(--f-body);color:var(--txt);text-shadow:0 0 3px var(--surf),0 0 3px var(--surf),0 0 2px var(--surf);}
 .leaflet-bottom.leaflet-right .plane-btn{font-variant-numeric:tabular-nums;}
 .shade{display:inline-block;width:10px;height:10px;margin-right:3px;border-radius:2px;border:1px solid rgba(128,128,128,.7);vertical-align:-1px;}.dir-lbl .shade:last-of-type{margin-right:6px;}
@@ -1007,12 +1007,39 @@ html.survey.night .vignette,html.pictorial.night .vignette,html.fifties.night .v
   header .hdr-btn{width:34px;min-width:34px;padding:0;}.status-bar{gap:4px;}.status-bar .word{display:none;}}
 @media(max-height:500px){.leave.empty .lv-crest,.leave.empty .lv-out>p,.leave.empty .lv-top{display:none;}html .leave.empty{width:auto;}html.pictorial .leave.empty{padding:8px 10px;}}
 @media(max-height:500px){html.fifties .logo h1{font-size:19px!important;}html.fifties .logo h1 .m{padding-left:10px;}}
+/* the modern map: a flat city poster */
+html.modern{
+header{border-bottom:0;}h1{font-weight:700;letter-spacing:.8px;text-transform:uppercase;font-size:25px;}
+.logo h1{font-size:25px;}
+.stop-dot{background:var(--bg);border:2.2px solid #f5ecd7;}
+.stop-dot.xfer{background:#f5ecd7;border:3px solid var(--bg);box-shadow:0 0 0 2px #f5ecd7;width:13px;height:13px;}
+.stop-dot.watched{background:#fff;box-shadow:0 0 0 3px #FFD700;}
+.near .stop-dot{width:14px;height:14px;border-width:3px;}.near .stop-dot.xfer{width:20px;height:20px;border-width:4px;}
+.tm-board{fill:var(--surf);}.tm-name{font:700 44px var(--f-head);letter-spacing:.8px;text-transform:uppercase;fill:var(--wh);}.tm-sub{font:600 14px var(--f-body);letter-spacing:2.6px;fill:var(--accent);}
+.vignette{--v:9,14,26;}
+@media(max-width:700px){.logo h1{font-size:20px;}}
+}
+/* its dark mode: true black with the brown boards, square corners and white dots of a Metro station sign */
+html.modern.night{
+--f-body:'Inter Tight',Helvetica,Arial,sans-serif;--f-head:var(--f-body);--lg:#5a4131;--lb:#fff;
+--accent:#fff;--btn:#5a4131;--btn-b:#8a6b56;--bg:#000;--surf:#2b1e16;--deep:#1c130d;--bdr:#4a372b;--txt:#efe8e0;--mut:#b7a698;--wh:#fff;
+.logo h1{letter-spacing:-.3px;text-transform:none;font-size:20px;}
+.hdr-btn,.leave,.small-btn,.lock-btn,.leaflet-bar,.leaflet-bar a,.leaflet-popup-content-wrapper,.stop-tooltip,.pick,.pick i,.notice{border-radius:3px!important;}
+.leave::before{border-radius:3px 3px 0 0;}
+.stop-dot{background:#fff;border:2.5px solid #000;box-shadow:0 0 0 1px #000;width:11px;height:11px;}
+.stop-dot.xfer{background:radial-gradient(circle,#000 0 2.4px,#fff 3.2px);border:3px solid #fff;box-shadow:0 0 0 2.5px #000;width:18px;height:18px;}
+.near .stop-dot{width:14px;height:14px;border-width:3px;}.near .stop-dot.xfer{width:24px;height:24px;border-width:4px;}
+.stop-dot.watched{box-shadow:0 0 0 3px #FFD700;}
+.tm-name{font-size:42px;letter-spacing:-1px;text-transform:none;}.tm-sub{fill:var(--mut);letter-spacing:2px;}
+.vignette{--v:0,0,0;}
+@media(max-width:700px){.logo h1{font-size:17px;}}
+}
 </style>
 </head>
 <body>
 
 <header>
-  <div class="logo"><svg class="logo-icon li-modern" viewBox="0 0 64 64" aria-hidden="true"><rect x="1.5" y="1.5" width="61" height="61" rx="15" fill="#0b0710" stroke="#ff8fc0" stroke-width="2"/><g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6"><path stroke="#ff8fc0" d="M18 27C18 17 24 12.5 32 12.5S46 17 46 27ZM32 12.5V7M28 12.5h8"/><path stroke="#7be3d5" d="M13 30h38v17a7 7 0 0 1-7 7H20a7 7 0 0 1-7-7Z"/><path stroke="#fff4dc" d="M18.5 34h11v8h-11zM34.5 34h11v8h-11z"/><path stroke="#7be3d5" d="M22 54l-4 5M42 54l4 5"/></g><g fill="#ffd166"><circle cx="21" cy="48" r="2.6"/><circle cx="43" cy="48" r="2.6"/></g></svg><svg class="logo-icon li-pictorial" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="#3c6491" stroke="#33241a" stroke-width="1.5"/><circle cx="32" cy="32" r="26.5" fill="#f6ecd2" stroke="#33241a" stroke-width="1.2"/><circle cx="32" cy="32" r="28.8" fill="none" stroke="#f6ecd2" stroke-width="1.4" stroke-dasharray="1 3.6"/><g transform="translate(32 33) scale(.78) translate(-32 -33)" stroke="#33241a" stroke-width="2" stroke-linejoin="round"><path fill="#f6ecd2" d="M29 6h6v7h-6z"/><path fill="#d9a441" d="M18 27C18 17 24 12.5 32 12.5S46 17 46 27Z"/><path fill="none" d="M26 14.5C23 18 22.5 22 22.5 27M38 14.5C41 18 41.500 22 41.500 27M32 13V27"/><path fill="#a8371f" d="M13 30h38v17a7 7 0 0 1-7 7H20a7 7 0 0 1-7-7Z"/><path fill="#f6ecd2" d="M18 34h11v8h-11zM35 34h11v8h-11z"/><path fill="#33241a" d="M10 27h44v4H10zM20 54l-5 7h6l4-7zM44 54l5 7h-6l-4-7z"/><g fill="#f2c14e"><circle cx="21" cy="48" r="3"/><circle cx="43" cy="48" r="3"/></g></g></svg><svg class="logo-icon li-survey" viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="var(--ink)" stroke-linejoin="round" stroke-linecap="round"><circle cx="32" cy="32" r="30.5" stroke-width="2"/><circle cx="32" cy="32" r="26.5" stroke-width=".9"/><circle cx="32" cy="32" r="28.5" stroke-width="1.6" stroke-dasharray=".1 4.400"/><g transform="translate(32 33) scale(.76) translate(-32 -33)" stroke-width="2.2"><path d="M32 4v4M29.500 12.500V8h5v4.500M18 27C18 17 24 12.5 32 12.5S46 17 46 27Z"/><path stroke-width="1.1" d="M36 15v11M38.5 16v10M41 18v8M43.5 21v5M24 26C24 19 27 15 30 13M32 14v12"/><path d="M10 29h44M13 30h38v17a7 7 0 0 1-7 7H20a7 7 0 0 1-7-7Z"/><path d="M18 34h11v8h-11zM35 34h11v8h-11z"/><path stroke-width="1.1" d="M36 45h11M36 48h10M36 51h8M20 36v6M23 36v6M37 36v6M40 36v6"/><circle cx="21" cy="48" r="2.6"/><path d="M22 54l-5 7M42 54l5 7M18 59h28"/></g></g></svg><svg class="logo-icon li-fifties" viewBox="0 0 64 64" aria-hidden="true"><path d="M6 9Q19 13 32 4Q45 13 58 9Q63 24 60 37Q55 54 32 63Q9 54 4 37Q1 24 6 9Z" fill="#23828a" stroke="#22303a" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.500 13Q20 15.500 32 8Q44 15.500 54.500 13Q58 25 56 36Q52 50 32 58.500Q12 50 8 36Q6 25 9.500 13Z" fill="none" stroke="#fff6df" stroke-width="1.3"/><g transform="translate(32 34) scale(.72) translate(-32 -33)" stroke="#22303a" stroke-width="2.2" stroke-linejoin="round"><path fill="#fff6df" d="M18 27C18 17 24 12.5 32 12.5S46 17 46 27Z"/><path fill="#e2513d" d="M11 40C11 31 19 30 32 30S53 31 53 40V47a7 7 0 0 1-7 7H18a7 7 0 0 1-7-7Z"/><path fill="#bfe3e0" d="M17 40c0-5 5-6 13.500-6v9H17zM47 40c0-5-5-6-13.500-6v9H47z"/><path fill="#f3d98b" d="M11 46h42v3H11z"/><g fill="#ffe58a"><circle cx="19" cy="51" r="2.600"/><circle cx="45" cy="51" r="2.600"/></g><path fill="#fff6df" d="M22 55l-4 6h6l3-6zM42 55l4 6h-6l-3-6z"/></g><path fill="#ffd34d" stroke="#22303a" stroke-width="1" d="M32 1.500l2.200 6 6 2.200-6 2.200-2.200 6-2.200-6-6-2.200 6-2.200z"/></svg><h1><span class="t">Capital</span> <span class="m">in Motion</span><small>Washington Metro, live</small></h1></div>
+  <div class="logo"><svg class="logo-icon li-modern" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="13" fill="var(--lg)"/><path fill="var(--lb)" d="M30 6h4v6h-4zM17 27C17 16 24 11 32 11S47 16 47 27ZM12 30h40v17a8 8 0 0 1-8 8H20a8 8 0 0 1-8-8ZM19 55h7l-4 6h-7zM45 55h-7l4 6h7z"/><path fill="var(--lg)" d="M17.500 34h13v9h-13zM33.500 34h13v9h-13z"/><g fill="var(--lg)"><circle cx="21" cy="49" r="2.800"/><circle cx="43" cy="49" r="2.800"/></g></svg><svg class="logo-icon li-pictorial" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="#3c6491" stroke="#33241a" stroke-width="1.5"/><circle cx="32" cy="32" r="26.5" fill="#f6ecd2" stroke="#33241a" stroke-width="1.2"/><circle cx="32" cy="32" r="28.8" fill="none" stroke="#f6ecd2" stroke-width="1.4" stroke-dasharray="1 3.6"/><g transform="translate(32 33) scale(.78) translate(-32 -33)" stroke="#33241a" stroke-width="2" stroke-linejoin="round"><path fill="#f6ecd2" d="M29 6h6v7h-6z"/><path fill="#d9a441" d="M18 27C18 17 24 12.5 32 12.5S46 17 46 27Z"/><path fill="none" d="M26 14.5C23 18 22.5 22 22.5 27M38 14.5C41 18 41.500 22 41.500 27M32 13V27"/><path fill="#a8371f" d="M13 30h38v17a7 7 0 0 1-7 7H20a7 7 0 0 1-7-7Z"/><path fill="#f6ecd2" d="M18 34h11v8h-11zM35 34h11v8h-11z"/><path fill="#33241a" d="M10 27h44v4H10zM20 54l-5 7h6l4-7zM44 54l5 7h-6l-4-7z"/><g fill="#f2c14e"><circle cx="21" cy="48" r="3"/><circle cx="43" cy="48" r="3"/></g></g></svg><svg class="logo-icon li-survey" viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="var(--ink)" stroke-linejoin="round" stroke-linecap="round"><circle cx="32" cy="32" r="30.5" stroke-width="2"/><circle cx="32" cy="32" r="26.5" stroke-width=".9"/><circle cx="32" cy="32" r="28.5" stroke-width="1.6" stroke-dasharray=".1 4.400"/><g transform="translate(32 33) scale(.76) translate(-32 -33)" stroke-width="2.2"><path d="M32 4v4M29.500 12.500V8h5v4.500M18 27C18 17 24 12.5 32 12.5S46 17 46 27Z"/><path stroke-width="1.1" d="M36 15v11M38.5 16v10M41 18v8M43.5 21v5M24 26C24 19 27 15 30 13M32 14v12"/><path d="M10 29h44M13 30h38v17a7 7 0 0 1-7 7H20a7 7 0 0 1-7-7Z"/><path d="M18 34h11v8h-11zM35 34h11v8h-11z"/><path stroke-width="1.1" d="M36 45h11M36 48h10M36 51h8M20 36v6M23 36v6M37 36v6M40 36v6"/><circle cx="21" cy="48" r="2.6"/><path d="M22 54l-5 7M42 54l5 7M18 59h28"/></g></g></svg><svg class="logo-icon li-fifties" viewBox="0 0 64 64" aria-hidden="true"><path d="M6 9Q19 13 32 4Q45 13 58 9Q63 24 60 37Q55 54 32 63Q9 54 4 37Q1 24 6 9Z" fill="#23828a" stroke="#22303a" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.500 13Q20 15.500 32 8Q44 15.500 54.500 13Q58 25 56 36Q52 50 32 58.500Q12 50 8 36Q6 25 9.500 13Z" fill="none" stroke="#fff6df" stroke-width="1.3"/><g transform="translate(32 34) scale(.72) translate(-32 -33)" stroke="#22303a" stroke-width="2.2" stroke-linejoin="round"><path fill="#fff6df" d="M18 27C18 17 24 12.5 32 12.5S46 17 46 27Z"/><path fill="#e2513d" d="M11 40C11 31 19 30 32 30S53 31 53 40V47a7 7 0 0 1-7 7H18a7 7 0 0 1-7-7Z"/><path fill="#bfe3e0" d="M17 40c0-5 5-6 13.500-6v9H17zM47 40c0-5-5-6-13.500-6v9H47z"/><path fill="#f3d98b" d="M11 46h42v3H11z"/><g fill="#ffe58a"><circle cx="19" cy="51" r="2.600"/><circle cx="45" cy="51" r="2.600"/></g><path fill="#fff6df" d="M22 55l-4 6h6l3-6zM42 55l4 6h-6l-3-6z"/></g><path fill="#ffd34d" stroke="#22303a" stroke-width="1" d="M32 1.500l2.200 6 6 2.200-6 2.200-2.200 6-2.200-6-6-2.200 6-2.200z"/></svg><h1><span class="t">Capital</span> <span class="m">in Motion</span><small>Washington Metro, live</small></h1></div>
   <div class="status-bar"><div class="pulse-dot off" id="dot"></div><span><span id="trainCount" class="train-count">…</span> <span class="word" id="countWord">trains</span></span></div>
   <button class="hdr-btn" id="mapsBtn" aria-label="Choose a map" title="Choose a map"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M2 5l5-2 6 2 5-2v12l-5 2-6-2-5 2zM7 3v12M13 5v12"/></svg></button>
   <button class="hdr-btn" id="leaveBtn" aria-label="Show or hide when to leave" title="When to leave"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7.500"/><path d="M10 5.500V10l3 2"/></svg></button>
@@ -1072,12 +1099,11 @@ html.survey.night .vignette,html.pictorial.night .vignette,html.fifties.night .v
   <text x="145" y="144" text-anchor="middle" font-family="Jost,Futura,sans-serif" font-weight="700" font-size="17" letter-spacing="4" fill="#fff6df">BY METRO RAIL</text>
   <path fill="#f4bf3a" stroke="#262d35" stroke-width="1.300" stroke-linejoin="round" d="M252 9L254.7 31.6L264.7 25.3L258.4 35.3L281 38L258.4 40.7L264.7 50.7L254.7 44.4L252 67L249.3 44.4L239.3 50.7L245.6 40.7L223 38L245.6 35.3L239.3 25.3L249.3 31.6Z"/><circle cx="252" cy="38" r="4" fill="#fff6df" stroke="#262d35" stroke-width="1.100"/>
 </svg>
-<svg class="title-block t-modern" viewBox="0 0 280 120" role="img" aria-label="Metropolitan area, Washington">
-  <path d="M22 4H258L276 22V98L258 116H22L4 98V22Z" fill="#02080c" fill-opacity=".94" stroke="#7be3d5" stroke-width="2" stroke-linejoin="round"/>
-  <path d="M25 11H255L269 25V95L255 109H25L11 95V25Z" fill="none" stroke="#f4f1ff" stroke-width=".8" opacity=".55"/>
-  <text x="140" y="37" text-anchor="middle" fill="#f4f1ff" font-size="13" font-weight="700" letter-spacing="3.500" font-family="var(--f-body),sans-serif">METROPOLITAN AREA</text>
-  <text x="140" y="75" text-anchor="middle" fill="#7be3d5" font-size="30" font-weight="600" letter-spacing="4" font-family="var(--f-body),sans-serif">WASHINGTON</text>
-  <g stroke-width="4" stroke-linecap="round"><path stroke="#c9332a" d="M62 93h20"/><path stroke="#d97f10" d="M88 93h20"/><path stroke="#9aa3a8" d="M114 93h20"/><path stroke="#2456c9" d="M140 93h20"/><path stroke="#d9b414" d="M166 93h20"/><path stroke="#06904a" d="M192 93h20"/></g>
+<svg class="title-block t-modern" viewBox="0 0 280 104" role="img" aria-label="Washington, metropolitan area">
+  <rect class="tm-board" x="1" y="1" width="278" height="102"/>
+  <text class="tm-name" x="20" y="50">Washington</text>
+  <text class="tm-sub" x="21" y="72">METROPOLITAN AREA</text>
+  <path fill="#c9332a" d="M1 88h46.3v15H1z"/><path fill="#d97f08" d="M47.3 88h46.4v15H47.3z"/><path fill="#98a3ab" d="M93.700 88H140v15H93.700z"/><path fill="#2560d8" d="M140 88h46.3v15H140z"/><path fill="#d9b80f" d="M186.300 88h46.400v15h-46.400z"/><path fill="#00994a" d="M232.700 88H279v15h-46.300z"/>
 </svg>
 
 <section class="leave" id="leave" aria-label="When to leave" hidden></section>
@@ -1146,8 +1172,8 @@ const GRAND=/^(Connecticut|Massachusetts|Pennsylvania|Wisconsin|Georgia|New York
 const MALL=/^(Independence|Maryland|Virginia) Ave$|^(7th|17th|East Capitol) St$/; // the few extra streets worth drawing up close
 const DOWNTOWN=new Set(['Foggy Bottom','Downtown','Penn Quarter','Navy Yard','Southwest','Logan Circle','Shaw']);
 const sightZoom=s=>FAMOUS.has(s[0])?12:s[4]>=14?s[4]+.5:14;
-const LOOKS=[['modern','Modern','Black and calm'],['pictorial','Pictorial','In the style of 1926'],['survey','Survey','In the style of 1801'],['fifties','Road map','In the style of the 1950s']];
-const F='Fredoka,"Trebuchet MS",sans-serif',FELL='"IM Fell English",Georgia,serif',CAPS='"IM Fell English SC",Georgia,serif',GOUDY='"Sorts Mill Goudy",Georgia,serif',ROMAN='Cinzel,Georgia,serif',JOST='Jost,"Century Gothic",Futura,sans-serif',SCRIPT='Yellowtail,"Brush Script MT",cursive';
+const LOOKS=[['modern','Modern','A flat city poster'],['pictorial','Pictorial','In the style of 1926'],['survey','Survey','In the style of 1801'],['fifties','Road map','In the style of the 1950s']];
+const F=NIGHT?'"Inter Tight",Helvetica,Arial,sans-serif':'Barlow,"Trebuchet MS",sans-serif',FELL='"IM Fell English",Georgia,serif',CAPS='"IM Fell English SC",Georgia,serif',GOUDY='"Sorts Mill Goudy",Georgia,serif',ROMAN='Cinzel,Georgia,serif',JOST='Jost,"Century Gothic",Futura,sans-serif',SCRIPT='Yellowtail,"Brush Script MT",cursive';
 const pick=(day,night)=>NIGHT?night:day;
 // ink, paper and tints for the three printed maps, by day and at night
 const C={
@@ -1173,17 +1199,20 @@ const paperLook=()=>({lane:6,center:[38.888,-77.03],halo:C.halo,gap:12,edge:C.cr
     for(const[n,a,b,m,deg,s]of[['Potomac River',38.8600,-77.0360,13,57,17],['Potomac River',38.8130,-77.0335,12,84,19],['Anacostia River',38.8737,-76.9835,14,-27,19],['Tidal Basin',38.8848,-77.0385,14,0,16]]){
       if(z<m)continue;const[x,y]=at(a,b);g.font=T.water.at(s+(z-13)*3);g.save();g.translate(x,y);g.rotate(deg*Math.PI/180);g.fillText(n,0,0);g.restore()}
     g.restore()}});
+// the modern map: a flat poster in navy, blue and green, or in dark mode the black, brown and white of Metro's station signs
+const MOD=pick({land:'#121a2b',dcFill:'#1a2438',park:'#1f4a3d',water:'#2f6f94',road:['#2f3b54','#2f3b54','#2f3b54','#1e2840'],hw0:'#212c43',hw1:'#3b4966',dc:'#7787a6',state:'#7f90b0',main:'#fbf4e2',name:'#d3d3cc',sight:'#f0d9a6',area:'#8fb0c8',river:'#b9dcec',street:'#8593ad',line:5.2,lane:6.2,sign:['#e07a5f','#3f9c91','#e3ac3f','#7f8fd0'],signInk:'#121a2b',signName:'#f0b59f',signR:15,mark:'#f0d9a6',ink:{c:'#f5ecd7',s:'#c3b79b',d:'#23365a',p:'#e9a99a',q:'#c97868',g:'#5fa183',h:'#3b7a62',r:'#d9634a',b:'#6fb0d0',y:'#eebb4d',t:'#8d6a4d',w:'#fffaf0',o:'#e08a45',k:'#33435f'}},
+  {land:'#000',dcFill:null,park:'#10170d',water:'#1b2a33',road:['#3a322c','#38302a','#38302a','#221d19'],hw0:'#2a2521',hw1:'#4a4038',dc:'#6b5a4d',state:'#8d7c6e',main:'#fff',name:'#d8cfc6',sight:'#c9b7a4',area:'#9b8878',river:'#6d8a99',street:'#8a7a6d',line:6.6,lane:7.4,sign:['#4a3427','#4a3427','#4a3427','#4a3427'],signInk:'#fff',signName:'#e6d8c9',signR:5,mark:'#c9b7a4',ink:{c:'#ece5db',s:'#a89c8d',d:'#2c211a',p:'#cfc4b6',q:'#a89c8d',g:'#7d8568',h:'#5b634b',r:'#b4553f',b:'#7f97a3',y:'#d8c08c',t:'#7a5c46',w:'#fff',o:'#c2835a',k:'#5a4a3f'}});
 const T={
- modern:()=>({lane:5,center:[38.897,-77.03],stroke:[{weight:4}],halo:'#000',gap:11,edge:'#000',edgeW:5,
+ modern:()=>({lane:MOD.lane,center:[38.897,-77.03],stroke:[{weight:MOD.line+2.4,color:MOD.land,pane:'casing'},{weight:MOD.line}],halo:MOD.land,gap:12,edge:MOD.land,edgeW:4,ink:MOD.ink,
   icon:z=>z>=15?38:z>=14?28:22,
   sightZoom,
   areaZoom:(n,m)=>m<=11?m:KNOWN.has(n)?12:DOWNTOWN.has(n)?14:15.5,
   showRoad:(r,z)=>r[1]?z>=11&&z<14:z>=16||z>=13&&(GRAND.test(r[0])||z>=14&&MALL.test(r[0])),
-  station:{size:(z,main)=>(z>=14?14.5:z>=13?12.5:12)+(main?1.5:0),font:(s,main)=>`${main?600:400} ${s}px ${F}`,color:main=>main?'#fff':'#bfb7ca'},
-  sight:{size:z=>z>=14?13.5:12.5,font:s=>`500 ${s}px ${F}`,color:'#d9b978'},
-  area:{size:z=>z>=14?15:13.5,font:s=>`500 ${s}px ${F}`,color:'#8a7db0',space:'.4px'},
-  water:{font:`italic 400 13px ${F}`,color:'#3f7ba3',space:'0px'},
-  street:{font:s=>`400 ${s}px ${F}`,color:hw=>hw?'#6d6486':'#6a637c'}}),
+  station:{size:(z,main)=>(z>=14?15:z>=13?13:12.5)+(main?1.5:0),font:(s,main)=>`${main?700:500} ${s}px ${F}`,color:main=>main?MOD.main:MOD.name},
+  sight:{size:z=>z>=14?14:12.5,font:s=>`600 ${s}px ${F}`,color:MOD.sight},
+  area:{size:z=>(z>=14?15:13.5)+pick(1.5,0),font:s=>`600 ${s}px ${pick('"Barlow Condensed",',"")}${F}`,color:MOD.area,space:pick('2px','.3px'),up:!NIGHT},
+  water:{font:`italic 500 14px ${F}`,color:MOD.river,space:'.5px'},
+  street:{font:s=>`500 ${s}px ${F}`,color:()=>MOD.street}}),
  pictorial:()=>({...paperLook(),ribbon:true,engrave:pick(C.ink,'#0d0803'),compass:'rose',outline:.75,waves:1,
   ink:{c:'#f4ead2',s:'#c9b791',d:'#4a3a2c',p:'#d99a92',q:'#b5605c',g:'#8a9a5b',h:'#5f7443',r:'#b5422b',b:'#5d83aa',y:'#d9a93c',t:'#7a5433',w:'#fbf5e4',o:'#c9772b',k:'#4f4438'},
   station:{size:(z,main)=>(z>=14?16:14)+(main?3:0),font:(s,main)=>`400 ${s}px ${main?CAPS:FELL}`,color:()=>C.text},
@@ -1685,7 +1714,7 @@ slots.forEach((s,i)=>{ // built once and updated in place, so typing is never in
   s.render=()=>{
     hdr.setAttribute('aria-expanded',s.open);body.hidden=!s.open;
     const[dot,lbl,next]=hdr.children;
-    dot.style.background=s.color||(s.st?'#a3557c':'var(--bdr)');lbl.textContent=s.st?s.st.name:`Choose station ${i+1}`;lbl.classList.toggle('empty',!s.st);
+    dot.style.background=s.color||(s.st?'var(--btn-b)':'var(--bdr)');lbl.textContent=s.st?s.st.name:`Choose station ${i+1}`;lbl.classList.toggle('empty',!s.st);
     next.textContent=s.st&&s.next?minText(s.next):'';clear.hidden=!s.st;
     [[b1,1],[b0,0]].forEach(([b,d])=>{b.textContent=dirLabel(s.st,d);b.setAttribute('aria-pressed',s.dirs[d])});
   };
@@ -1704,7 +1733,7 @@ function reopen(){try{sessionStorage.setItem('metroLive.view',JSON.stringify({c:
 $('mapPicks').onclick=e=>{const k=e.target.closest('.pick')?.dataset.k;if(!k||k===LOOK)return;store.set('look',k);reopen();const q=new URLSearchParams(location.search);q.set('map',k);location.search=q};
 $('mapsBtn').onclick=()=>{const up=panelIsOpen()&&document.querySelector('.panel-scroll').scrollTop<40;openPanel(!up);openSec('maps',true);document.querySelector('.panel-scroll').scrollTop=0};
 function switchRow(name,note,on,click){const b=document.createElement('button');b.className='line-row plain';b.setAttribute('aria-pressed',on);b.innerHTML=`<span class="line-lbl">${name}<small>${note}</small></span><span class="tog"></span>`;b.onclick=()=>click(b);$('mapExtras').append(b);return b}
-if(LOOK!=='modern')switchRow('Night version','Black background, for OLED screens',NIGHT,()=>{store.set('night',!NIGHT);reopen();location.reload()});
+switchRow(LOOK==='modern'?'Dark mode':'Night version','Black background, for OLED screens',NIGHT,()=>{store.set('night',!NIGHT);reopen();location.reload()});
 
 // ── Views, and a lock that holds the map still ───────────────────
 const lockBtn=L.DomUtil.create('button','lock-btn'),lockIcon=on=>`<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="9" width="12" height="8" rx="1.500" ${on?'fill="currentColor"':''}/><path d="${on?'M6.500 9V6.500a3.500 3.500 0 0 1 7 0V9':'M6.500 9V5.500a3.500 3.500 0 0 1 6.800-1.200'}"/></svg>`;
@@ -1970,8 +1999,8 @@ function drawTrains(){
       cars.push({x:(a[0]+b[0])/2-Math.sin(g)*side,y:(a[1]+b[1])/2+Math.cos(g)*side,g,nose:!i,tail:i===n-1}); // each direction keeps to its right
     }
     if(z>=13.5&&labelsOn.letters)tags.push([t.line,cars[1],w,color]);
-    { // a soft shadow under each train by day; on the black maps, a glow in its line's colour
-      const dark=NIGHT||LOOK==='modern',pad=c=>{const d=l*.34;return[[c.x+Math.cos(c.g)*d,c.y+Math.sin(c.g)*d],[c.x-Math.cos(c.g)*d,c.y-Math.sin(c.g)*d]]},q=cars.flatMap(pad);
+    { // a soft shadow under each train by day; on the printed maps at night, a glow in its line's colour
+      const dark=NIGHT&&LOOK!=='modern',pad=c=>{const d=l*.34;return[[c.x+Math.cos(c.g)*d,c.y+Math.sin(c.g)*d],[c.x-Math.cos(c.g)*d,c.y-Math.sin(c.g)*d]]},q=cars.flatMap(pad);
       tx.save();tx.lineCap=tx.lineJoin='round';if(!dark)tx.translate(w*.12,w*.24);tx.beginPath();q.forEach((p,i)=>i?tx.lineTo(...p):tx.moveTo(...p));
       tx.strokeStyle=dark?color:'#140c06';for(const[grow,a]of[[1.1,.09],[.75,.13],[.45,.19],[.18,.27]]){tx.globalAlpha=dark?a*1.25:a;tx.lineWidth=w*(.85+grow);tx.stroke()}tx.restore();
     }
@@ -2100,7 +2129,7 @@ const EMBLEM=Object.fromEntries(Object.entries({
   dart:['M14 10L19 3L21 5L16 11ZM4 20L9 13L11 15Z','M9 15L15 9M16 6L14 3M18 8L21 10'],
 }).map(([k,[f,l]])=>[k,[new Path2D(f),new Path2D(l)]]));
 const SIGN={
-  modern:{board:['#160c22','#160c22','#160c22','#160c22'],lit:['#ff4fb0','#35e0d0','#ffb02e','#a98bff'],name:'#ff9fd2'},
+  modern:{board:MOD.sign,lit:Array(4).fill(MOD.signInk),name:MOD.signName},
   pictorial:{board:pick(['#8e2150','#2f5578','#8a5a1e','#3f6b45'],['#5c1533','#1d3850','#5a3a12','#27452d']),lit:['#fbf1d8','#fbf1d8','#fbf1d8','#fbf1d8'],name:pick('#7c1c46','#f48ab2')},
   survey:{board:pick(['#5d1224','#2b1d14','#6b3312','#3d2a1c'],['#431020','#241810','#4a2410','#2e2014']),lit:['#f1dcbc','#f1dcbc','#f1dcbc','#f1dcbc'],name:pick('#6a1228','#eaa0ae')},
   fifties:{board:pick(['#c4217a','#1f8a94','#e0612a','#5a4a9c'],['#8a1656','#135d64','#9c3f17','#3d316e']),lit:['#fff6df','#fff6df','#fff6df','#fff6df'],name:pick('#a8186a','#ff8ac6')}}[LOOK];
@@ -2108,9 +2137,9 @@ function barSign(g,o,x,y,r){ // r is half the sign's width
   const board=SIGN.board[o.hue],lit=SIGN.lit[o.hue];
   g.save();g.translate(x,y);g.scale(r/16,r/16);g.lineCap=g.lineJoin='round';
   const shape=new Path2D();
-  if(LOOK==='modern'){ // a neon tube on black glass
-    shape.roundRect(-15,-15,30,30,9);
-    g.shadowColor=lit;g.shadowBlur=r*1.1;g.fillStyle=board;g.fill(shape);g.strokeStyle=lit;g.lineWidth=2.4;g.stroke(shape);g.shadowBlur=r*.5;
+  if(LOOK==='modern'){ // a flat round badge, or in dark mode a brown station sign
+    shape.roundRect(-15,-15,30,30,MOD.signR);
+    g.strokeStyle=MOD.land;g.lineWidth=4;g.stroke(shape);g.fillStyle=board;g.fill(shape);
   }else if(LOOK==='fifties'){ // a roadside marquee, ringed with bulbs under a star
     shape.roundRect(-15,-14,30,30,[15,15,6,6]);
     g.shadowColor='rgba(20,15,10,.45)';g.shadowBlur=r*.4;g.shadowOffsetY=r*.2;g.fillStyle=board;g.fill(shape);g.shadowColor='transparent';g.strokeStyle=lit;g.lineWidth=1.4;g.stroke(shape);
@@ -2245,18 +2274,19 @@ const labelsOn=Object.assign({stations:true,streets:true,areas:true,sights:true,
 function blackBase(){
 // ── Base map: parks, water and large streets, drawn from data in this file ──
 const base=L.canvas({pane:'river',padding:.6});
-L.polygon(GEO.PARKS,{renderer:base,stroke:false,fillColor:'#09150e',fillOpacity:1,interactive:false}).addTo(map);
-L.polygon(GEO.WATER,{renderer:base,stroke:false,fillColor:'#0a2135',fillOpacity:1,fillRule:'evenodd',interactive:false}).addTo(map);
-const roadSets=[r=>r[1],r=>!r[1]&&GRAND.test(r[0]),r=>!r[1]&&!GRAND.test(r[0])&&MALL.test(r[0]),r=>!r[1]&&!GRAND.test(r[0])&&!MALL.test(r[0])].map((f,i)=>({least:[0,12,14,16][i],layer:L.polyline(GEO.ROADS.filter(f).flatMap(r=>r[2]),{renderer:base,color:['#322c42','#332d46','#332d46','#1d1a28'][i],weight:1,smoothFactor:1.2,interactive:false})}));
+if(MOD.dcFill)L.polygon([[38.9345,-77.1198],[38.9955,-77.041],[38.8929,-76.9094],[38.7916,-77.039]],{renderer:base,stroke:false,fillColor:MOD.dcFill,fillOpacity:1,interactive:false}).addTo(map);
+L.polygon(GEO.PARKS,{renderer:base,stroke:false,fillColor:MOD.park,fillOpacity:1,interactive:false}).addTo(map);
+L.polygon(GEO.WATER,{renderer:base,stroke:false,fillColor:MOD.water,fillOpacity:1,fillRule:'evenodd',interactive:false}).addTo(map);
+const roadSets=[r=>r[1],r=>!r[1]&&GRAND.test(r[0]),r=>!r[1]&&!GRAND.test(r[0])&&MALL.test(r[0]),r=>!r[1]&&!GRAND.test(r[0])&&!MALL.test(r[0])].map((f,i)=>({least:[0,12,14,16][i],layer:L.polyline(GEO.ROADS.filter(f).flatMap(r=>r[2]),{renderer:base,color:MOD.road[i],weight:1,smoothFactor:1.2,interactive:false})}));
 function styleRoads(){
-  const z=map.getZoom(),w=z<11?.6:z<12?.8:z<13?1:z<14?1.5:z<15?3:4.5;
+  const z=map.getZoom(),w=z<11?.6:z<12?.8:z<13?1:z<14?1.7:z<15?3.4:5;
   roadSets.forEach(({least,layer},i)=>{labelsOn.streets&&z>=least?layer.addTo(map):layer.remove();layer.setStyle({weight:i?w:w*1.3})});
 }
 const dc=map.createPane('decor').appendChild(document.createElement('canvas')),dx=dc.getContext('2d');
 map.getPane('decor').style.cssText+='z-index:160;pointer-events:none';
 function drawDecor(W,H,dpr,at){ // the District line
   dc.width=W*dpr;dc.height=H*dpr;dc.style.width=W+'px';dc.style.height=H+'px';dx.setTransform(dpr,0,0,dpr,0,0);
-  dx.strokeStyle='#4d4368';dx.lineWidth=1.2;dx.setLineDash([2,6]);dx.lineCap='round';dx.beginPath();[[38.9345,-77.1198],[38.9955,-77.041],[38.8929,-76.9094],[38.7916,-77.039]].forEach((c,i)=>{const p=at(...c);i?dx.lineTo(...p):dx.moveTo(...p)});dx.stroke();
+  dx.strokeStyle=MOD.dc;dx.lineWidth=1.2;dx.setLineDash([2,6]);dx.lineCap='round';dx.beginPath();[[38.9345,-77.1198],[38.9955,-77.041],[38.8929,-76.9094],[38.7916,-77.039]].forEach((c,i)=>{const p=at(...c);i?dx.lineTo(...p):dx.moveTo(...p)});dx.stroke();
 }
   return{dc,styleRoads,drawDecor};
 }
@@ -2769,15 +2799,15 @@ function chart(W,H,at,z){
  }
  const g=dc.getContext('2d'),modern=LOOK==='modern',survey=LOOK==='survey',road=LOOK==='fifties';
  const k=2**(z-11),fade=Math.min(1,13-z),[x,y]=at(39,-77);
- const ink=modern?'#80cdc9':C.ink,blue=modern?'#0d2b3d':NIGHT?'#204559':survey?'#89aaa1':C.water;
+ const ink=modern?'#80cdc9':C.ink,blue=modern?MOD.water:NIGHT?'#204559':survey?'#89aaa1':C.water;
  g.save();g.setLineDash([]);g.lineJoin=g.lineCap='round';
  g.translate(x,y);g.scale(k,k);
  function stroke(p,color,width,a){
   g.strokeStyle=color;g.globalAlpha=a*fade;g.lineWidth=width/k;g.stroke(p);
  }
  // Elevation contours, in alternating 25 metre bands.
- stroke(region.relief0,modern?'#447572':road?C.tree:ink,.75,modern?.49:road?.32:.27);
- stroke(region.relief1,modern?'#457a79':road?C.tree:ink,.55,modern?.38:.2);
+ stroke(region.relief0,modern?'#447572':road?C.tree:ink,.75,modern?0:road?.32:.27);
+ stroke(region.relief1,modern?'#457a79':road?C.tree:ink,.55,modern?0:.2);
  if(!modern){
   g.strokeStyle=ink;g.globalAlpha=.12*fade;g.lineWidth=.7/k;
   g.beginPath();
@@ -2806,28 +2836,28 @@ function chart(W,H,at,z){
    }
   }
  }
- g.fillStyle=blue;g.globalAlpha=fade*(modern?.75:.84);g.fill(region.water,'evenodd');
- stroke(region.water,modern?'#1b4c5c':ink,1,.78);
+ g.fillStyle=blue;g.globalAlpha=fade*(modern?1:.84);g.fill(region.water,'evenodd');
+ stroke(region.water,modern?MOD.water:ink,1,.78);
  if(!modern){
   g.save();g.clip(region.water,'evenodd');
   for(const w of [5,10,16])stroke(region.water,C.cream,w,.14);
   g.restore();
  }
  if(labelsOn.streets){
-  stroke(region.roads0,modern?'#455268':ink,road?1.8:.85,modern?.65:.43);
+  stroke(region.roads0,modern?MOD.hw0:ink,road?1.8:.85,modern?1:.43);
   if(road)stroke(region.roads0,C.street,1.1,.96);
-  stroke(region.roads1,modern?'#22394a':ink,road?3:1.7,.74);
-  stroke(region.roads1,modern?'#3c5a70':road?C.red:C.street,road?1.85:.88,.91);
+  stroke(region.roads1,modern?MOD.land:ink,road?3:1.7,.74);
+  stroke(region.roads1,modern?MOD.hw1:road?C.red:C.street,road?1.85:modern?1.6:.88,.91);
  }
  g.restore();
  g.save();g.beginPath();STATELINE.forEach(p=>g.lineTo(...at(...p)));
- g.strokeStyle=modern?'#8f86b8':NIGHT?C.soft:C.ink;g.globalAlpha=(modern?.75:.7)*fade;g.lineWidth=1.6;g.setLineDash([10,4,2,4]);g.stroke();g.restore();
+ g.strokeStyle=modern?MOD.dc:NIGHT?C.soft:C.ink;g.globalAlpha=(modern?.75:.7)*fade;g.lineWidth=1.6;g.setLineDash([10,4,2,4]);g.stroke();g.restore();
 }
 // Period lettering, distance scale and compass, placed before secondary names.
 function places(g,at,z,mark,test){
  if(z>=13)return;
  const {x:W,y:H}=map.getSize(),modern=LOOK==='modern',phone=W<650;
- const ink=modern?'#c9c2ea':NIGHT?C.text:C.ink,halo=modern?'#000':NIGHT?'#000':C.cream;
+ const ink=modern?MOD.state:NIGHT?C.text:C.ink,halo=modern?MOD.land:NIGHT?'#000':C.cream;
  // the label canvas is larger than the screen, so work in screen points and shift when drawing
  const ref=at(39,-77),c=map.latLngToContainerPoint([39,-77]),dx=ref[0]-c.x,dy=ref[1]-c.y;
  const scr=(lat,lng)=>{const q=map.latLngToContainerPoint([lat,lng]);return[q.x,q.y]};
@@ -2848,7 +2878,7 @@ function places(g,at,z,mark,test){
   mark(a+dx-11,b+dy-11,a+dx+11,b+dy+11,2);put(text,a,b+19,w,13);
  }
  // state names, in the first clear spot
- g.letterSpacing=(phone?4:8)+'px';g.font=(phone?'700 13px ':'700 19px ')+(modern?'sans-serif':'Georgia,serif');g.globalAlpha=.8;
+ g.letterSpacing=(phone?4:8)+'px';g.font=(phone?'700 13px ':'700 19px ')+(modern?F:'Georgia,serif');g.globalAlpha=.8;
  for(const [name,spots] of [['VIRGINIA',[[38.83,-77.39],[38.9,-77.5],[38.74,-77.36],[38.66,-77.5],[38.97,-77.45],[38.56,-77.42]]],
    ['MARYLAND',[[39.13,-77.0],[39.19,-77.14],[39.11,-76.82],[38.73,-76.86],[39.27,-77.0],[38.62,-76.86]]]]){
   const w=g.measureText(name).width+6,h=phone?18:24;
@@ -2897,7 +2927,7 @@ function marginalia(g,at,z,mark,test){
  compassAt=null;
  if(z>11.5)return places(g,at,z,mark,test);
  const phone=map.getSize().x<650,modern=LOOK==='modern',road=LOOK==='fifties',survey=LOOK==='survey';
- const ink=modern?'#7be3d5':NIGHT?C.text:C.ink,accent=modern?'#eee':NIGHT?C.soft:C.red,paper=modern?'#02080c':NIGHT?'#100f0c':C.cream;
+ const ink=modern?MOD.mark:NIGHT?C.text:C.ink,accent=modern?MOD.main:NIGHT?C.soft:C.red,paper=modern?MOD.land:NIGHT?'#100f0c':C.cream;
  const rule=(x1,y1,x2,y2)=>{g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()};
  g.save();g.textAlign='center';g.textBaseline='middle';
  places(g,at,z,mark,test);
@@ -2907,10 +2937,10 @@ function marginalia(g,at,z,mark,test){
   mark(a-r-10,b-r-16,a+r+10,b+r+14,2);
   g.save();g.translate(a,b);g.strokeStyle=ink;
   g.fillStyle=paper;g.globalAlpha=.86;g.beginPath();g.arc(0,0,r,0,7);g.fill();g.globalAlpha=1;
-  for(let i=0;i<72;i++){g.rotate(Math.PI/36);g.lineWidth=i%3?.55:1.25;rule(0,r-1,0,r+(i%3?2:5))}
+  if(!modern)for(let i=0;i<72;i++){g.rotate(Math.PI/36);g.lineWidth=i%3?.55:1.25;rule(0,r-1,0,r+(i%3?2:5))}
   if(!modern)compassArt(g,0,0,r*.83);
   else{
-   g.beginPath();g.arc(0,0,r*.78,0,7);g.stroke();g.fillStyle=ink;g.fill(new Path2D('M0 -25L-9 14 0 8 9 14Z'));g.font='bold 11px sans-serif';g.fillText('N',0,-r-11);
+   const q=r/46;g.scale(q,q);g.fillStyle=ink;g.fill(new Path2D('M0 -22L-15 26 0 16 15 26Z'));g.font='700 '+13/q+'px '+F;g.fillText('N',0,-22-9/q); // a plain north arrow, no dial
   }
   g.restore();
   { // every compass carries a scale, true at whatever zoom it is drawn
@@ -2919,7 +2949,7 @@ function marginalia(g,at,z,mark,test){
    mark(a-len/2-8,top-6,a+len/2+8,top+26,2);
    g.strokeStyle=g.fillStyle=ink;g.lineWidth=.9;g.strokeRect(a-len/2,top,len,4);
    for(let i=0;i<6;i+=2)g.fillRect(a-len/2+i*len/6,top,len/6,4);
-   g.lineWidth=3;g.strokeStyle=paper;g.font='10px '+(survey?ROMAN:'sans-serif');g.strokeText(miles+' MILES',a,top+16);g.letterSpacing='1.5px';g.fillText(miles+' MILES',a,top+16);g.letterSpacing='0px';
+   g.lineWidth=3;g.strokeStyle=paper;g.font='10px '+(survey?ROMAN:modern?F:'sans-serif');g.strokeText(miles+' MILES',a,top+16);g.letterSpacing='1.5px';g.fillText(miles+' MILES',a,top+16);g.letterSpacing='0px';
   }
 
  }

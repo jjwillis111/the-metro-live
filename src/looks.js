@@ -5,8 +5,8 @@ const GRAND=/^(Connecticut|Massachusetts|Pennsylvania|Wisconsin|Georgia|New York
 const MALL=/^(Independence|Maryland|Virginia) Ave$|^(7th|17th|East Capitol) St$/; // the few extra streets worth drawing up close
 const DOWNTOWN=new Set(['Foggy Bottom','Downtown','Penn Quarter','Navy Yard','Southwest','Logan Circle','Shaw']);
 const sightZoom=s=>FAMOUS.has(s[0])?12:s[4]>=14?s[4]+.5:14;
-const LOOKS=[['modern','Modern','Black and calm'],['pictorial','Pictorial','In the style of 1926'],['survey','Survey','In the style of 1801'],['fifties','Road map','In the style of the 1950s']];
-const F='Fredoka,"Trebuchet MS",sans-serif',FELL='"IM Fell English",Georgia,serif',CAPS='"IM Fell English SC",Georgia,serif',GOUDY='"Sorts Mill Goudy",Georgia,serif',ROMAN='Cinzel,Georgia,serif',JOST='Jost,"Century Gothic",Futura,sans-serif',SCRIPT='Yellowtail,"Brush Script MT",cursive';
+const LOOKS=[['modern','Modern','A flat city poster'],['pictorial','Pictorial','In the style of 1926'],['survey','Survey','In the style of 1801'],['fifties','Road map','In the style of the 1950s']];
+const F=NIGHT?'"Inter Tight",Helvetica,Arial,sans-serif':'Barlow,"Trebuchet MS",sans-serif',FELL='"IM Fell English",Georgia,serif',CAPS='"IM Fell English SC",Georgia,serif',GOUDY='"Sorts Mill Goudy",Georgia,serif',ROMAN='Cinzel,Georgia,serif',JOST='Jost,"Century Gothic",Futura,sans-serif',SCRIPT='Yellowtail,"Brush Script MT",cursive';
 const pick=(day,night)=>NIGHT?night:day;
 // ink, paper and tints for the three printed maps, by day and at night
 const C={
@@ -32,17 +32,20 @@ const paperLook=()=>({lane:6,center:[38.888,-77.03],halo:C.halo,gap:12,edge:C.cr
     for(const[n,a,b,m,deg,s]of[['Potomac River',38.8600,-77.0360,13,57,17],['Potomac River',38.8130,-77.0335,12,84,19],['Anacostia River',38.8737,-76.9835,14,-27,19],['Tidal Basin',38.8848,-77.0385,14,0,16]]){
       if(z<m)continue;const[x,y]=at(a,b);g.font=T.water.at(s+(z-13)*3);g.save();g.translate(x,y);g.rotate(deg*Math.PI/180);g.fillText(n,0,0);g.restore()}
     g.restore()}});
+// the modern map: a flat poster in navy, blue and green, or in dark mode the black, brown and white of Metro's station signs
+const MOD=pick({land:'#121a2b',dcFill:'#1a2438',park:'#1f4a3d',water:'#2f6f94',road:['#2f3b54','#2f3b54','#2f3b54','#1e2840'],hw0:'#212c43',hw1:'#3b4966',dc:'#7787a6',state:'#7f90b0',main:'#fbf4e2',name:'#d3d3cc',sight:'#f0d9a6',area:'#8fb0c8',river:'#b9dcec',street:'#8593ad',line:5.2,lane:6.2,sign:['#e07a5f','#3f9c91','#e3ac3f','#7f8fd0'],signInk:'#121a2b',signName:'#f0b59f',signR:15,mark:'#f0d9a6',ink:{c:'#f5ecd7',s:'#c3b79b',d:'#23365a',p:'#e9a99a',q:'#c97868',g:'#5fa183',h:'#3b7a62',r:'#d9634a',b:'#6fb0d0',y:'#eebb4d',t:'#8d6a4d',w:'#fffaf0',o:'#e08a45',k:'#33435f'}},
+  {land:'#000',dcFill:null,park:'#10170d',water:'#1b2a33',road:['#3a322c','#38302a','#38302a','#221d19'],hw0:'#2a2521',hw1:'#4a4038',dc:'#6b5a4d',state:'#8d7c6e',main:'#fff',name:'#d8cfc6',sight:'#c9b7a4',area:'#9b8878',river:'#6d8a99',street:'#8a7a6d',line:6.6,lane:7.4,sign:['#4a3427','#4a3427','#4a3427','#4a3427'],signInk:'#fff',signName:'#e6d8c9',signR:5,mark:'#c9b7a4',ink:{c:'#ece5db',s:'#a89c8d',d:'#2c211a',p:'#cfc4b6',q:'#a89c8d',g:'#7d8568',h:'#5b634b',r:'#b4553f',b:'#7f97a3',y:'#d8c08c',t:'#7a5c46',w:'#fff',o:'#c2835a',k:'#5a4a3f'}});
 const T={
- modern:()=>({lane:5,center:[38.897,-77.03],stroke:[{weight:4}],halo:'#000',gap:11,edge:'#000',edgeW:5,
+ modern:()=>({lane:MOD.lane,center:[38.897,-77.03],stroke:[{weight:MOD.line+2.4,color:MOD.land,pane:'casing'},{weight:MOD.line}],halo:MOD.land,gap:12,edge:MOD.land,edgeW:4,ink:MOD.ink,
   icon:z=>z>=15?38:z>=14?28:22,
   sightZoom,
   areaZoom:(n,m)=>m<=11?m:KNOWN.has(n)?12:DOWNTOWN.has(n)?14:15.5,
   showRoad:(r,z)=>r[1]?z>=11&&z<14:z>=16||z>=13&&(GRAND.test(r[0])||z>=14&&MALL.test(r[0])),
-  station:{size:(z,main)=>(z>=14?14.5:z>=13?12.5:12)+(main?1.5:0),font:(s,main)=>`${main?600:400} ${s}px ${F}`,color:main=>main?'#fff':'#bfb7ca'},
-  sight:{size:z=>z>=14?13.5:12.5,font:s=>`500 ${s}px ${F}`,color:'#d9b978'},
-  area:{size:z=>z>=14?15:13.5,font:s=>`500 ${s}px ${F}`,color:'#8a7db0',space:'.4px'},
-  water:{font:`italic 400 13px ${F}`,color:'#3f7ba3',space:'0px'},
-  street:{font:s=>`400 ${s}px ${F}`,color:hw=>hw?'#6d6486':'#6a637c'}}),
+  station:{size:(z,main)=>(z>=14?15:z>=13?13:12.5)+(main?1.5:0),font:(s,main)=>`${main?700:500} ${s}px ${F}`,color:main=>main?MOD.main:MOD.name},
+  sight:{size:z=>z>=14?14:12.5,font:s=>`600 ${s}px ${F}`,color:MOD.sight},
+  area:{size:z=>(z>=14?15:13.5)+pick(1.5,0),font:s=>`600 ${s}px ${pick('"Barlow Condensed",',"")}${F}`,color:MOD.area,space:pick('2px','.3px'),up:!NIGHT},
+  water:{font:`italic 500 14px ${F}`,color:MOD.river,space:'.5px'},
+  street:{font:s=>`500 ${s}px ${F}`,color:()=>MOD.street}}),
  pictorial:()=>({...paperLook(),ribbon:true,engrave:pick(C.ink,'#0d0803'),compass:'rose',outline:.75,waves:1,
   ink:{c:'#f4ead2',s:'#c9b791',d:'#4a3a2c',p:'#d99a92',q:'#b5605c',g:'#8a9a5b',h:'#5f7443',r:'#b5422b',b:'#5d83aa',y:'#d9a93c',t:'#7a5433',w:'#fbf5e4',o:'#c9772b',k:'#4f4438'},
   station:{size:(z,main)=>(z>=14?16:14)+(main?3:0),font:(s,main)=>`400 ${s}px ${main?CAPS:FELL}`,color:()=>C.text},

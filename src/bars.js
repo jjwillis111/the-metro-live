@@ -30,7 +30,7 @@ const EMBLEM=Object.fromEntries(Object.entries({
   dart:['M14 10L19 3L21 5L16 11ZM4 20L9 13L11 15Z','M9 15L15 9M16 6L14 3M18 8L21 10'],
 }).map(([k,[f,l]])=>[k,[new Path2D(f),new Path2D(l)]]));
 const SIGN={
-  modern:{board:['#160c22','#160c22','#160c22','#160c22'],lit:['#ff4fb0','#35e0d0','#ffb02e','#a98bff'],name:'#ff9fd2'},
+  modern:{board:MOD.sign,lit:Array(4).fill(MOD.signInk),name:MOD.signName},
   pictorial:{board:pick(['#8e2150','#2f5578','#8a5a1e','#3f6b45'],['#5c1533','#1d3850','#5a3a12','#27452d']),lit:['#fbf1d8','#fbf1d8','#fbf1d8','#fbf1d8'],name:pick('#7c1c46','#f48ab2')},
   survey:{board:pick(['#5d1224','#2b1d14','#6b3312','#3d2a1c'],['#431020','#241810','#4a2410','#2e2014']),lit:['#f1dcbc','#f1dcbc','#f1dcbc','#f1dcbc'],name:pick('#6a1228','#eaa0ae')},
   fifties:{board:pick(['#c4217a','#1f8a94','#e0612a','#5a4a9c'],['#8a1656','#135d64','#9c3f17','#3d316e']),lit:['#fff6df','#fff6df','#fff6df','#fff6df'],name:pick('#a8186a','#ff8ac6')}}[LOOK];
@@ -38,9 +38,9 @@ function barSign(g,o,x,y,r){ // r is half the sign's width
   const board=SIGN.board[o.hue],lit=SIGN.lit[o.hue];
   g.save();g.translate(x,y);g.scale(r/16,r/16);g.lineCap=g.lineJoin='round';
   const shape=new Path2D();
-  if(LOOK==='modern'){ // a neon tube on black glass
-    shape.roundRect(-15,-15,30,30,9);
-    g.shadowColor=lit;g.shadowBlur=r*1.1;g.fillStyle=board;g.fill(shape);g.strokeStyle=lit;g.lineWidth=2.4;g.stroke(shape);g.shadowBlur=r*.5;
+  if(LOOK==='modern'){ // a flat round badge, or in dark mode a brown station sign
+    shape.roundRect(-15,-15,30,30,MOD.signR);
+    g.strokeStyle=MOD.land;g.lineWidth=4;g.stroke(shape);g.fillStyle=board;g.fill(shape);
   }else if(LOOK==='fifties'){ // a roadside marquee, ringed with bulbs under a star
     shape.roundRect(-15,-14,30,30,[15,15,6,6]);
     g.shadowColor='rgba(20,15,10,.45)';g.shadowBlur=r*.4;g.shadowOffsetY=r*.2;g.fillStyle=board;g.fill(shape);g.shadowColor='transparent';g.strokeStyle=lit;g.lineWidth=1.4;g.stroke(shape);
