@@ -84,7 +84,7 @@ function drawTrains(){
       const c=mid+s*((n-1)/2-i)*step,a=spot(t.path,c+s*l*mpp*.42),b=spot(t.path,c-s*l*mpp*.42),g=Math.atan2(a[1]-b[1],a[0]-b[0]);
       cars.push({x:(a[0]+b[0])/2-Math.sin(g)*side,y:(a[1]+b[1])/2+Math.cos(g)*side,g,nose:!i,tail:i===n-1}); // each direction keeps to its right
     }
-    if(z>=13.5&&labelsOn.letters)tags.push([t.line,cars[1],w,color]);
+    if(z>=12.5&&labelsOn.letters)tags.push([t.line,cars[1],w,color]);
     { // a soft shadow under each train by day; on the printed maps at night, a glow in its line's colour
       const dark=NIGHT&&LOOK!=='modern',pad=c=>{const d=l*.34;return[[c.x+Math.cos(c.g)*d,c.y+Math.sin(c.g)*d],[c.x-Math.cos(c.g)*d,c.y-Math.sin(c.g)*d]]},q=cars.flatMap(pad);
       tx.save();tx.lineCap=tx.lineJoin='round';if(!dark)tx.translate(w*.12,w*.24);tx.beginPath();q.forEach((p,i)=>i?tx.lineTo(...p):tx.moveTo(...p));
