@@ -7,16 +7,17 @@ const REACH=L.latLngBounds(stations.map(s=>s.pos));
 const spanLat=Math.max(REACH.getNorth()-MIDTOWN.lat,MIDTOWN.lat-REACH.getSouth()),spanLng=Math.max(REACH.getEast()-MIDTOWN.lng,MIDTOWN.lng-REACH.getWest());
 const EVENLY=L.latLngBounds([MIDTOWN.lat-spanLat,MIDTOWN.lng-spanLng],[MIDTOWN.lat+spanLat,MIDTOWN.lng+spanLng]);
 let least=11,middle=MIDTOWN;
+const HALF=.59;
 // On a phone the header and the browser's own bars sit mostly above the map, so the middle of the map looks
 // low. Downtown goes a little above it there, which is the middle of the screen as it is held.
 const centre=()=>{if(map.getZoom()<=least&&map.getCenter().distanceTo(middle)>50)map.setView(middle,least,{animate:false})};
 function fence(){
   const size=map.getSize(),phone=size.x<600;
-  least=Math.max(9,Math.min(11,map.getBoundsZoom(phone?REACH:EVENLY)));
+  least=Math.max(9,Math.min(11,map.getBoundsZoom(phone?REACH:EVENLY)),Math.log2(size.x*360/(256*2*HALF)));
   middle=map.unproject(map.project(MIDTOWN,least).add([0,phone?size.y*.07:0]),least);
   map.setMaxBounds(null);
   map.setMinZoom(least);if(map.getZoom()<least)map.setZoom(least,{animate:false});
-  map.setMaxBounds(L.latLngBounds([middle.lat-.42,middle.lng-.7],[middle.lat+.42,middle.lng+.7]));
+  map.setMaxBounds(L.latLngBounds([middle.lat-.42,middle.lng-HALF],[middle.lat+.42,middle.lng+HALF]));
   centre();
 }
 map.options.maxBoundsViscosity=1;
@@ -181,7 +182,8 @@ function dryLand(at,z,r,test){
   sheet.width=sheet.height=0;
  }
  const wet=(a,b)=>{const u=Math.round((a+dx-ref[0])/k/2+MW/2),v=Math.round((b+dy-ref[1])/k/2+MH/2);return u>=0&&v>=0&&u<MW&&v<MH&&waterMask[v*MW+u]===1};
- const [px,py]=phone?[W*.45,H*.8]:[W*.24,H*.14],spots=[];
+ // it starts beside the sign in the bottom left corner, on a phone and a computer alike
+ const [px,py]=phone?[210,H-130]:[370,H-130],spots=[];
  // the corner cards, the buttons down the side and the edge shading are all kept clear
  for(let b=r+30;b<H-r-70;b+=12)for(let a=r+30;a<W-r-30;a+=12){
   if(a>W-(phone?90:330)&&(b<(phone?110:300)||b>H-(phone?230:300)))continue;
@@ -196,44 +198,13 @@ function dryLand(at,z,r,test){
  return hit&&[hit[0]+dx,hit[1]+dy];
 }
 function marginalia(g,at,z,mark,test){
- compassAt=null;places(g,at,z,mark,test);
- if(z>11.5)return;
+ compassAt=null;
+ if(z>11.5)return places(g,at,z,mark,test);
  const phone=map.getSize().x<650,modern=LOOK==='modern',road=LOOK==='fifties',survey=LOOK==='survey';
  const ink=modern?'#7be3d5':NIGHT?C.text:C.ink,accent=modern?'#eee':NIGHT?C.soft:C.red,paper=modern?'#02080c':NIGHT?'#100f0c':C.cream;
- const s=phone?.8:1;
- let [x,y]=at(...(phone?[39.24,-77.15]:[38.794,-77.445]));
- // never cut off by the header on a short screen
- y=Math.max(y,at(39,-77)[1]-map.latLngToContainerPoint([39,-77]).y+80*s);
- const letter=(text,dy,font,color=ink,spacing=0)=>{
-  g.font=font;g.fillStyle=color;g.letterSpacing=spacing+'px';g.fillText(text,0,dy,245)
- };
  const rule=(x1,y1,x2,y2)=>{g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()};
  g.save();g.textAlign='center';g.textBaseline='middle';
- if(modern&&test(x-143*s,y-68*s,x+143*s,y+68*s)<1e8){
-  mark(x-145*s,y-70*s,x+145*s,y+70*s,2);
-  g.save();g.translate(x,y);g.scale(s,s);g.strokeStyle=ink;g.lineWidth=1;
-  const frame=new Path2D(survey?'M-136 -33 Q-112 -33 -111 -53 H-41 Q0 -76 41 -53 H111 Q112 -33 136 -33 V33 Q112 33 111 53 H41 Q0 76 -41 53 H-111 Q-112 33 -136 33Z':road?'M-124 -53 L134 -46 121 55 -135 46Z':'M-131 -44 L-119 -56 H119 L131 -44 V44 L119 56 H-119 L-131 44Z');
-  g.fillStyle=paper;g.globalAlpha=.95;g.fill(frame);g.globalAlpha=1;g.lineWidth=road?3:1.4;g.stroke(frame);
-  g.save();g.scale(.962,.906);g.lineWidth=.75;g.strokeStyle=accent;g.stroke(frame);g.restore();
-  for(const d of [-1,1]){
-   g.save();g.scale(d,1);
-   for(const j of [-1,1]){
-    g.save();g.scale(1,j);g.strokeStyle=accent;
-    rule(59,34,96,34);rule(75,37,96,37);
-    if(survey){g.beginPath();g.moveTo(97,34);g.bezierCurveTo(135,19,100,2,104,23);g.bezierCurveTo(109,39,125,7,112,9);g.stroke()}
-    else {rule(96,34,109,21);rule(96,37,112,21)}
-    g.restore();
-   }
-   g.restore();
-  }
-  letter(survey?'A PLAN OF':road?'CAPITAL REGION':modern?'METROPOLITAN AREA':'THE VICINITY OF',-31,'bold 10px '+(survey?ROMAN:'sans-serif'),accent,2.3);
-  letter(modern?'WASHINGTON':road?'Washington, D.C.':'Washington',-8,modern?'500 20px sans-serif':road?'bold italic 25px Georgia':survey?'italic 34px '+FELL:'bold 29px '+GOUDY,ink,modern?3:0);
-  const miles=z<10?10:z<11?5:3;
-  const len=map.getZoomScale(z,0)*256*miles*1609.344/(40075016.686*Math.cos((phone?39.24:38.794)*Math.PI/180))/s;
-  g.strokeStyle=ink;g.lineWidth=.9;g.strokeRect(-len/2,15,len,4);g.fillStyle=ink;
-  for(let i=0;i<6;i+=2)g.fillRect(-len/2+i*len/6,15,len/6,4);
-  letter(miles+' MILES',32,'10px '+(survey?ROMAN:'sans-serif'),ink,1.5);g.restore();
- }
+ places(g,at,z,mark,test);
  const r=phone?30:46,spot=dryLand(at,z,r,test);
  if(spot){
   const [a,b]=spot;
@@ -243,16 +214,16 @@ function marginalia(g,at,z,mark,test){
   for(let i=0;i<72;i++){g.rotate(Math.PI/36);g.lineWidth=i%3?.55:1.25;rule(0,r-1,0,r+(i%3?2:5))}
   if(!modern)compassArt(g,0,0,r*.83);
   else{
-   g.beginPath();g.arc(0,0,r*.78,0,7);g.stroke();g.fillStyle=ink;g.fill(new Path2D('M0 -25L-9 14 0 8 9 14Z'));letter('N',-r-11,'bold 11px sans-serif');
+   g.beginPath();g.arc(0,0,r*.78,0,7);g.stroke();g.fillStyle=ink;g.fill(new Path2D('M0 -25L-9 14 0 8 9 14Z'));g.font='bold 11px sans-serif';g.fillText('N',0,-r-11);
   }
   g.restore();
-  if(!modern){
+  { // every compass carries a scale, true at whatever zoom it is drawn
    const miles=z<10?10:z<11?5:3;
    const len=map.getZoomScale(z,0)*256*miles*1609.344/(40075016.686*Math.cos(39*Math.PI/180)),top=b+r+22;
    mark(a-len/2-8,top-6,a+len/2+8,top+26,2);
    g.strokeStyle=g.fillStyle=ink;g.lineWidth=.9;g.strokeRect(a-len/2,top,len,4);
    for(let i=0;i<6;i+=2)g.fillRect(a-len/2+i*len/6,top,len/6,4);
-   g.font='10px '+(survey?ROMAN:'sans-serif');g.letterSpacing='1.5px';g.fillText(miles+' MILES',a,top+16);g.letterSpacing='0px';
+   g.lineWidth=3;g.strokeStyle=paper;g.font='10px '+(survey?ROMAN:'sans-serif');g.strokeText(miles+' MILES',a,top+16);g.letterSpacing='1.5px';g.fillText(miles+' MILES',a,top+16);g.letterSpacing='0px';
   }
 
  }
@@ -276,3 +247,6 @@ map.on('popupclose',()=>document.body.classList.remove('sheet-open'));
 const vignette=document.createElement('div');vignette.className='vignette';map.getContainer().append(vignette);
 const shadeEdges=()=>{vignette.style.opacity=Math.max(0,Math.min(1,(least+1.5-map.getZoom())/1.5))};
 map.on('zoom zoomend resize',shadeEdges);shadeEdges();
+
+// everything above is in place, so labels can be drawn from here on
+edgesReady=true;

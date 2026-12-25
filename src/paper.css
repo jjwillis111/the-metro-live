@@ -65,8 +65,8 @@ html.pictorial.night .plate::after{box-shadow:inset 0 0 0 2px var(--cream),inset
 
 html.survey .plate{box-shadow:inset 0 0 150px #4a2c1599,inset 0 0 30px #4a2c1566;}html.survey.night .plate{box-shadow:none;border:1px solid var(--bdr);}
 html.fifties .plate{border:9px solid var(--cream);box-shadow:inset 0 0 0 2px #2b8f96,inset 0 0 0 5px var(--cream),inset 0 0 0 7px #e2513d;}html.fifties.night .plate{border-color:#000;}
-html.pictorial .t-pictorial,html.survey .t-survey,html.fifties .t-fifties{display:block;position:fixed;left:26px;bottom:26px;width:236px;height:auto;pointer-events:none;z-index:890;}
-html.survey .t-survey{width:300px;}html.fifties .t-fifties{width:256px;}
+html.pictorial .t-pictorial,html.survey .t-survey,html.fifties .t-fifties,html.modern .t-modern{display:block;position:fixed;left:26px;bottom:26px;width:236px;height:auto;pointer-events:none;z-index:890;}
+html.survey .t-survey{width:300px;}html.modern .t-modern{width:240px;}html.fifties .t-fifties{width:256px;}
 /* the title sign stays in the corner on phones and short windows too, only smaller */
 @media(max-height:620px){html .title-block.title-block.title-block{width:190px;left:14px;bottom:22px;}}
 @media(max-width:760px){html .title-block.title-block.title-block{width:136px;left:10px;bottom:38px;}html.survey .title-block.title-block.title-block{width:164px;}}
@@ -111,7 +111,7 @@ html.pictorial{--leaf:#8a9a5b;}html.pictorial.night{--leaf:#3d4f2a;}html.survey{
 /* up close: bigger stops, a smaller title block */
 .near .stop-dot{width:14px;height:14px;border-width:3px;}.near .stop-dot.xfer{width:23px;height:23px;border-width:4px;}
 html.paper .near .stop-dot{width:15px;height:15px;}html.paper .near .stop-dot.xfer{width:25px;height:25px;border-width:3px;}
-@media(min-width:761px){html.pictorial .near .title-block{width:176px;}html.survey .near .title-block{width:216px;}html.fifties .near .title-block{width:190px;}}
+@media(min-width:761px){html.modern .near .title-block{width:180px;}html.pictorial .near .title-block{width:176px;}html.survey .near .title-block{width:216px;}html.fifties .near .title-block{width:190px;}}
 .plane,.ship,.beast{background:none;border:0;}.beast svg{display:block;}.beast i{position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font-family:var(--f-body);font-style:italic;}.ship svg{display:block;filter:drop-shadow(1px 2px 2px rgba(20,12,6,.45));}.plane svg{display:block;filter:drop-shadow(2px 4px 3px rgba(20,12,6,.45));}
 html:not(.paper) .plane svg{filter:drop-shadow(0 0 4px rgba(53,224,208,.8));}
 .plane b,.ship b{position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font:600 10px/1.1 var(--f-body);color:var(--txt);text-shadow:0 0 3px var(--surf),0 0 3px var(--surf),0 0 2px var(--surf);}

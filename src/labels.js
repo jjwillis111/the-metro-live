@@ -30,7 +30,9 @@ function fitUnion(){
     html:`<div class="stop-hit${unionSize?' at-landmark':''}" style="width:${w}px;height:${h}px"><div class="stop-dot"></div></div>`}));
   markWatched();
 }
+var edgesReady; // set once everything the labels draw from has loaded; a remembered view can ask sooner
 function drawLabels(){
+  if(!edgesReady)return;
   const size=map.getSize(),z=map.getZoom(),px=Math.round(size.x*.35),py=Math.round(size.y*.35),W=size.x+2*px,H=size.y+2*py,dpr=Math.min(devicePixelRatio||1,Math.max(2,Math.min(3,Math.sqrt(8000000/(W*H)))));
   if(!size.x)return;
   unionSize=0;
@@ -159,7 +161,7 @@ function drawLabels(){
   fitUnion();
 }
 map.on('zoomend',styleRoads);
-map.on('moveend resize',()=>{drawLabels();lc.style.opacity=dc.style.opacity=1;trainStage()});
+map.on('moveend resize',()=>{if(!edgesReady)return;drawLabels();lc.style.opacity=dc.style.opacity=1;trainStage()});
 // the canvas can't ask for a web font until its style sheet is in, so fetch them once the page has loaded, then redraw
 addEventListener('load',()=>Promise.allSettled([T.station.font(14,true),T.station.font(14,false),T.sight.font(13),T.area.font(14),T.water.font,T.street.font(12)].map(f=>document.fonts.load(f))).then(()=>drawLabels()));
 for(const[k,name]of[['stations','Station names'],['areas','Neighborhoods'],['sights','Attractions'],['streets','Large streets'],['bars','Bar districts'],['letters','Line letters on trains'],['large','Larger text']]){

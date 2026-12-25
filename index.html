@@ -888,8 +888,8 @@ html.pictorial.night .plate::after{box-shadow:inset 0 0 0 2px var(--cream),inset
 
 html.survey .plate{box-shadow:inset 0 0 150px #4a2c1599,inset 0 0 30px #4a2c1566;}html.survey.night .plate{box-shadow:none;border:1px solid var(--bdr);}
 html.fifties .plate{border:9px solid var(--cream);box-shadow:inset 0 0 0 2px #2b8f96,inset 0 0 0 5px var(--cream),inset 0 0 0 7px #e2513d;}html.fifties.night .plate{border-color:#000;}
-html.pictorial .t-pictorial,html.survey .t-survey,html.fifties .t-fifties{display:block;position:fixed;left:26px;bottom:26px;width:236px;height:auto;pointer-events:none;z-index:890;}
-html.survey .t-survey{width:300px;}html.fifties .t-fifties{width:256px;}
+html.pictorial .t-pictorial,html.survey .t-survey,html.fifties .t-fifties,html.modern .t-modern{display:block;position:fixed;left:26px;bottom:26px;width:236px;height:auto;pointer-events:none;z-index:890;}
+html.survey .t-survey{width:300px;}html.modern .t-modern{width:240px;}html.fifties .t-fifties{width:256px;}
 /* the title sign stays in the corner on phones and short windows too, only smaller */
 @media(max-height:620px){html .title-block.title-block.title-block{width:190px;left:14px;bottom:22px;}}
 @media(max-width:760px){html .title-block.title-block.title-block{width:136px;left:10px;bottom:38px;}html.survey .title-block.title-block.title-block{width:164px;}}
@@ -934,7 +934,7 @@ html.pictorial{--leaf:#8a9a5b;}html.pictorial.night{--leaf:#3d4f2a;}html.survey{
 /* up close: bigger stops, a smaller title block */
 .near .stop-dot{width:14px;height:14px;border-width:3px;}.near .stop-dot.xfer{width:23px;height:23px;border-width:4px;}
 html.paper .near .stop-dot{width:15px;height:15px;}html.paper .near .stop-dot.xfer{width:25px;height:25px;border-width:3px;}
-@media(min-width:761px){html.pictorial .near .title-block{width:176px;}html.survey .near .title-block{width:216px;}html.fifties .near .title-block{width:190px;}}
+@media(min-width:761px){html.modern .near .title-block{width:180px;}html.pictorial .near .title-block{width:176px;}html.survey .near .title-block{width:216px;}html.fifties .near .title-block{width:190px;}}
 .plane,.ship,.beast{background:none;border:0;}.beast svg{display:block;}.beast i{position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font-family:var(--f-body);font-style:italic;}.ship svg{display:block;filter:drop-shadow(1px 2px 2px rgba(20,12,6,.45));}.plane svg{display:block;filter:drop-shadow(2px 4px 3px rgba(20,12,6,.45));}
 html:not(.paper) .plane svg{filter:drop-shadow(0 0 4px rgba(53,224,208,.8));}
 .plane b,.ship b{position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font:600 10px/1.1 var(--f-body);color:var(--txt);text-shadow:0 0 3px var(--surf),0 0 3px var(--surf),0 0 2px var(--surf);}
@@ -1071,6 +1071,13 @@ html.survey.night .vignette,html.pictorial.night .vignette,html.fifties.night .v
   <path fill="#d9472f" d="M14 124H276V152H14Z"/>
   <text x="145" y="144" text-anchor="middle" font-family="Jost,Futura,sans-serif" font-weight="700" font-size="17" letter-spacing="4" fill="#fff6df">BY METRO RAIL</text>
   <path fill="#f4bf3a" stroke="#262d35" stroke-width="1.300" stroke-linejoin="round" d="M252 9L254.7 31.6L264.7 25.3L258.4 35.3L281 38L258.4 40.7L264.7 50.7L254.7 44.4L252 67L249.3 44.4L239.3 50.7L245.6 40.7L223 38L245.6 35.3L239.3 25.3L249.3 31.6Z"/><circle cx="252" cy="38" r="4" fill="#fff6df" stroke="#262d35" stroke-width="1.100"/>
+</svg>
+<svg class="title-block t-modern" viewBox="0 0 280 120" role="img" aria-label="Metropolitan area, Washington">
+  <path d="M22 4H258L276 22V98L258 116H22L4 98V22Z" fill="#02080c" fill-opacity=".94" stroke="#7be3d5" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M25 11H255L269 25V95L255 109H25L11 95V25Z" fill="none" stroke="#f4f1ff" stroke-width=".8" opacity=".55"/>
+  <text x="140" y="37" text-anchor="middle" fill="#f4f1ff" font-size="13" font-weight="700" letter-spacing="3.500" font-family="var(--f-body),sans-serif">METROPOLITAN AREA</text>
+  <text x="140" y="75" text-anchor="middle" fill="#7be3d5" font-size="30" font-weight="600" letter-spacing="4" font-family="var(--f-body),sans-serif">WASHINGTON</text>
+  <g stroke-width="4" stroke-linecap="round"><path stroke="#c9332a" d="M62 93h20"/><path stroke="#d97f10" d="M88 93h20"/><path stroke="#9aa3a8" d="M114 93h20"/><path stroke="#2456c9" d="M140 93h20"/><path stroke="#d9b414" d="M166 93h20"/><path stroke="#06904a" d="M192 93h20"/></g>
 </svg>
 
 <section class="leave" id="leave" aria-label="When to leave" hidden></section>
@@ -2038,12 +2045,25 @@ const BIG=Object.fromEntries(Object.entries({
   wwii:[lawn,['b','M14 84a36 10 0 1 0 72 0a36 10 0 1 0-72 0Z'],['c',box(2,42,16,46)+box(82,42,16,46)],['d',arch(6,54,8,34)+arch(86,54,8,34)],['s',box(0,39,20,4)+box(80,39,20,4)],['c',row(26,74,7,56,4.4,22)],['h',row(26,74,7,60,2.4,6)],['w','M47 84Q48 58 44 54Q50 56 50 64Q50 56 56 54Q52 58 53 84Z']],
   wall:[lawn,['d','M0 78L50 52L100 78V88L50 92L0 88Z'],['k','M50 52L100 78V88L50 92Z'],['s',row(12,42,6,76,1,9)+row(58,88,6,76,1,9)],['r',disc(30,91,2)+disc(66,91,2)],['h',disc(14,60,9,11)+disc(86,60,9,11)],['g',disc(22,58,7,9)+disc(79,57,7,9)]],
 }).map(([k,v])=>[k,v.map(([c,d])=>[INK[c],new Path2D(d)])]));
+// The black map draws its landmarks flat and simple on a strip of lawn, so these two follow suit there.
+if(LOOK==='modern')Object.entries({
+  station:[lawn,['s',box(4,87,92,5)],
+    ['c',box(3,62,25,26)+box(72,62,25,26)],['s',box(1,57,29,5)+box(70,57,29,5)],['d',arches(9,22,3,68,6,20)+arches(78,91,3,68,6,20)],
+    ['c',box(26,36,48,52)],['s',box(23,31,54,6)+box(23,50,54,4)],['c','M34 31Q50 17 66 31Z'],
+    ['d',arch(30.5,59,11,29)+arch(44.5,56,11,32)+arch(58.5,59,11,29)],['s',row(36,64,3,40,6,8)],
+    ['s',box(49.3,8,1.4,16)],['r',box(50.7,8,12,7.5)],['g',round(7,87)+round(93,87)]],
+  umarket:[lawn,['s',box(4,87,92,5)],['c',box(8,50,84,38)],['s',box(5,46,90,6)],['d',row(16,84,5,64,11,24)],
+    ['r','M8 58H92L96 67Q90 71 84 67Q78 71 72 67Q66 71 60 67Q54 71 48 67Q42 71 36 67Q30 71 24 67Q18 71 12 67Q8 70 4 67Z'],
+    ['k',row(24,76,2,36,2,10)],['r',box(10,11,80,28)],['g',round(7,87)+round(93,87)]],
+}).forEach(([k,v])=>BIG[k]=v.map(([c,d])=>[INK[c],new Path2D(d)]));
 function paintBig(g,name,x,y,size){
   const u=size/100,shapes=BIG[name];g.save();g.translate(x-size/2,y-size/2);g.scale(u,u);g.lineJoin='round';
   g.strokeStyle=T.edge;g.lineWidth=5/u;shapes.forEach(([,p])=>g.stroke(p));
   const line=T.engrave||T.misprint||'rgba(20,12,30,.55)';
   shapes.forEach(([c,p])=>{g.fillStyle=c;g.fill(p);g.save();if(T.misprint)g.translate(1/u,.8/u);g.strokeStyle=line;g.lineWidth=.8/u;g.stroke(p);g.restore()});
-  if(name==='umarket'){g.font='700 27px Oswald,"Arial Narrow","Roboto Condensed",sans-serif';g.textAlign='center';g.textBaseline='alphabetic';const red=LOOK==='survey';g.strokeStyle=red?INK.c:'#14100e';g.fillStyle=red?INK.r:'#fff';g.lineWidth=red?4:5;
+  if(name==='umarket'&&LOOK==='modern'){g.font='700 13px Oswald,"Arial Narrow","Roboto Condensed",sans-serif';g.textAlign='center';g.fillStyle='#fff';
+    g.fillText('UNION',50,23.5,72);g.fillText('MARKET',50,35.5,72)}
+  else if(name==='umarket'){g.font='700 27px Oswald,"Arial Narrow","Roboto Condensed",sans-serif';g.textAlign='center';g.textBaseline='alphabetic';const red=LOOK==='survey';g.strokeStyle=red?INK.c:'#14100e';g.fillStyle=red?INK.r:'#fff';g.lineWidth=red?4:5;
     for(const[t,b]of[['UNION',36],['MARKET',63]]){g.strokeText(t,50,b,92);g.fillText(t,50,b,92)}}
   g.restore();
 }
@@ -2333,7 +2353,9 @@ function fitUnion(){
     html:`<div class="stop-hit${unionSize?' at-landmark':''}" style="width:${w}px;height:${h}px"><div class="stop-dot"></div></div>`}));
   markWatched();
 }
+var edgesReady; // set once everything the labels draw from has loaded; a remembered view can ask sooner
 function drawLabels(){
+  if(!edgesReady)return;
   const size=map.getSize(),z=map.getZoom(),px=Math.round(size.x*.35),py=Math.round(size.y*.35),W=size.x+2*px,H=size.y+2*py,dpr=Math.min(devicePixelRatio||1,Math.max(2,Math.min(3,Math.sqrt(8000000/(W*H)))));
   if(!size.x)return;
   unionSize=0;
@@ -2462,7 +2484,7 @@ function drawLabels(){
   fitUnion();
 }
 map.on('zoomend',styleRoads);
-map.on('moveend resize',()=>{drawLabels();lc.style.opacity=dc.style.opacity=1;trainStage()});
+map.on('moveend resize',()=>{if(!edgesReady)return;drawLabels();lc.style.opacity=dc.style.opacity=1;trainStage()});
 // the canvas can't ask for a web font until its style sheet is in, so fetch them once the page has loaded, then redraw
 addEventListener('load',()=>Promise.allSettled([T.station.font(14,true),T.station.font(14,false),T.sight.font(13),T.area.font(14),T.water.font,T.street.font(12)].map(f=>document.fonts.load(f))).then(()=>drawLabels()));
 for(const[k,name]of[['stations','Station names'],['areas','Neighborhoods'],['sights','Attractions'],['streets','Large streets'],['bars','Bar districts'],['letters','Line letters on trains'],['large','Larger text']]){
@@ -2681,16 +2703,17 @@ const REACH=L.latLngBounds(stations.map(s=>s.pos));
 const spanLat=Math.max(REACH.getNorth()-MIDTOWN.lat,MIDTOWN.lat-REACH.getSouth()),spanLng=Math.max(REACH.getEast()-MIDTOWN.lng,MIDTOWN.lng-REACH.getWest());
 const EVENLY=L.latLngBounds([MIDTOWN.lat-spanLat,MIDTOWN.lng-spanLng],[MIDTOWN.lat+spanLat,MIDTOWN.lng+spanLng]);
 let least=11,middle=MIDTOWN;
+const HALF=.59;
 // On a phone the header and the browser's own bars sit mostly above the map, so the middle of the map looks
 // low. Downtown goes a little above it there, which is the middle of the screen as it is held.
 const centre=()=>{if(map.getZoom()<=least&&map.getCenter().distanceTo(middle)>50)map.setView(middle,least,{animate:false})};
 function fence(){
   const size=map.getSize(),phone=size.x<600;
-  least=Math.max(9,Math.min(11,map.getBoundsZoom(phone?REACH:EVENLY)));
+  least=Math.max(9,Math.min(11,map.getBoundsZoom(phone?REACH:EVENLY)),Math.log2(size.x*360/(256*2*HALF)));
   middle=map.unproject(map.project(MIDTOWN,least).add([0,phone?size.y*.07:0]),least);
   map.setMaxBounds(null);
   map.setMinZoom(least);if(map.getZoom()<least)map.setZoom(least,{animate:false});
-  map.setMaxBounds(L.latLngBounds([middle.lat-.42,middle.lng-.7],[middle.lat+.42,middle.lng+.7]));
+  map.setMaxBounds(L.latLngBounds([middle.lat-.42,middle.lng-HALF],[middle.lat+.42,middle.lng+HALF]));
   centre();
 }
 map.options.maxBoundsViscosity=1;
@@ -2855,7 +2878,8 @@ function dryLand(at,z,r,test){
   sheet.width=sheet.height=0;
  }
  const wet=(a,b)=>{const u=Math.round((a+dx-ref[0])/k/2+MW/2),v=Math.round((b+dy-ref[1])/k/2+MH/2);return u>=0&&v>=0&&u<MW&&v<MH&&waterMask[v*MW+u]===1};
- const [px,py]=phone?[W*.45,H*.8]:[W*.24,H*.14],spots=[];
+ // it starts beside the sign in the bottom left corner, on a phone and a computer alike
+ const [px,py]=phone?[210,H-130]:[370,H-130],spots=[];
  // the corner cards, the buttons down the side and the edge shading are all kept clear
  for(let b=r+30;b<H-r-70;b+=12)for(let a=r+30;a<W-r-30;a+=12){
   if(a>W-(phone?90:330)&&(b<(phone?110:300)||b>H-(phone?230:300)))continue;
@@ -2870,44 +2894,13 @@ function dryLand(at,z,r,test){
  return hit&&[hit[0]+dx,hit[1]+dy];
 }
 function marginalia(g,at,z,mark,test){
- compassAt=null;places(g,at,z,mark,test);
- if(z>11.5)return;
+ compassAt=null;
+ if(z>11.5)return places(g,at,z,mark,test);
  const phone=map.getSize().x<650,modern=LOOK==='modern',road=LOOK==='fifties',survey=LOOK==='survey';
  const ink=modern?'#7be3d5':NIGHT?C.text:C.ink,accent=modern?'#eee':NIGHT?C.soft:C.red,paper=modern?'#02080c':NIGHT?'#100f0c':C.cream;
- const s=phone?.8:1;
- let [x,y]=at(...(phone?[39.24,-77.15]:[38.794,-77.445]));
- // never cut off by the header on a short screen
- y=Math.max(y,at(39,-77)[1]-map.latLngToContainerPoint([39,-77]).y+80*s);
- const letter=(text,dy,font,color=ink,spacing=0)=>{
-  g.font=font;g.fillStyle=color;g.letterSpacing=spacing+'px';g.fillText(text,0,dy,245)
- };
  const rule=(x1,y1,x2,y2)=>{g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()};
  g.save();g.textAlign='center';g.textBaseline='middle';
- if(modern&&test(x-143*s,y-68*s,x+143*s,y+68*s)<1e8){
-  mark(x-145*s,y-70*s,x+145*s,y+70*s,2);
-  g.save();g.translate(x,y);g.scale(s,s);g.strokeStyle=ink;g.lineWidth=1;
-  const frame=new Path2D(survey?'M-136 -33 Q-112 -33 -111 -53 H-41 Q0 -76 41 -53 H111 Q112 -33 136 -33 V33 Q112 33 111 53 H41 Q0 76 -41 53 H-111 Q-112 33 -136 33Z':road?'M-124 -53 L134 -46 121 55 -135 46Z':'M-131 -44 L-119 -56 H119 L131 -44 V44 L119 56 H-119 L-131 44Z');
-  g.fillStyle=paper;g.globalAlpha=.95;g.fill(frame);g.globalAlpha=1;g.lineWidth=road?3:1.4;g.stroke(frame);
-  g.save();g.scale(.962,.906);g.lineWidth=.75;g.strokeStyle=accent;g.stroke(frame);g.restore();
-  for(const d of [-1,1]){
-   g.save();g.scale(d,1);
-   for(const j of [-1,1]){
-    g.save();g.scale(1,j);g.strokeStyle=accent;
-    rule(59,34,96,34);rule(75,37,96,37);
-    if(survey){g.beginPath();g.moveTo(97,34);g.bezierCurveTo(135,19,100,2,104,23);g.bezierCurveTo(109,39,125,7,112,9);g.stroke()}
-    else {rule(96,34,109,21);rule(96,37,112,21)}
-    g.restore();
-   }
-   g.restore();
-  }
-  letter(survey?'A PLAN OF':road?'CAPITAL REGION':modern?'METROPOLITAN AREA':'THE VICINITY OF',-31,'bold 10px '+(survey?ROMAN:'sans-serif'),accent,2.3);
-  letter(modern?'WASHINGTON':road?'Washington, D.C.':'Washington',-8,modern?'500 20px sans-serif':road?'bold italic 25px Georgia':survey?'italic 34px '+FELL:'bold 29px '+GOUDY,ink,modern?3:0);
-  const miles=z<10?10:z<11?5:3;
-  const len=map.getZoomScale(z,0)*256*miles*1609.344/(40075016.686*Math.cos((phone?39.24:38.794)*Math.PI/180))/s;
-  g.strokeStyle=ink;g.lineWidth=.9;g.strokeRect(-len/2,15,len,4);g.fillStyle=ink;
-  for(let i=0;i<6;i+=2)g.fillRect(-len/2+i*len/6,15,len/6,4);
-  letter(miles+' MILES',32,'10px '+(survey?ROMAN:'sans-serif'),ink,1.5);g.restore();
- }
+ places(g,at,z,mark,test);
  const r=phone?30:46,spot=dryLand(at,z,r,test);
  if(spot){
   const [a,b]=spot;
@@ -2917,16 +2910,16 @@ function marginalia(g,at,z,mark,test){
   for(let i=0;i<72;i++){g.rotate(Math.PI/36);g.lineWidth=i%3?.55:1.25;rule(0,r-1,0,r+(i%3?2:5))}
   if(!modern)compassArt(g,0,0,r*.83);
   else{
-   g.beginPath();g.arc(0,0,r*.78,0,7);g.stroke();g.fillStyle=ink;g.fill(new Path2D('M0 -25L-9 14 0 8 9 14Z'));letter('N',-r-11,'bold 11px sans-serif');
+   g.beginPath();g.arc(0,0,r*.78,0,7);g.stroke();g.fillStyle=ink;g.fill(new Path2D('M0 -25L-9 14 0 8 9 14Z'));g.font='bold 11px sans-serif';g.fillText('N',0,-r-11);
   }
   g.restore();
-  if(!modern){
+  { // every compass carries a scale, true at whatever zoom it is drawn
    const miles=z<10?10:z<11?5:3;
    const len=map.getZoomScale(z,0)*256*miles*1609.344/(40075016.686*Math.cos(39*Math.PI/180)),top=b+r+22;
    mark(a-len/2-8,top-6,a+len/2+8,top+26,2);
    g.strokeStyle=g.fillStyle=ink;g.lineWidth=.9;g.strokeRect(a-len/2,top,len,4);
    for(let i=0;i<6;i+=2)g.fillRect(a-len/2+i*len/6,top,len/6,4);
-   g.font='10px '+(survey?ROMAN:'sans-serif');g.letterSpacing='1.5px';g.fillText(miles+' MILES',a,top+16);g.letterSpacing='0px';
+   g.lineWidth=3;g.strokeStyle=paper;g.font='10px '+(survey?ROMAN:'sans-serif');g.strokeText(miles+' MILES',a,top+16);g.letterSpacing='1.5px';g.fillText(miles+' MILES',a,top+16);g.letterSpacing='0px';
   }
 
  }
@@ -2950,6 +2943,9 @@ map.on('popupclose',()=>document.body.classList.remove('sheet-open'));
 const vignette=document.createElement('div');vignette.className='vignette';map.getContainer().append(vignette);
 const shadeEdges=()=>{vignette.style.opacity=Math.max(0,Math.min(1,(least+1.5-map.getZoom())/1.5))};
 map.on('zoom zoomend resize',shadeEdges);shadeEdges();
+
+// everything above is in place, so labels can be drawn from here on
+edgesReady=true;
 
 
 // ── Start ─────────────────────────────────────────────────────────
