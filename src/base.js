@@ -1,7 +1,11 @@
+// The District's legal line, from DC GIS ("DC Boundary" layer), thinned to about 20 m. On the
+// Potomac it runs along the Virginia shore, not down the middle of the river.
+// Pairs are ten-thousandths of a degree north of 38 and east of -77.
+function dcLine(){return '9344 -1198,9339 -1190,9321 -1175,9282 -1160,9274 -1149,9247 -1127,9216 -1085,9200 -1068,9176 -1056,9161 -1043,9147 -1036,9133 -1035,9127 -1030,9111 -1007,9076 -966,9034 -881,9023 -828,9025 -792,9011 -734,9012 -706,9003 -687,8992 -676,8981 -676,8972 -672,8945 -660,8937 -652,8911 -645,8903 -638,8896 -644,8885 -642,8840 -609,8807 -590,8803 -579,8803 -553,8797 -541,8789 -538,8790 -535,8766 -515,8739 -517,8716 -502,8713 -492,8720 -465,8724 -462,8730 -465,8740 -464,8749 -472,8756 -458,8731 -424,8712 -405,8697 -395,8667 -380,8651 -377,8643 -379,8637 -404,8637 -425,8634 -428,8632 -417,8624 -404,8627 -399,8632 -398,8633 -381,8613 -376,8611 -368,8598 -354,8577 -342,8550 -328,8523 -323,8501 -322,8501 -320,8445 -331,8428 -339,8401 -346,8394 -368,8393 -389,8395 -418,8398 -430,8406 -434,8402 -439,8402 -447,8412 -461,8413 -479,8406 -475,8405 -464,8401 -459,8399 -465,8385 -454,8361 -451,8358 -456,8358 -451,8335 -442,8332 -445,8334 -438,8315 -433,8311 -427,8315 -419,8333 -426,8337 -419,8321 -391,8302 -378,8246 -388,8236 -401,8234 -411,8221 -407,8215 -396,8207 -400,8200 -397,8193 -388,8189 -391,8156 -381,8148 -361,8006 -392,7916 -390,8929 909,9960 -410,9344 -1198'.split(',').map(p=>{const[a,b]=p.split(' ');return[38+a/1e4,-77+b/1e4]})}
 function blackBase(){
 // ── Base map: parks, water and large streets, drawn from data in this file ──
 const base=L.canvas({pane:'river',padding:.6});
-if(MOD.dcFill)L.polygon([[38.9345,-77.1198],[38.9955,-77.041],[38.8929,-76.9094],[38.7916,-77.039]],{renderer:base,stroke:false,fillColor:MOD.dcFill,fillOpacity:1,interactive:false}).addTo(map);
+if(MOD.dcFill)L.polygon(dcLine(),{renderer:base,stroke:false,fillColor:MOD.dcFill,fillOpacity:1,interactive:false}).addTo(map);
 L.polygon(GEO.PARKS,{renderer:base,stroke:false,fillColor:MOD.park,fillOpacity:1,interactive:false}).addTo(map);
 L.polygon(GEO.WATER,{renderer:base,stroke:false,fillColor:MOD.water,fillOpacity:1,fillRule:'evenodd',interactive:false}).addTo(map);
 const roadSets=[r=>r[1],r=>!r[1]&&GRAND.test(r[0]),r=>!r[1]&&!GRAND.test(r[0])&&MALL.test(r[0]),r=>!r[1]&&!GRAND.test(r[0])&&!MALL.test(r[0])].map((f,i)=>({least:[0,12,14,16][i],layer:L.polyline(GEO.ROADS.filter(f).flatMap(r=>r[2]),{renderer:base,color:MOD.road[i],weight:1,smoothFactor:1.2,interactive:false})}));
@@ -13,7 +17,7 @@ const dc=map.createPane('decor').appendChild(document.createElement('canvas')),d
 map.getPane('decor').style.cssText+='z-index:160;pointer-events:none';
 function drawDecor(W,H,dpr,at){ // the District line
   dc.width=W*dpr;dc.height=H*dpr;dc.style.width=W+'px';dc.style.height=H+'px';dx.setTransform(dpr,0,0,dpr,0,0);
-  dx.strokeStyle=MOD.dc;dx.lineWidth=1.2;dx.setLineDash([2,6]);dx.lineCap='round';dx.beginPath();[[38.9345,-77.1198],[38.9955,-77.041],[38.8929,-76.9094],[38.7916,-77.039]].forEach((c,i)=>{const p=at(...c);i?dx.lineTo(...p):dx.moveTo(...p)});dx.stroke();
+  dx.strokeStyle=MOD.dc;dx.lineWidth=1.2;dx.setLineDash([2,6]);dx.lineCap='round';dx.beginPath();dcLine().forEach((c,i)=>{const p=at(...c);i?dx.lineTo(...p):dx.moveTo(...p)});dx.stroke();
 }
   return{dc,styleRoads,drawDecor};
 }
