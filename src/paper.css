@@ -178,3 +178,9 @@ html.survey .vignette{--v:62,34,14;--deep:.8;}
 html.pictorial .vignette{--v:112,74,32;--deep:.62;}
 html.fifties .vignette{--v:31,110,118;--deep:.5;}
 html.survey.night .vignette,html.pictorial.night .vignette,html.fifties.night .vignette{--v:0,0,0;--deep:.95;}
+/* narrow phones and phones held sideways: the header and the departures card take less room */
+@media(max-width:700px){.logo h1{flex-direction:column;align-items:flex-start;}.logo h1 small{display:none;}}
+@media(max-width:400px){header{gap:5px!important;padding:0 6px!important;}.logo{gap:6px;}.logo .logo-icon{width:32px;height:32px;}html .logo h1{font-size:14px!important;}html.pictorial .logo h1{font-size:17px!important;}html.survey .logo h1{font-size:12.5px!important;}html.fifties .logo h1{font-size:19px!important;}
+  header .hdr-btn{width:34px;min-width:34px;padding:0;}.status-bar{gap:4px;}.status-bar .word{display:none;}}
+@media(max-height:500px){.leave.empty .lv-crest,.leave.empty .lv-out>p,.leave.empty .lv-top{display:none;}html .leave.empty{width:auto;}html.pictorial .leave.empty{padding:8px 10px;}}
+@media(max-height:500px){html.fifties .logo h1{font-size:19px!important;}html.fifties .logo h1 .m{padding-left:10px;}}

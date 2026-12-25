@@ -13,9 +13,9 @@ const labelsOn=Object.assign({stations:true,streets:true,areas:true,sights:true,
 // ── Up close, landmarks grow and the best known grow most ──
 const TOP=new Set(['Union Station','White House','US Capitol','Washington Monument','Lincoln Memorial','Jefferson Memorial','Chinatown']);
 const SECOND=new Set(['Kennedy Center','National Zoo','National Cathedral','Library of Congress','WWII Memorial','MLK Memorial','Vietnam Veterans Memorial','Smithsonian Castle','Arlington Cemetery','The Pentagon','The Wharf','Nationals Park']);
-function landmarkSize(s,z){const g=Math.min(1.5,1+(z-14)*.32)*Math.min(1,.8+innerWidth/4000);return(s[0]==='Union Station'?125:s[0]==='Union Market'?82:TOP.has(s[0])?100:SECOND.has(s[0])?74:58)*g}
+function landmarkSize(s,z){const g=Math.min(1.5,1+(z-14)*.32)*Math.min(1,.8+innerWidth/4000);return(s[0]==='Union Station'?125:s[0]==='Union Market'?62:TOP.has(s[0])?100:SECOND.has(s[0])?74:58)*g}
 // further out, never smaller than a bar sign
-const farSize=(s,z)=>Math.max(T.icon(z),z<12?26:z<13?34:42)*(TOP.has(s[0])?1.1:1)*(innerWidth<600?(z<13?.7:.85):1)*(s[0]==='US Capitol'?1.15:s[0]==='Union Station'?1.35:s[0]==='Union Market'?1.25:1);
+const farSize=(s,z)=>Math.max(T.icon(z),z<12?26:z<13?34:42)*(TOP.has(s[0])?1.1:1)*(innerWidth<600?(z<13?.7:.85):1)*(s[0]==='US Capitol'?1.15:s[0]==='Union Station'?1.35:1);
 
 // ── Labels: placed so they never overlap each other, most useful first ──
 map.createPane('labels').style.cssText+='z-index:450;pointer-events:none';

@@ -163,13 +163,34 @@ function places(g,at,z,mark,test){
  }
  g.restore();
 }
+// Somewhere for the compass and its scale that is dry land and clear of labels and controls, whatever the
+// shape of the screen. It looks for the clear spot nearest the usual place.
+const probe=document.createElement('canvas').getContext('2d');
+function dryLand(at,z,r,test){
+ if(!region)return null;
+ const {x:W,y:H}=map.getSize(),phone=W<650,ref=at(39,-77),c=map.latLngToContainerPoint([39,-77]),dx=ref[0]-c.x,dy=ref[1]-c.y,k=2**(z-11);
+ const wet=(a,b)=>probe.isPointInPath(region.water,(a+dx-ref[0])/k,(b+dy-ref[1])/k,'evenodd');
+ const [px,py]=phone?[W*.45,H*.8]:[W*.24,H*.14],spots=[];
+ // the corner cards, the buttons down the side and the edge shading are all kept clear
+ for(let b=r+30;b<H-r-70;b+=12)for(let a=r+30;a<W-r-30;a+=12){
+  if(a>W-(phone?90:330)&&(b<(phone?110:300)||b>H-(phone?230:300)))continue;
+  spots.push([a,b,Math.hypot(a-px,b-py)]);
+ }
+ spots.sort((p,q)=>p[2]-q[2]);
+ const dry=([a,b])=>{for(let v=-r-12;v<=r+44;v+=8)for(let u=-r-12;u<=r+12;u+=8)if(wet(a+u,b+v))return false;return true};
+ const free=([a,b])=>test(a+dx-r-9,b+dy-r-15,a+dx+r+9,b+dy+r+40)===0;
+ const hit=spots.find(p=>free(p)&&dry(p))||spots.find(p=>dry(p)&&test(p[0]+dx-r,p[1]+dy-r,p[0]+dx+r,p[1]+dy+r+30)<40);
+ return hit&&[hit[0]+dx,hit[1]+dy];
+}
 function marginalia(g,at,z,mark,test){
  places(g,at,z,mark,test);
  if(z>11.5)return;
  const phone=map.getSize().x<650,modern=LOOK==='modern',road=LOOK==='fifties',survey=LOOK==='survey';
  const ink=modern?'#7be3d5':NIGHT?C.text:C.ink,accent=modern?'#eee':NIGHT?C.soft:C.red,paper=modern?'#02080c':NIGHT?'#100f0c':C.cream;
- const [x,y]=at(...(phone?[39.24,-77.15]:[38.794,-77.445]));
  const s=phone?.8:1;
+ let [x,y]=at(...(phone?[39.24,-77.15]:[38.794,-77.445]));
+ // never cut off by the header on a short screen
+ y=Math.max(y,at(39,-77)[1]-map.latLngToContainerPoint([39,-77]).y+80*s);
  const letter=(text,dy,font,color=ink,spacing=0)=>{
   g.font=font;g.fillStyle=color;g.letterSpacing=spacing+'px';g.fillText(text,0,dy,245)
  };
@@ -200,8 +221,9 @@ function marginalia(g,at,z,mark,test){
   for(let i=0;i<6;i+=2)g.fillRect(-len/2+i*len/6,15,len/6,4);
   letter(miles+' MILES',32,'10px '+(survey?ROMAN:'sans-serif'),ink,1.5);g.restore();
  }
- const [a,b]=at(...(phone?[38.53,-77.02]:[39.101,-77.354])),r=phone?32:46;
- if(test(a-r-9,b-r-15,a+r+9,b+r+12)<1e8){
+ const r=phone?30:46,spot=dryLand(at,z,r,test);
+ if(spot){
+  const [a,b]=spot;
   mark(a-r-10,b-r-16,a+r+10,b+r+14,2);
   g.save();g.translate(a,b);g.strokeStyle=ink;
   g.fillStyle=paper;g.globalAlpha=.86;g.beginPath();g.arc(0,0,r,0,7);g.fill();g.globalAlpha=1;
