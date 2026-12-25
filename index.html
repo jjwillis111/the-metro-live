@@ -966,6 +966,8 @@ html .leave.leave.empty{width:auto;padding:6px 10px;}
 html .leaflet-control-attribution.leaflet-control-attribution{font-size:9px!important;line-height:1.3;margin:0 8px 8px 0!important;}
 .notice{font-size:13px;}
 }
+.print.night{filter:brightness(0) invert(62%) sepia(.55) saturate(1.6)}
+.print.dim{filter:brightness(.72)}
 </style>
 </head>
 <body>
@@ -2722,6 +2724,12 @@ const BEASTART=(()=>{
     fill:{body:'#7a9a62',wing:'#b4553f',belly:'#e8cf96',beak:'#d9a441',eye:'#fffaf0',ink:'#22160d',metal:'#b8b3a2',wood:'#8a5a3a',paper:'#fffaf0'}};
 })();
 map.createPane('beasts').style.cssText+='z-index:170;pointer-events:none';
+// Where a map has real period engravings, they are printed straight onto it and grow with it, like the
+// pictures on an old chart. Each is [file, latitude, longitude, width in degrees of longitude, height / width].
+// A phone is tall and narrow, so there they sit above and below the lines.
+const PRINTS=innerWidth<600?{
+  survey:[['woodcut',39.225,-77.29,.34,.55],['oldwind',39.24,-76.9,.17,1.3],['serpent',38.66,-77.27,.36,.54],['kraken',38.65,-76.87,.34,.47],['rose',38.53,-77.07,.23,.95]]}:{
+  survey:[['woodcut',39.078,-77.36,.21,.57],['serpent',38.862,-77.40,.23,.54],['kraken',38.752,-76.82,.23,.47],['rose',38.985,-76.725,.125,.95],['oldwind',39.075,-76.935,.12,1.3]]};
 function beastIcon([name,,,art]){
   const parts=art;
   const z=map.getZoom(),s=(z<10?58:z<11?84:z<12?100:120)*(innerWidth<600?.8:1),A=BEASTART;
@@ -2729,8 +2737,15 @@ function beastIcon([name,,,art]){
   const shadow=A.misprint?`<g transform="translate(2.500 2)" opacity=".55">${parts.filter(([c])=>c).map(([,d])=>`<path d="${d}" fill="${A.misprint}"/>`).join('')}</g>`:'';
   return L.divIcon({className:'beast',iconSize:[s,s],iconAnchor:[s/2,s/2],html:`<svg viewBox="0 0 100 100" width="${s}" height="${s}" overflow="visible">${shadow}${paths}</svg><i style="color:${A.text};font-size:${(s<70?11:13)*(art.length?1:1.35)}px${art.length?'':';top:40%;letter-spacing:.2em'}">${name}</i>`});
 }
-const beasts=BEASTS.map(b=>({b,m:L.marker([b[1],b[2]],{pane:'beasts',icon:beastIcon(b),interactive:false,keyboard:false}).addTo(map)}));
-map.on('zoomend',()=>beasts.forEach(o=>o.m.setIcon(beastIcon(o.b))));
+if(PRINTS[LOOK]){
+  for(const[file,lat,lng,w,ratio]of PRINTS[LOOK]){
+    const h=w*ratio*Math.cos(lat*Math.PI/180);
+    L.imageOverlay(`art/${LOOK}-${file}.webp`,[[lat-h/2,lng-w/2],[lat+h/2,lng+w/2]],{pane:'beasts',className:'print'+(NIGHT?(file==='rose'?' dim':' night'):''),interactive:false,alt:''}).addTo(map);
+  }
+}else{
+  const beasts=BEASTS.map(b=>({b,m:L.marker([b[1],b[2]],{pane:'beasts',icon:beastIcon(b),interactive:false,keyboard:false}).addTo(map)}));
+  map.on('zoomend',()=>beasts.forEach(o=>o.m.setIcon(beastIcon(o.b))));
+}
 
 
 // ── Start ─────────────────────────────────────────────────────────
