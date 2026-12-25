@@ -969,6 +969,8 @@ html .leaflet-control-attribution.leaflet-control-attribution{font-size:9px!impo
 }
 .print.night{filter:brightness(0) invert(62%) sepia(.55) saturate(1.6)}
 .print.dim{filter:brightness(.72)}
+.leaflet-popup.side .leaflet-popup-tip-container{display:none;}
+.leaflet-popup.side .leaflet-popup-content{width:max-content!important;min-width:0!important;max-width:var(--side);max-height:60vh;overflow-y:auto;}
 .leaflet-popup.docked{transform:none!important;left:8px!important;right:8px;bottom:10px!important;top:auto!important;width:auto!important;margin:0 auto!important;max-width:420px;z-index:1000;}
 .leaflet-popup.docked .leaflet-popup-content-wrapper{width:100%;box-sizing:border-box;}
 .leaflet-popup.docked .leaflet-popup-content{width:auto!important;max-height:46vh;overflow-y:auto;}
@@ -1034,6 +1036,12 @@ html.modern.night{
 .vignette{--v:0,0,0;}
 @media(max-width:700px){.logo h1{font-size:17px;}}
 }
+
+/* the top bar tucked away, so the map and its border fill the screen */
+html.nobar{--hdr:0px!important;}
+html.nobar header{display:none;}
+/* on phones the notice stops short of the buttons, so none of them hides under it */
+@media(max-width:600px){.notice{left:8px!important;transform:none;width:auto!important;right:62px;box-sizing:border-box;}}
 </style>
 </head>
 <body>
@@ -1751,6 +1759,17 @@ function showLock(){
   document.querySelectorAll('#viewPicks button').forEach(b=>b.disabled=on);
 }
 lockBtn.onclick=()=>setLock(!locked);
+// Full screen: the top bar tucks away so the map and its border fill the screen. The same button brings it back.
+const barBtn=L.DomUtil.create('button','lock-btn bar-btn');
+const Bar=L.Control.extend({options:{position:'bottomright'},onAdd(){L.DomEvent.disableClickPropagation(barBtn);return barBtn}});map.addControl(new Bar());
+function setBar(hide,keep){
+  if(keep)store.set('nobar',hide);document.documentElement.classList.toggle('nobar',hide);if(hide)openPanel(false);
+  barBtn.innerHTML=`<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${hide?'M8 3v5H3M12 3v5h5M8 17v-5H3M12 17v-5h5':'M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4'}"/></svg>`;
+  barBtn.title=barBtn.ariaLabel=hide?'Show the Top Bar':'Full Screen';barBtn.setAttribute('aria-pressed',hide);
+  map.invalidateSize();
+}
+barBtn.onclick=()=>setBar(!document.documentElement.classList.contains('nobar'),true);
+setBar(!!store.get('nobar',false));
 const VIEWS={Downtown:[[38.8800,-77.0530],[38.9060,-77.0030]],City:[[38.8450,-77.1000],[38.9500,-76.9500]],'All Lines':[[38.6650,-77.4950],[39.1250,-76.5650]]};
 for(const k in VIEWS){const b=document.createElement('button');b.className='small-btn';b.textContent=k;b.onclick=()=>{
   const wide=innerWidth>760,o={paddingTopLeft:[wide?150:0,0],paddingBottomRight:[wide&&panelIsOpen()?300:0,0]},c=L.latLngBounds(VIEWS[k]);
@@ -3018,16 +3037,36 @@ function marginalia(g,at,z,mark,test){
 
 // Details for a plane, boat or train. On a phone, or whenever the bubble would run off the screen, they
 // open as a card across the bottom, where all of it can be read without moving the map.
+// The info box goes beside whatever was tapped, right side first, then left. Only when neither has room
+// does it become a sheet along the bottom.
+function besidePopup(popup,el){
+  const o=popup.options,m=map.getContainer(),box=m.getBoundingClientRect(),src=popup._source,icon=src&&(src._icon||src._path);
+  o.home??=o.offset;o.offset=o.home;el.classList.remove('side');
+  const p=map.latLngToContainerPoint(popup.getLatLng()),a=icon?icon.getBoundingClientRect():{left:box.left+p.x-12,right:box.left+p.x+12,top:box.top+p.y-12,bottom:box.top+p.y+12};
+  const avoid=['#leave','#panel:not(.hidden)','.leaflet-bottom.leaflet-right'].map(q=>document.querySelector(q)?.getBoundingClientRect()).filter(r=>r&&r.width);
+  for(const way of[1,-1]){
+    const room=(way>0?box.right-a.right:a.left-box.left)-16;if(room<170)continue;
+    el.style.setProperty('--side',Math.min(270,room)-30+'px');el.classList.add('side');popup._containerWidth=el.offsetWidth;popup._updatePosition();
+    const r=el.firstChild.getBoundingClientRect(),left=way>0?a.right+10:a.left-10-r.width;
+    let top=Math.max(box.top+8,Math.min(box.bottom-r.height-8,(a.top+a.bottom)/2-r.height/2));
+    const hit=()=>avoid.find(v=>left<v.right&&left+r.width>v.left&&top<v.bottom&&top+r.height>v.top);
+    const v=hit();if(v)top=v.bottom+6; // slide below a card in the way, if there is room there
+    if(r.height>box.height-16||left<box.left+4||left+r.width>box.right-4||top+r.height>box.bottom-4||hit())continue;
+    o.offset=L.point(o.home).add([left-r.left,top-r.top]);popup._updatePosition();return true;
+  }
+  o.offset=o.home;el.classList.remove('side');return false;
+}
 function dockPopup(popup){
   const el=popup.getElement();if(!el||!popup.isOpen())return;
-  const m=map.getContainer(),box=m.getBoundingClientRect(),r=el.firstChild.getBoundingClientRect();
-  const out=r.left<box.left+4||r.right>box.right-4||r.top<box.top+4||r.bottom>box.bottom-4;
-  if(!el.classList.contains('docked')&&!(innerWidth<=760||innerHeight<=620||out))return;
-  el.classList.add('docked');if(el.parentNode!==m)m.append(el);
+  if(!el.classList.contains('docked')&&besidePopup(popup,el))return;
+  const m=map.getContainer();el.classList.remove('side');el.classList.add('docked');if(el.parentNode!==m)m.append(el);
   document.body.classList.add('sheet-open');
 }
-map.on('popupopen',e=>{e.popup.getElement()?.classList.remove('docked');dockPopup(e.popup);requestAnimationFrame(()=>dockPopup(e.popup))});
-map.on('popupclose',()=>document.body.classList.remove('sheet-open'));
+let shown=null; // the open box, checked again whenever the map or the thing it belongs to moves
+const replace=()=>{if(shown)dockPopup(shown)};
+map.on('popupopen',e=>{shown=e.popup;shown.getElement()?.classList.remove('docked');shown._source?.on('move',replace);dockPopup(shown);requestAnimationFrame(replace)});
+map.on('popupclose',e=>{e.popup._source?.off('move',replace);shown=null;document.body.classList.remove('sheet-open')});
+map.on('moveend resize',replace);
 
 // The edges of the sheet darken or fade away as the view nears the furthest it can go.
 const vignette=document.createElement('div');vignette.className='vignette';map.getContainer().append(vignette);

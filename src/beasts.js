@@ -263,16 +263,36 @@ function marginalia(g,at,z,mark,test){
 
 // Details for a plane, boat or train. On a phone, or whenever the bubble would run off the screen, they
 // open as a card across the bottom, where all of it can be read without moving the map.
+// The info box goes beside whatever was tapped, right side first, then left. Only when neither has room
+// does it become a sheet along the bottom.
+function besidePopup(popup,el){
+  const o=popup.options,m=map.getContainer(),box=m.getBoundingClientRect(),src=popup._source,icon=src&&(src._icon||src._path);
+  o.home??=o.offset;o.offset=o.home;el.classList.remove('side');
+  const p=map.latLngToContainerPoint(popup.getLatLng()),a=icon?icon.getBoundingClientRect():{left:box.left+p.x-12,right:box.left+p.x+12,top:box.top+p.y-12,bottom:box.top+p.y+12};
+  const avoid=['#leave','#panel:not(.hidden)','.leaflet-bottom.leaflet-right'].map(q=>document.querySelector(q)?.getBoundingClientRect()).filter(r=>r&&r.width);
+  for(const way of[1,-1]){
+    const room=(way>0?box.right-a.right:a.left-box.left)-16;if(room<170)continue;
+    el.style.setProperty('--side',Math.min(270,room)-30+'px');el.classList.add('side');popup._containerWidth=el.offsetWidth;popup._updatePosition();
+    const r=el.firstChild.getBoundingClientRect(),left=way>0?a.right+10:a.left-10-r.width;
+    let top=Math.max(box.top+8,Math.min(box.bottom-r.height-8,(a.top+a.bottom)/2-r.height/2));
+    const hit=()=>avoid.find(v=>left<v.right&&left+r.width>v.left&&top<v.bottom&&top+r.height>v.top);
+    const v=hit();if(v)top=v.bottom+6; // slide below a card in the way, if there is room there
+    if(r.height>box.height-16||left<box.left+4||left+r.width>box.right-4||top+r.height>box.bottom-4||hit())continue;
+    o.offset=L.point(o.home).add([left-r.left,top-r.top]);popup._updatePosition();return true;
+  }
+  o.offset=o.home;el.classList.remove('side');return false;
+}
 function dockPopup(popup){
   const el=popup.getElement();if(!el||!popup.isOpen())return;
-  const m=map.getContainer(),box=m.getBoundingClientRect(),r=el.firstChild.getBoundingClientRect();
-  const out=r.left<box.left+4||r.right>box.right-4||r.top<box.top+4||r.bottom>box.bottom-4;
-  if(!el.classList.contains('docked')&&!(innerWidth<=760||innerHeight<=620||out))return;
-  el.classList.add('docked');if(el.parentNode!==m)m.append(el);
+  if(!el.classList.contains('docked')&&besidePopup(popup,el))return;
+  const m=map.getContainer();el.classList.remove('side');el.classList.add('docked');if(el.parentNode!==m)m.append(el);
   document.body.classList.add('sheet-open');
 }
-map.on('popupopen',e=>{e.popup.getElement()?.classList.remove('docked');dockPopup(e.popup);requestAnimationFrame(()=>dockPopup(e.popup))});
-map.on('popupclose',()=>document.body.classList.remove('sheet-open'));
+let shown=null; // the open box, checked again whenever the map or the thing it belongs to moves
+const replace=()=>{if(shown)dockPopup(shown)};
+map.on('popupopen',e=>{shown=e.popup;shown.getElement()?.classList.remove('docked');shown._source?.on('move',replace);dockPopup(shown);requestAnimationFrame(replace)});
+map.on('popupclose',e=>{e.popup._source?.off('move',replace);shown=null;document.body.classList.remove('sheet-open')});
+map.on('moveend resize',replace);
 
 // The edges of the sheet darken or fade away as the view nears the furthest it can go.
 const vignette=document.createElement('div');vignette.className='vignette';map.getContainer().append(vignette);

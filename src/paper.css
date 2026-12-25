@@ -146,6 +146,8 @@ html .leaflet-control-attribution.leaflet-control-attribution{font-size:9px!impo
 }
 .print.night{filter:brightness(0) invert(62%) sepia(.55) saturate(1.6)}
 .print.dim{filter:brightness(.72)}
+.leaflet-popup.side .leaflet-popup-tip-container{display:none;}
+.leaflet-popup.side .leaflet-popup-content{width:max-content!important;min-width:0!important;max-width:var(--side);max-height:60vh;overflow-y:auto;}
 .leaflet-popup.docked{transform:none!important;left:8px!important;right:8px;bottom:10px!important;top:auto!important;width:auto!important;margin:0 auto!important;max-width:420px;z-index:1000;}
 .leaflet-popup.docked .leaflet-popup-content-wrapper{width:100%;box-sizing:border-box;}
 .leaflet-popup.docked .leaflet-popup-content{width:auto!important;max-height:46vh;overflow-y:auto;}
@@ -211,3 +213,9 @@ html.modern.night{
 .vignette{--v:0,0,0;}
 @media(max-width:700px){.logo h1{font-size:17px;}}
 }
+
+/* the top bar tucked away, so the map and its border fill the screen */
+html.nobar{--hdr:0px!important;}
+html.nobar header{display:none;}
+/* on phones the notice stops short of the buttons, so none of them hides under it */
+@media(max-width:600px){.notice{left:8px!important;transform:none;width:auto!important;right:62px;box-sizing:border-box;}}
