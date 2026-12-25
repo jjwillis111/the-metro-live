@@ -76,7 +76,7 @@ function drawTrains(){
   const list=[...trains.values()].filter(t=>visible[t.line]).sort((a,b)=>(alerts[a.id]?1:0)-(alerts[b.id]?1:0));
   const tags=[];
   for(const t of list){
-    const side=z>=14?w*.3:2,n=2,   // two cars: short enough to show where the train really is
+    const side=z>=14?w*.32:z>=12?w*.4:2,n=2,   // two cars: short enough to show where the train really is
       s=t.dir?1:-1,half=n*step/2,mid=Math.max(half,Math.min(t.path.len-half,t.shown)),c0=spot(t.path,mid);
     if(c0[0]<-80||c0[1]<-80||c0[0]>W+80||c0[1]>H+80)continue;
     const color=LINES[t.line].shade[t.dir],pale=inkOn(color)!=='#fff',ring={'alert-red':'255,60,60','alert-yellow':'255,215,0'}[alerts[t.id]?.cls],cars=[];
@@ -92,11 +92,11 @@ function drawTrains(){
     }
     const each=f=>{for(const c of cars){tx.save();tx.translate(c.x,c.y);tx.rotate(c.g);if(Math.cos(c.g)<-.01)tx.scale(1,-1);f(c);tx.restore()}};
     if(T.car){T.car(each,l,w,color,ring,beat,z);continue}
-    if(z>=12)each(c=>{if(!c.nose)return;const r=w*2.3,h=tx.createLinearGradient(l/2,0,l/2+r,0);h.addColorStop(0,'rgba(255,240,180,.6)');h.addColorStop(1,'rgba(255,240,180,0)');tx.fillStyle=h;tx.beginPath();tx.moveTo(l/2-1,w*.05);tx.lineTo(l/2+r,-w*.55);tx.lineTo(l/2+r,w*.75);tx.lineTo(l/2-1,w*.3);tx.fill()});
+    if(z>=14)each(c=>{if(!c.nose)return;const r=w*2.3,h=tx.createLinearGradient(l/2,0,l/2+r,0);h.addColorStop(0,'rgba(255,240,180,.6)');h.addColorStop(1,'rgba(255,240,180,0)');tx.fillStyle=h;tx.beginPath();tx.moveTo(l/2-1,w*.05);tx.lineTo(l/2+r,-w*.55);tx.lineTo(l/2+r,w*.75);tx.lineTo(l/2-1,w*.3);tx.fill()});
     each(c=>{carShape(l,w,c.nose,c.tail);tx.lineJoin='round';if(ring){tx.strokeStyle=`rgba(${ring},.35)`;tx.lineWidth=8+beat*6;tx.stroke();tx.strokeStyle=`rgb(${ring})`;tx.lineWidth=5+beat;tx.stroke()}else{tx.strokeStyle='#000';tx.lineWidth=3;tx.stroke()}});
     each(c=>{
       tx.fillStyle='#8d8797';for(const q of[-.27,.27]){tx.beginPath();tx.arc(l*q,w*.4,w*.13,0,7);tx.fill()}
-      carShape(l,w,c.nose,c.tail);tx.fillStyle=color;tx.fill();
+      carShape(l,w,c.nose,c.tail);tx.fillStyle=color;tx.fill();tx.strokeStyle='rgba(255,255,255,.5)';tx.lineWidth=.8;tx.stroke(); // a pale rim, so dark shades don't shrink into the black
       tx.fillStyle=pale?'rgba(0,0,0,.28)':'rgba(255,255,255,.38)';tx.fillRect(-l/2+w*.06,w*.1,l-w*.12,w*.1);
       const lit=pale?'#27304d':'#ffe9a8',a=-l/2+w*(c.tail?.36:.16),b=l/2-w*(c.nose?.5:.16),k=z>=14?4:z>=12?3:2,u=(b-a)/k;
       tx.fillStyle=lit;for(let i=0;i<k;i++)tx.fillRect(a+u*i+u*.12,-w*.32,u*.76,w*.29);

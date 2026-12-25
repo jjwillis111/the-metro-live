@@ -132,6 +132,7 @@ function renderLeave(){
   if(!trip.on)return;
   const out=lvq('.lv-out'),edit=lvq('.lv-edit');
   edit.textContent=tripForm?'Cancel':managing?'Done':'Edit';edit.hidden=!tripForm&&!trip.places.length;
+  $('leave').classList.toggle('empty',!tripForm&&!trip.places.length);
   if(tripForm){out.innerHTML='';return}
   if(!trip.places.length){out.innerHTML='<p>Save work and a few other places. This shows when to walk out the door for each.</p><button class="lv-add">Add a place</button>';return}
   const from=origin0();let top='';

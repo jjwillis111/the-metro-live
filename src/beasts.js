@@ -1,8 +1,8 @@
 // ── The edges of the map: how far it goes, and the creatures that live beyond the last stations ──
-// The furthest out it zooms is half a step past fitting every line, Ashburn included.
+// The furthest out it zooms is just far enough to fit every line, Ashburn included.
 const REACH=L.latLngBounds(stations.map(s=>s.pos));
 function fence(){
-  const least=Math.max(8.5,Math.min(11,map.getBoundsZoom(REACH)-.5));
+  const least=Math.max(9,Math.min(11,map.getBoundsZoom(REACH)));
   map.setMinZoom(least);if(map.getZoom()<least)map.setZoom(least,{animate:false});
 }
 map.options.maxBoundsViscosity=1;

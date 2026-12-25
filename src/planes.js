@@ -110,7 +110,7 @@ const planeBtn=L.DomUtil.create('button','lock-btn plane-btn');
 const Planes=RELAY&&L.Control.extend({options:{position:'bottomright'},onAdd(){L.DomEvent.disableClickPropagation(planeBtn);return planeBtn}});if(RELAY)map.addControl(new Planes());
 const planeSw=RELAY?switchRow('Planes overhead','Live flights around Washington',planesOn,()=>setPlanes(!planesOn)):planeBtn;
 function showPlanes(note){
-  planeBtn.innerHTML=`<svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path d="${PLANE_PATHS.jet}" fill="${planesOn?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`+(planesOn&&note?`<span>${note}</span>`:'');
+  planeBtn.innerHTML=`<svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path d="${PLANE_PATHS.jet}" fill="${planesOn?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`+(planesOn&&note?`<span>${note.replace(/ planes$/,'<em> planes</em>')}</span>`:'');
   planeBtn.title=planeBtn.ariaLabel=planesOn?'Hide planes':'Show planes overhead';planeBtn.setAttribute('aria-pressed',planesOn);planeSw.setAttribute('aria-pressed',planesOn);
 }
 function setPlanes(on){

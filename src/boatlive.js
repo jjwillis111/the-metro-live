@@ -60,7 +60,7 @@ const shipBtn=L.DomUtil.create('button','lock-btn plane-btn');
 const Ships=L.Control.extend({options:{position:'bottomright'},onAdd(){L.DomEvent.disableClickPropagation(shipBtn);return shipBtn}});map.addControl(new Ships());
 const shipSw=switchRow('Real boats','Live boats on the Potomac and Anacostia',boatsOn,()=>setBoats(!boatsOn));
 function showShips(note){
-  shipBtn.innerHTML=`<svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path d="M3 20H29L24 27H8ZM15 4L25 17H15ZM12 8V17H6Z" fill="${boatsOn?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`+(boatsOn&&note?`<span>${note}</span>`:'');
+  shipBtn.innerHTML=`<svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path d="M3 20H29L24 27H8ZM15 4L25 17H15ZM12 8V17H6Z" fill="${boatsOn?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`+(boatsOn&&note?`<span>${note.replace(/ boats$/,'<em> boats</em>')}</span>`:'');
   shipBtn.title=shipBtn.ariaLabel=boatsOn?'Hide real boats':'Show real boats';shipBtn.setAttribute('aria-pressed',boatsOn);shipSw.setAttribute('aria-pressed',boatsOn);
 }
 function setBoats(on){
