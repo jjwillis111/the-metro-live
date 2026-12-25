@@ -58,7 +58,6 @@ html.pictorial h1{font-size:27px;letter-spacing:.5px;}html.survey h1{font-size:2
 @media(max-width:600px){html.pictorial h1{font-size:18px;}html.survey h1{font-size:14px;}html.fifties h1{font-size:23px;}}
 html.fifties header{border-bottom:4px solid #2b8f96;}
 html.fifties .leave,html.fifties .pick,html.fifties .pick i{border-radius:10px;}html.fifties .leave{border:2px solid #2b8f96;}
-@media(max-width:600px){html.paper .logo-icon{display:none;}}
 html.pictorial .plate{border:3px solid var(--cream);--a:repeating-linear-gradient(90deg,var(--ink) 0 26px,var(--cream) 26px 52px);--d:repeating-linear-gradient(0deg,var(--ink) 0 26px,var(--cream) 26px 52px);
   background:var(--a) 0 0/100% 7px no-repeat,var(--a) 0 100%/100% 7px no-repeat,var(--d) 0 0/7px 100% no-repeat,var(--d) 100% 0/7px 100% no-repeat;outline:1px solid var(--ink);outline-offset:-3px;}
 html.pictorial .plate::after{content:'';position:absolute;inset:7px;border:1px solid var(--ink);box-shadow:inset 0 0 0 2px var(--cream),inset 0 0 0 3px var(--ink),inset 0 0 110px #6b431a4d;}
@@ -156,3 +155,18 @@ body.sheet-open .title-block,body.sheet-open .notice,body.sheet-open .leaflet-bo
 @media(max-width:600px){html .leave .lv-out,html .leave .lv-form{max-height:calc(100dvh - var(--hdr) - 190px);overscroll-behavior:contain;}html .leave.picking .lv-form,html .leave.picking .lv-out{max-height:0;}}
 /* close in, a phone needs the whole screen for the map */
 @media(max-width:760px){html body.near .title-block.title-block.title-block{display:none;}}
+
+/* the logo and name, top left: one mark per map, drawn in that map's manner */
+.logo{gap:11px;min-width:0;}
+.logo .logo-icon{display:none;width:42px;height:42px;flex-shrink:0;}
+html.modern .li-modern,html.pictorial .li-pictorial,html.survey .li-survey,html.fifties .li-fifties{display:block!important;}
+.logo h1{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:.28em;line-height:1;margin:0;}
+.logo h1 small{flex-basis:100%;margin-top:4px;font-family:var(--f-body);font-size:10px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--mut);white-space:nowrap;}
+html.fifties .logo h1 small{letter-spacing:.16em;color:#23828a;}html.fifties.night .logo h1 small{color:#7fd0d0;}
+@media(max-width:600px){
+  .logo{gap:8px;}.logo .logo-icon{width:40px;height:40px;}
+  .logo h1{flex-direction:column;align-items:flex-start;}
+  .logo h1 small{display:none;}
+  html.modern .logo h1{font-size:17px;}html.pictorial .logo h1{font-size:21px;}html.survey .logo h1{font-size:15px;}html.fifties .logo h1{font-size:23px;line-height:.82;}
+  html.fifties .logo h1 .m{padding-left:12px;}
+}
