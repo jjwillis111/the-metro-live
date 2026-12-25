@@ -170,3 +170,11 @@ html.fifties .logo h1 small{letter-spacing:.16em;color:#23828a;}html.fifties.nig
   html.modern .logo h1{font-size:17px;}html.pictorial .logo h1{font-size:21px;}html.survey .logo h1{font-size:15px;}html.fifties .logo h1{font-size:23px;line-height:.82;}
   html.fifties .logo h1 .m{padding-left:12px;}
 }
+/* one vignette per map: each closes in from the edges in its own colour */
+.vignette{position:absolute;inset:0;z-index:650;pointer-events:none;--v:0,0,0;--deep:.95;
+  background:radial-gradient(ellipse 72% 72% at 50% 50%,rgba(var(--v),0) 55%,rgba(var(--v),calc(var(--deep)*.45)) 80%,rgba(var(--v),var(--deep)) 100%);
+  box-shadow:inset 0 0 70px 12px rgba(var(--v),calc(var(--deep)*.75));}
+html.survey .vignette{--v:62,34,14;--deep:.8;}
+html.pictorial .vignette{--v:112,74,32;--deep:.62;}
+html.fifties .vignette{--v:31,110,118;--deep:.5;}
+html.survey.night .vignette,html.pictorial.night .vignette,html.fifties.night .vignette{--v:0,0,0;--deep:.95;}

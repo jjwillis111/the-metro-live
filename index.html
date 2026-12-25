@@ -993,6 +993,14 @@ html.fifties .logo h1 small{letter-spacing:.16em;color:#23828a;}html.fifties.nig
   html.modern .logo h1{font-size:17px;}html.pictorial .logo h1{font-size:21px;}html.survey .logo h1{font-size:15px;}html.fifties .logo h1{font-size:23px;line-height:.82;}
   html.fifties .logo h1 .m{padding-left:12px;}
 }
+/* one vignette per map: each closes in from the edges in its own colour */
+.vignette{position:absolute;inset:0;z-index:650;pointer-events:none;--v:0,0,0;--deep:.95;
+  background:radial-gradient(ellipse 72% 72% at 50% 50%,rgba(var(--v),0) 55%,rgba(var(--v),calc(var(--deep)*.45)) 80%,rgba(var(--v),var(--deep)) 100%);
+  box-shadow:inset 0 0 70px 12px rgba(var(--v),calc(var(--deep)*.75));}
+html.survey .vignette{--v:62,34,14;--deep:.8;}
+html.pictorial .vignette{--v:112,74,32;--deep:.62;}
+html.fifties .vignette{--v:31,110,118;--deep:.5;}
+html.survey.night .vignette,html.pictorial.night .vignette,html.fifties.night .vignette{--v:0,0,0;--deep:.95;}
 </style>
 </head>
 <body>
@@ -2668,15 +2676,20 @@ const MIDTOWN=L.latLng(38.895,-77.03);
 const REACH=L.latLngBounds(stations.map(s=>s.pos));
 const spanLat=Math.max(REACH.getNorth()-MIDTOWN.lat,MIDTOWN.lat-REACH.getSouth()),spanLng=Math.max(REACH.getEast()-MIDTOWN.lng,MIDTOWN.lng-REACH.getWest());
 const EVENLY=L.latLngBounds([MIDTOWN.lat-spanLat,MIDTOWN.lng-spanLng],[MIDTOWN.lat+spanLat,MIDTOWN.lng+spanLng]);
-let least=11;
-const centre=()=>{if(map.getZoom()<=least&&map.getCenter().distanceTo(MIDTOWN)>50)map.setView(MIDTOWN,least,{animate:false})};
+let least=11,middle=MIDTOWN;
+// On a phone the header and the browser's own bars sit mostly above the map, so the middle of the map looks
+// low. Downtown goes a little above it there, which is the middle of the screen as it is held.
+const centre=()=>{if(map.getZoom()<=least&&map.getCenter().distanceTo(middle)>50)map.setView(middle,least,{animate:false})};
 function fence(){
-  least=Math.max(9,Math.min(11,map.getBoundsZoom(map.getSize().x<600?REACH:EVENLY)));
+  const size=map.getSize(),phone=size.x<600;
+  least=Math.max(9,Math.min(11,map.getBoundsZoom(phone?REACH:EVENLY)));
+  middle=map.unproject(map.project(MIDTOWN,least).add([0,phone?size.y*.07:0]),least);
+  map.setMaxBounds(null);
   map.setMinZoom(least);if(map.getZoom()<least)map.setZoom(least,{animate:false});
+  map.setMaxBounds(L.latLngBounds([middle.lat-.42,middle.lng-.7],[middle.lat+.42,middle.lng+.7]));
   centre();
 }
 map.options.maxBoundsViscosity=1;
-map.setMaxBounds(L.latLngBounds([MIDTOWN.lat-.42,MIDTOWN.lng-.7],[MIDTOWN.lat+.42,MIDTOWN.lng+.7]));
 fence();map.on('resize',fence);map.on('zoomend',()=>setTimeout(centre));
 
 // Regional survey. Project once onto a local Mercator plane, then scale and
@@ -2825,7 +2838,7 @@ function marginalia(g,at,z,mark,test){
  if(z>11.5)return;
  const phone=map.getSize().x<650,modern=LOOK==='modern',road=LOOK==='fifties',survey=LOOK==='survey';
  const ink=modern?'#7be3d5':NIGHT?C.text:C.ink,accent=modern?'#eee':NIGHT?C.soft:C.red,paper=modern?'#02080c':NIGHT?'#100f0c':C.cream;
- const [x,y]=at(...(phone?[39.34,-77.15]:[38.794,-77.445]));
+ const [x,y]=at(...(phone?[39.24,-77.15]:[38.794,-77.445]));
  const s=phone?.8:1;
  const letter=(text,dy,font,color=ink,spacing=0)=>{
   g.font=font;g.fillStyle=color;g.letterSpacing=spacing+'px';g.fillText(text,0,dy,245)
@@ -2852,7 +2865,7 @@ function marginalia(g,at,z,mark,test){
   letter(survey?'A PLAN OF':road?'CAPITAL REGION':modern?'METROPOLITAN AREA':'THE VICINITY OF',-31,'bold 10px '+(survey?ROMAN:'sans-serif'),accent,2.3);
   letter(modern?'WASHINGTON':road?'Washington, D.C.':'Washington',-8,modern?'500 20px sans-serif':road?'bold italic 25px Georgia':survey?'italic 34px '+FELL:'bold 29px '+GOUDY,ink,modern?3:0);
   const miles=z<10?10:z<11?5:3;
-  const len=map.getZoomScale(z,0)*256*miles*1609.344/(40075016.686*Math.cos((phone?39.34:38.794)*Math.PI/180))/s;
+  const len=map.getZoomScale(z,0)*256*miles*1609.344/(40075016.686*Math.cos((phone?39.24:38.794)*Math.PI/180))/s;
   g.strokeStyle=ink;g.lineWidth=.9;g.strokeRect(-len/2,15,len,4);g.fillStyle=ink;
   for(let i=0;i<6;i+=2)g.fillRect(-len/2+i*len/6,15,len/6,4);
   letter(miles+' MILES',32,'10px '+(survey?ROMAN:'sans-serif'),ink,1.5);g.restore();
@@ -2893,6 +2906,11 @@ function dockPopup(popup){
 }
 map.on('popupopen',e=>{e.popup.getElement()?.classList.remove('docked');dockPopup(e.popup);requestAnimationFrame(()=>dockPopup(e.popup))});
 map.on('popupclose',()=>document.body.classList.remove('sheet-open'));
+
+// The edges of the sheet darken or fade away as the view nears the furthest it can go.
+const vignette=document.createElement('div');vignette.className='vignette';map.getContainer().append(vignette);
+const shadeEdges=()=>{vignette.style.opacity=Math.max(0,Math.min(1,(least+1.5-map.getZoom())/1.5))};
+map.on('zoom zoomend resize',shadeEdges);shadeEdges();
 
 
 // ── Start ─────────────────────────────────────────────────────────
