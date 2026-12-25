@@ -48,7 +48,7 @@ function findMe(){
 }
 
 // ── Getting there by Metro ──
-const HOP=(a,b)=>(b-a)/16/60+.6,CHANGE=7; // minutes: a ride between stops, and changing trains with the wait
+const HOP=(a,b)=>(b-a)/21.5/60+1.1,CHANGE=7; // minutes: a ride between stops (fitted to WMATA's timetable), and changing trains with the wait
 const LEGS=new Map(); // station -> the stations next to it, by line and direction
 for(const p of PATHS)p.stops.forEach((s,i)=>{for(const j of[i-1,i+1]){const n=p.stops[j];if(!n)continue;const list=LEGS.get(s.st)||LEGS.set(s.st,[]).get(s.st);
   list.push({to:n.st,line:p.line,dir:j>i?1:0,min:HOP(Math.min(s.d,n.d),Math.max(s.d,n.d))})}});
@@ -57,16 +57,22 @@ function ride(a){ // from station a: the quickest way to every other, keyed by t
   if(rides.has(a))return rides.get(a);
   const out=new Map();
   for(const first of LEGS.get(a)){
-    const key=first.line+first.dir,best=new Map(),todo=[{st:first.to,line:first.line,t:first.min,changes:0}];
+    const key=first.line+first.dir,best=new Map(),todo=[{st:first.to,line:first.line,t:first.min,changes:0,off:first.to}];
     while(todo.length){
       todo.sort((x,y)=>y.t-x.t);const c=todo.pop(),id=c.st.name+c.line;if(best.has(id))continue;best.set(id,c);
-      for(const l of LEGS.get(c.st))if(l.to!==a)todo.push({st:l.to,line:l.line,t:c.t+l.min+(l.line===c.line?0:CHANGE),changes:c.changes+(l.line===c.line?0:1)});
+      for(const l of LEGS.get(c.st))if(l.to!==a)todo.push({st:l.to,line:l.line,t:c.t+l.min+(l.line===c.line?0:CHANGE),changes:c.changes+(l.line===c.line?0:1),off:!c.changes&&l.line===c.line?l.to:c.off}); // off: where to leave the first train
     }
-    for(const c of best.values()){const m=out.get(c.st)||out.set(c.st,new Map()).get(c.st),o=m.get(key);if(!o||c.t<o.t)m.set(key,{line:first.line,dir:first.dir,t:c.t,changes:c.changes})}
+    for(const c of best.values()){const m=out.get(c.st)||out.set(c.st,new Map()).get(c.st),o=m.get(key);if(!o||c.t<o.t)m.set(key,{line:first.line,dir:first.dir,t:c.t,changes:c.changes,off:c.off})}
   }
   rides.set(a,out);return out;
 }
 const closest=(ll,n)=>stations.filter(s=>s.lines.some(l=>visible[l])).map(s=>({s,walk:walkMin(ll,s.pos)})).sort((a,b)=>a.walk-b.walk).slice(0,n);
+
+// Does a train bound for dest get as far as the stop where you leave it? Some turn back early.
+const reaches=(line,dir,from,off,dest)=>{
+  const end=stations.find(s=>s.name===dest);if(!end)return true;
+  return PATHS.some(p=>{if(p.line!==line)return false;const a=stopOn(p,from),b=stopOn(p,off),c=stopOn(p,end);return a&&b&&c&&(c.d-b.d)*(dir?1:-1)>=0});
+};
 
 // Every way to get there: walk to a station, take a train, walk on. Times are minutes from now.
 function ways(from,place){
@@ -79,7 +85,7 @@ function ways(from,place){
       for(const o of opts.values()){
         if(o.t>fastest+8)continue;
         const base={st:a.s,end:b.s,walk,line:o.line,dir:o.dir,ride:o.t,off:b.walk,changes:o.changes};
-        const seen=trains0.filter(r=>r.line===o.line&&r.dir===o.dir);
+        const seen=trains0.filter(r=>r.line===o.line&&r.dir===o.dir&&reaches(o.line,o.dir,a.s,o.off,r.dest));
         for(const r of seen)out.push({...base,train:r.min,leave:r.min-walk,arrive:r.min+o.t+b.walk,dest:r.dest});
         out.push({...base,train:null,leave:null,total:walk+5+o.t+b.walk}); // a typical five minute wait
       }

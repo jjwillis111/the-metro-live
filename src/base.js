@@ -2,6 +2,8 @@
 // Potomac it runs along the Virginia shore, not down the middle of the river.
 // Pairs are ten-thousandths of a degree north of 38 and east of -77.
 function dcLine(){return '9344 -1198,9339 -1190,9321 -1175,9282 -1160,9274 -1149,9247 -1127,9216 -1085,9200 -1068,9176 -1056,9161 -1043,9147 -1036,9133 -1035,9127 -1030,9111 -1007,9076 -966,9034 -881,9023 -828,9025 -792,9011 -734,9012 -706,9003 -687,8992 -676,8981 -676,8972 -672,8945 -660,8937 -652,8911 -645,8903 -638,8896 -644,8885 -642,8840 -609,8807 -590,8803 -579,8803 -553,8797 -541,8789 -538,8790 -535,8766 -515,8739 -517,8716 -502,8713 -492,8720 -465,8724 -462,8730 -465,8740 -464,8749 -472,8756 -458,8731 -424,8712 -405,8697 -395,8667 -380,8651 -377,8643 -379,8637 -404,8637 -425,8634 -428,8632 -417,8624 -404,8627 -399,8632 -398,8633 -381,8613 -376,8611 -368,8598 -354,8577 -342,8550 -328,8523 -323,8501 -322,8501 -320,8445 -331,8428 -339,8401 -346,8394 -368,8393 -389,8395 -418,8398 -430,8406 -434,8402 -439,8402 -447,8412 -461,8413 -479,8406 -475,8405 -464,8401 -459,8399 -465,8385 -454,8361 -451,8358 -456,8358 -451,8335 -442,8332 -445,8334 -438,8315 -433,8311 -427,8315 -419,8333 -426,8337 -419,8321 -391,8302 -378,8246 -388,8236 -401,8234 -411,8221 -407,8215 -396,8207 -400,8200 -397,8193 -388,8189 -391,8156 -381,8148 -361,8006 -392,7916 -390,8929 909,9960 -410,9344 -1198'.split(',').map(p=>{const[a,b]=p.split(' ');return[38+a/1e4,-77+b/1e4]})}
+// The ten mile square of 1791, which took in Alexandria and Arlington until 1846. The 1801 map shows it.
+const DIAMOND=[[38.9960,-77.0410],[38.8929,-76.9092],[38.7903,-77.0406],[38.8932,-77.1723]];
 // The Lincoln Memorial Reflecting Pool, outline from DC GIS ("Waterbodies - 2023"), drawn as water on every map.
 const POOL=[[38.88964,-77.04115],[38.88952,-77.04824],[38.88908,-77.04824],[38.88917,-77.04168],[38.88915,-77.04116],[38.88918,-77.04111],[38.88962,-77.04112]];
 GEO.WATER.push(POOL);
@@ -95,7 +97,7 @@ function drawDecor(W,H,dpr,at){
       g.fillStyle=C.park;g.strokeStyle=C.tree;g.lineWidth=.9;g.beginPath();g.moveTo(x-r,y);g.arc(x,y-r*.5,r,Math.PI*.9,Math.PI*2.1);g.fill();g.stroke();
       g.beginPath();g.moveTo(x+r*.45,y-r*1.1);g.lineTo(x+r*.45,y-r*.1);g.moveTo(x+r*.05,y-r*.7);g.lineTo(x+r*.05,y);g.moveTo(x,y);g.lineTo(x,y+r*.6);g.stroke()}
   }
-  g.strokeStyle=C.red;g.globalAlpha=.75;g.lineWidth=1.6;g.setLineDash([9,4,2,4]);g.stroke(path([[[38.9345,-77.1198],[38.9955,-77.041],[38.8929,-76.9094],[38.7916,-77.039]]]));g.setLineDash([]);g.globalAlpha=1;
+  g.strokeStyle=C.red;g.globalAlpha=.75;g.lineWidth=1.6;g.setLineDash([9,4,2,4]);g.stroke(path([LOOK==='survey'?DIAMOND:dcLine()],true));g.setLineDash([]);g.globalAlpha=1;
   g.fillStyle=g.createPattern(grain,'repeat');g.fillRect(0,0,W,H);
 }
   return{dc,styleRoads,drawDecor,compassArt:({rose,atom,star:star8})[T.compass]};

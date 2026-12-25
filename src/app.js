@@ -40,7 +40,8 @@ function makePath(line,codes){
   }
   // ease the corners, so the lines flow the way a drawn transit map does
   const raw=[0];for(let i=1;i<pts.length;i++)raw.push(raw[i-1]+metres(pts[i-1],pts[i]));
-  const soft=pts.map((_,i)=>{let a=0,b=0,n=0;for(let j=i;j>=0&&raw[i]-raw[j]<330;j--)add(j);for(let j=i+1;j<pts.length&&raw[j]-raw[i]<330;j++)add(j);
+  const soft=pts.map((_,i)=>{let a=0,b=0,n=0;const reach=Math.min(330,raw[i]+1,raw.at(-1)-raw[i]+1); // evenly both ways, so the end stations stay put
+    for(let j=i;j>=0&&raw[i]-raw[j]<reach;j--)add(j);for(let j=i+1;j<pts.length&&raw[j]-raw[i]<reach;j++)add(j);
     function add(j){const w=Math.exp(-(((raw[j]-raw[i])/150)**2))*((raw[Math.min(j+1,raw.length-1)]-raw[Math.max(j-1,0)])||1);a+=pts[j][0]*w;b+=pts[j][1]*w;n+=w}
     return[a/n,b/n]});
   soft.forEach((p,i)=>pts[i]=p);
@@ -164,8 +165,10 @@ const minText=r=>r.word||(r.here?'Here':r.min<=0?'Now':r.min+' min');
 const minClass=r=>r.here||r.min<=0?'now':r.min<=2?'soon':'';
 const shortName=n=>n.replace('Franconia-Springfield','Franconia').replace(/\/Fairfax-GMU$/,'').replace(/^Downtown /,'');
 function dirLabel(st,dir){
-  const names=st?[...new Set(st.lines.flatMap(l=>LINES[l].ends[dir].split(' or ')))]:[dir?'North or East':'South or West'];
-  return(st?'To ':'')+names.join(', ');
+  // only the ends of the line that lie ahead: from Landover, Silver trains can't be going to Largo
+  const ahead=(l,n)=>PATHS.some(p=>{if(p.line!==l)return false;const a=stopOn(p,st),b=p.stops.find(s=>s.st.name.includes(n));return a&&b&&(b.d-a.d)*(dir?1:-1)>0});
+  const names=st?[...new Set(st.lines.flatMap(l=>LINES[l].ends[dir].split(' or ').filter(n=>ahead(l,n))))]:[dir?'North or East':'South or West'];
+  return st?names.length?'To '+names.join(', '):'End of the Line':names[0];
 }
 function arrivalsHtml(st,max){
   if(!mode)return'<div class="none">Loading…</div>';

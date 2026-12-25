@@ -2,12 +2,12 @@
 
 A live map of every Metrorail train in the Washington, DC area, drawn four ways:
 
-- **Modern:** black and calm
+- **Modern:** a flat city poster, with a dark mode
 - **Pictorial:** in the style of a 1926 pictorial map
 - **Survey:** in the style of an 1801 survey map
 - **Road map:** in the style of the 1950s
 
-The last three also have a night version on a black background. A panel in the top right corner tells you when to leave for the next train you can catch from your station.
+The other three also have a night version on a black background. A panel in the top right corner tells you when to leave for the next train you can catch from your station.
 
 Add `?map=modern`, `?map=pictorial`, `?map=survey` or `?map=fifties` to the address to open one directly.
 
