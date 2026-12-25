@@ -2002,7 +2002,7 @@ function paintBig(g,name,x,y,size){
   g.strokeStyle=T.edge;g.lineWidth=5/u;shapes.forEach(([,p])=>g.stroke(p));
   const line=T.engrave||T.misprint||'rgba(20,12,30,.55)';
   shapes.forEach(([c,p])=>{g.fillStyle=c;g.fill(p);g.save();if(T.misprint)g.translate(1/u,.8/u);g.strokeStyle=line;g.lineWidth=.8/u;g.stroke(p);g.restore()});
-  if(name==='umarket'){g.font='700 27px Oswald,"Arial Narrow","Roboto Condensed",sans-serif';g.textAlign='center';g.textBaseline='alphabetic';g.strokeStyle=INK.c;g.fillStyle=INK.r;g.lineWidth=4;
+  if(name==='umarket'){g.font='700 27px Oswald,"Arial Narrow","Roboto Condensed",sans-serif';g.textAlign='center';g.textBaseline='alphabetic';const red=LOOK==='survey';g.strokeStyle=red?INK.c:'#14100e';g.fillStyle=red?INK.r:'#fff';g.lineWidth=red?4:5;
     for(const[t,b]of[['UNION',36],['MARKET',63]]){g.strokeText(t,50,b,92);g.fillText(t,50,b,92)}}
   g.restore();
 }
