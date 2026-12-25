@@ -3,13 +3,15 @@
 // Pairs are ten-thousandths of a degree north of 38 and east of -77.
 function dcLine(){return '9344 -1198,9339 -1190,9321 -1175,9282 -1160,9274 -1149,9247 -1127,9216 -1085,9200 -1068,9176 -1056,9161 -1043,9147 -1036,9133 -1035,9127 -1030,9111 -1007,9076 -966,9034 -881,9023 -828,9025 -792,9011 -734,9012 -706,9003 -687,8992 -676,8981 -676,8972 -672,8945 -660,8937 -652,8911 -645,8903 -638,8896 -644,8885 -642,8840 -609,8807 -590,8803 -579,8803 -553,8797 -541,8789 -538,8790 -535,8766 -515,8739 -517,8716 -502,8713 -492,8720 -465,8724 -462,8730 -465,8740 -464,8749 -472,8756 -458,8731 -424,8712 -405,8697 -395,8667 -380,8651 -377,8643 -379,8637 -404,8637 -425,8634 -428,8632 -417,8624 -404,8627 -399,8632 -398,8633 -381,8613 -376,8611 -368,8598 -354,8577 -342,8550 -328,8523 -323,8501 -322,8501 -320,8445 -331,8428 -339,8401 -346,8394 -368,8393 -389,8395 -418,8398 -430,8406 -434,8402 -439,8402 -447,8412 -461,8413 -479,8406 -475,8405 -464,8401 -459,8399 -465,8385 -454,8361 -451,8358 -456,8358 -451,8335 -442,8332 -445,8334 -438,8315 -433,8311 -427,8315 -419,8333 -426,8337 -419,8321 -391,8302 -378,8246 -388,8236 -401,8234 -411,8221 -407,8215 -396,8207 -400,8200 -397,8193 -388,8189 -391,8156 -381,8148 -361,8006 -392,7916 -390,8929 909,9960 -410,9344 -1198'.split(',').map(p=>{const[a,b]=p.split(' ');return[38+a/1e4,-77+b/1e4]})}
 // The Lincoln Memorial Reflecting Pool, outline from DC GIS ("Waterbodies - 2023"), drawn as water on every map.
-GEO.WATER.push([[38.88964,-77.04115],[38.88952,-77.04824],[38.88908,-77.04824],[38.88917,-77.04168],[38.88915,-77.04116],[38.88918,-77.04111],[38.88962,-77.04112]]);
+const POOL=[[38.88964,-77.04115],[38.88952,-77.04824],[38.88908,-77.04824],[38.88917,-77.04168],[38.88915,-77.04116],[38.88918,-77.04111],[38.88962,-77.04112]];
+GEO.WATER.push(POOL);
 function blackBase(){
 // ── Base map: parks, water and large streets, drawn from data in this file ──
 const base=L.canvas({pane:'river',padding:.6});
 if(MOD.dcFill)L.polygon(dcLine(),{renderer:base,stroke:false,fillColor:MOD.dcFill,fillOpacity:1,interactive:false}).addTo(map);
 L.polygon(GEO.PARKS,{renderer:base,stroke:false,fillColor:MOD.park,fillOpacity:1,interactive:false}).addTo(map);
 L.polygon(GEO.WATER,{renderer:base,stroke:false,fillColor:MOD.water,fillOpacity:1,fillRule:'evenodd',interactive:false}).addTo(map);
+L.polygon(POOL,{renderer:base,color:NIGHT?'#a89a80':'#d9cfb6',weight:1.5,fillColor:NIGHT?'#2c5064':MOD.water,fillOpacity:1,interactive:false}).addTo(map);
 const roadSets=[r=>r[1],r=>!r[1]&&GRAND.test(r[0]),r=>!r[1]&&!GRAND.test(r[0])&&MALL.test(r[0]),r=>!r[1]&&!GRAND.test(r[0])&&!MALL.test(r[0])].map((f,i)=>({least:[0,12,14,16][i],layer:L.polyline(GEO.ROADS.filter(f).flatMap(r=>r[2]),{renderer:base,color:MOD.road[i],weight:1,smoothFactor:1.2,interactive:false})}));
 function styleRoads(){
   const z=map.getZoom(),w=z<11?.6:z<12?.8:z<13?1:z<14?1.7:z<15?3.4:5;
@@ -33,7 +35,7 @@ const within=(rings,y,x)=>{let c=false;for(const r of rings)for(let i=0,j=r.leng
 let rn=7;const rnd=()=>(rn=rn*16807%2147483647)/2147483647;
 const TREES=[];
 GEO.PARKS.forEach(p=>{const q=p[0],ys=q.map(c=>c[0]),xs=q.map(c=>c[1]);if(metres([Math.min(...ys),Math.min(...xs)],[Math.max(...ys),Math.max(...xs)])<700)return;
-  for(let y=Math.min(...ys);y<Math.max(...ys);y+=.0012)for(let x=Math.min(...xs);x<Math.max(...xs);x+=.0016){const a=y+rnd()*.0009,b=x+rnd()*.0013;if(within(p,a,b)&&Math.sin(a*900)+Math.sin(b*700+a*300)>-.35)TREES.push([a,b,rnd()])}});
+  for(let y=Math.min(...ys);y<Math.max(...ys);y+=.0012)for(let x=Math.min(...xs);x<Math.max(...xs);x+=.0016){const a=y+rnd()*.0009,b=x+rnd()*.0013;if(within(p,a,b)&&!(a>38.8888&&a<38.8900&&b>-77.0486&&b<-77.0408)&&Math.sin(a*900)+Math.sin(b*700+a*300)>-.35)TREES.push([a,b,rnd()])}});
 TREES.sort((a,b)=>b[0]-a[0]);
 const grain=document.createElement('canvas');grain.width=grain.height=320;{const g=grain.getContext('2d');for(let i=0;i<900;i++){g.globalAlpha=rnd()*(NIGHT?.1:.16);g.fillStyle=C.speck;const r=rnd()<.02?1.6:.8;g.fillRect(rnd()*320,rnd()*320,r*(1+rnd()*3),r)}}
 function rose(g,x,y,r){
@@ -82,6 +84,11 @@ function drawDecor(W,H,dpr,at){
   for(let i=z>=12?4:2;i>0;i--){const o=i*(z>=14?5:3.6)+i*i*.5;g.strokeStyle=C.wave;g.globalAlpha=(1.05-i*.2)*T.waves;g.lineWidth=2*o+1;g.stroke(water);g.globalAlpha=1;g.strokeStyle=C.water;g.lineWidth=2*o-1;g.stroke(water)}
   g.restore();
   g.strokeStyle=C.ink;g.lineWidth=1.3;g.stroke(water);
+  if(z>=13){ // the Reflecting Pool's stone edge
+    const rim=path([POOL],true),w=z>=15?3:2;
+    // sepia water is paper-coloured, too pale for so narrow a pool, so it gets a tint
+    if(LOOK==='survey'){g.globalAlpha=.3;g.fillStyle=C.ink;g.fill(rim);g.globalAlpha=1}
+    g.strokeStyle=C.ink;g.lineWidth=w+2;g.stroke(rim);g.strokeStyle=NIGHT?C.soft:C.cream;g.lineWidth=w;g.stroke(rim)}
   if(z>=12){ // woods: little round trees, shaded on the right
     const s=z>=15?2.5:z>=14?1.8:z>=13?1:.7;
     for(const[a,b,v]of TREES){if(z<13&&v>.4)continue;const[x,y]=at(a,b);if(x<0||y<0||x>W||y>H)continue;const r=(2+v*1.3)*s;

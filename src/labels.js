@@ -51,6 +51,8 @@ function drawLabels(){
   for(const el of document.querySelectorAll('.title,#leave,.view-picks,.lock-btn,.leaflet-control-zoom')){const b=el.getBoundingClientRect();if(b.width&&b.width<mr.width*.7)mark(b.left-mr.left+px,b.top-mr.top+py,b.right-mr.left+px,b.bottom-mr.top+py,2)}
   const say=(t,x,y,fill,halo=3.5)=>{lx.lineWidth=halo||.01;lx.strokeStyle=T.halo;lx.strokeText(t,x,y);lx.fillStyle=fill;lx.fillText(t,x,y)};
   const wrap=t=>{if(t.length<11)return[t];const cut=[...t.matchAll(/[ -]/g)].map(m=>m.index+1).sort((a,b)=>Math.abs(a-t.length/2)-Math.abs(b-t.length/2))[0];return cut?[t.slice(0,cut).trim(),t.slice(cut).trim()]:[t]};
+  // names stay off the Reflecting Pool, so it shows between the memorials; the memorials themselves don't move for it
+  const pool=z>=13&&[...at(38.88964,-77.0480),...at(38.88908,-77.0414)];
   // try the text beside a point in several positions and keep the clearest one
   const beside=(name,x,y,r,fs,fill,maxLine,ribbon,far,under)=>{
     let best=null;
@@ -59,7 +61,7 @@ function drawLabels(){
       const o=[[r,-h/2,0],[-r-w,-h/2,1],[-w/2,r-2,2],[-w/2,-r-h+2,2],[r*.9,r*.4,0],[r*.9,-h-r*.4,0],[-w-r*.9,r*.4,1],[-w-r*.9,-h-r*.4,1],[-w/2,r+8,2],[-w/2,-r-h-8,2]];
       if(under)o.unshift([-w/2,r+1,2],[-w/2,-r-h-3,2]);
       if(far)o.push([-w*.8,r,2],[-w*.2,r,2],[-w*.8,-r-h,2],[-w*.2,-r-h,2],[r,h*.5,0],[r,-h*1.5,0],[-r-w,h*.5,1],[-r-w,-h*1.5,1],[r+4,h,0],[r+4,-h*2,0],[-r-w-4,h,1],[-r-w-4,-h*2,1],[-w-r*.9,r*1.2,1],[-w-r*.9,r*1.5,1],[-w-r*.9,r*1.8,1]); // interchanges may sit a little further off, so they always get a name
-      o.forEach(([dx,dy,al],i)=>{const a=x+dx,b=y+dy,n=test(a-1,b,a+w+1,b+h);if(n>1e8)return;const cost=n/(w*h/16)*60+i*.8+(lines.length>1?2:0);if(!best||cost<best.cost)best={cost,a,b,w,h,al,lines}});
+      o.forEach(([dx,dy,al],i)=>{const a=x+dx,b=y+dy,n=test(a-1,b,a+w+1,b+h);if(n>1e8||pool&&a<pool[2]&&a+w>pool[0]&&b<pool[3]&&b+h>pool[1])return;const cost=n/(w*h/16)*60+i*.8+(lines.length>1?2:0);if(!best||cost<best.cost)best={cost,a,b,w,h,al,lines}});
     }
     if(!best||best.cost>maxLine)return false;
     mark(best.a-2,best.b-1,best.a+best.w+2,best.b+best.h+1,2);
@@ -89,9 +91,7 @@ function drawLabels(){
   const hold=()=>{for(const o of sights)if(near?TOP.has(o.s[0]):T.sightZoom(o.s)<=12){const r=big(o)/2; // further out they may step aside to stay on the map
     // Union Station never steps aside: it stands over its Metro stop, so the Red Line runs behind it to the doors
     const pinned=o.pinned=o.s[0]==='Union Station';if(pinned){const p=at(38.89772,-77.00674);o.p=[p[0],p[1]-r*.3]}
-    if(pinned||settle(o,r*.92)){mark(o.p[0]-r*.92,o.p[1]-r*.92,o.p[0]+r*.92,o.p[1]+r*.92,2);o.held=true}}
-    // then keep names off the Reflecting Pool, so it shows between the memorials
-    if(z>=13){const a=at(38.88964,-77.0474),b=at(38.88908,-77.0420);mark(a[0],a[1],b[0],b[1],2)}};
+    if(pinned||settle(o,r*.92)){mark(o.p[0]-r*.92,o.p[1]-r*.92,o.p[0]+r*.92,o.p[1]+r*.92,2);o.held=true}}};
   const named=[];
   if(T.waters&&z>=14){const[x,y]=at(38.8848,-77.0385);mark(x-60,y-11,x+60,y+11,2)}
   // each district's sign takes the clearest spot nearest its bars
