@@ -24,3 +24,5 @@ To change the site, edit `src/`, then run `npm install` and `npm run build`.
 - Map library: [Leaflet](https://leafletjs.com) 1.9.4, BSD 2-Clause
 
 Not affiliated with WMATA.
+
+Street closures: `.github/workflows/closures.yml` runs `tools/closures.py` twice an hour and saves `closures.json` on the `closures` branch, which `src/closures.js` reads. If GitHub pauses the schedule (it does after 60 days without activity in the repository), turn it back on under Actions. Traffic needs a free TomTom key in `TOMTOM` in `src/closures.js`.

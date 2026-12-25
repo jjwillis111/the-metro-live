@@ -1069,6 +1069,15 @@ body.finding .alert-chip,body.panel-open .alert-chip,body.sheet-open .alert-chip
 .ride-btn{margin-top:8px;width:100%;}
 .lift-out{background:none;border:0;}
 @media(max-width:600px){.ride-bar{left:8px;transform:none;width:auto;right:62px;justify-content:space-between;}}
+
+/* Closed streets */
+.no-entry{background:none;border:0;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45));}
+.penn{margin:6px 0 8px;font-size:calc(13.5px*var(--fs));line-height:1.4;}.penn b{display:block;}.penn small,.road small{display:block;color:var(--mut);font-size:calc(12.5px*var(--fs));font-weight:400;}
+.penn.shut{border-color:#d8473b;}
+.road summary{display:flex;gap:8px;align-items:flex-start;padding:6px 0;cursor:pointer;list-style:none;font-size:calc(13.5px*var(--fs));line-height:1.35;}
+.road summary::-webkit-details-marker{display:none;}.road summary svg{flex-shrink:0;margin-top:2px;}
+.road .popup-link{margin:4px 0 10px;font-size:calc(13px*var(--fs));}
+.alert-chip:not([hidden])~.road-chip{top:calc(var(--hdr) + 48px);}
 </style>
 </head>
 <body>
@@ -1148,6 +1157,9 @@ body.finding .alert-chip,body.panel-open .alert-chip,body.sheet-open .alert-chip
   <div class="panel-scroll">
     <div class="sec" id="sec-maps"><button class="sec-hdr" aria-expanded="true" data-sec="maps">Map<span class="chev">▾</span></button>
       <div class="sec-body" id="body-maps"><div class="map-picks" id="mapPicks"></div><div class="view-picks" id="viewPicks" role="group" aria-label="Go to a view"></div><div id="mapExtras"></div></div></div>
+
+    <div class="sec" id="sec-roads"><button class="sec-hdr" aria-expanded="true" data-sec="roads">Streets<span class="chev">▾</span></button>
+      <div class="sec-body" id="body-roads"><div id="roadRows"></div></div></div>
 
     <div class="sec"><button class="sec-hdr" aria-expanded="true" data-sec="lines">Lines<span class="chev">▾</span></button>
       <div class="sec-body" id="body-lines"><div id="lineRows"></div>
@@ -3260,6 +3272,109 @@ document.addEventListener('click',e=>{
   map.setView(t.marker.getLatLng(),Math.max(15,map.getZoom()),{animate:false});rideStep();rideTimer=setInterval(rideStep,2000);
 },true);
 rideStop.onclick=stopRide;map.on('dragstart',stopRide);
+
+// ── Closed streets, and traffic ──────────────────────────────────────
+// tools/closures.py reads DC police notices and DDOT event permits twice an hour into the "closures" branch.
+// The list is never complete, so nothing here may say a street is open, only that no closure is listed.
+const CLOSURES='https://raw.githubusercontent.com/jjwillis111/the-metro-live/closures/closures.json';
+let roadsOn=store.get('closures',true),closed=[],closedAt=0;
+map.createPane('closed').style.zIndex=385;map.createPane('closedSigns').style.zIndex=610;
+const shut=L.layerGroup();
+const etParts=(ms,o)=>new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',...o}).format(ms);
+const etDay=ms=>etParts(ms,{year:'numeric',month:'numeric',day:'numeric'});
+const hourOf=ms=>{const h=etParts(ms,{hour:'numeric',minute:'2-digit'}).replace(':00','');return h==='12 AM'?'Midnight':h==='12 PM'?'Noon':h};
+const dayName=ms=>etDay(ms)===etDay(Date.now())?'Today':etDay(ms)===etDay(Date.now()+864e5)?'Tomorrow':etParts(ms,ms-Date.now()<6*864e5?{weekday:'short'}:{month:'short',day:'numeric'});
+const when=(ms,c)=>c.days?dayName(ms):`${dayName(ms)==='Today'?'':dayName(ms)+' '}${hourOf(ms)}`;
+const live=c=>c.t0<=Date.now()&&Date.now()<c.t1,soon=c=>c.t0>Date.now()&&c.t0-Date.now()<864e5;
+const shortSt=s=>s.replace(/ Street$/,' St').replace(/ Avenue$/,' Ave').replace(/ Drive$/,' Dr').replace(/ Circle$/,' Cir').replace(/ Place$/,' Pl');
+const stretch=c=>c.block||`${shortSt(c.from).replace(/^(\d+\w\w) St$/,'$1')} to ${shortSt(c.to)}`;
+const SOFT={intermittent:'Closing On and Off',local:'Local Traffic Only',partial:'Some Lanes Closed'};
+const closedNow=c=>c.src==='permit'?`Event Permit Through ${dayName(c.t1)}`:`${SOFT[c.soft]||'Closed'} ${c.days?'Through':'Until'} ${when(c.t1,c)}`;
+const closesAt=c=>c.src==='permit'?`Event Permit ${dayName(c.t0)}`+(etDay(c.t0)===etDay(c.t1)?'':` to ${dayName(c.t1)}`):`${SOFT[c.soft]||(c.days?'Closed':'Closes')} ${c.days?'From ':''}${dayName(c.t0)==='Today'&&!c.days?'at ':''}${when(c.t0,c)} ${c.days?'Through':'Until'} ${when(c.t1,c)}`;
+const stateOfRoad=c=>live(c)?closedNow(c):closesAt(c);
+const noEntry=(size,later)=>`<svg viewBox="0 0 20 20" width="${size}" height="${size}" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="${later?'#fff':'#c9332a'}" stroke="${later?'#c9332a':'#fff'}" stroke-width="1.600"/>${later?'<path d="M10 5v5.500l3.500 2" fill="none" stroke="#c9332a" stroke-width="1.900" stroke-linecap="round"/>':'<rect x="4.500" y="8.200" width="11" height="3.600" rx=".6" fill="#fff"/>'}</svg>`;
+
+function roadHtml(c){
+  const row=(k,v)=>`<div class="popup-row"><span>${k}</span><span>${esc(v)}</span></div>`;
+  return`<div class="popup-title">${esc(shortSt(c.street))} ${esc(c.quad)}</div>`+row('Where',stretch(c))+row('Status',stateOfRoad(c))+row('Event',c.title)+
+    (c.src==='permit'?row('Hours','Not Listed'):'')+(c.url?`<a class="popup-link" href="${esc(c.url)}" target="_blank" rel="noopener">Read the Police Notice ›</a>`:'');
+}
+function drawClosed(){
+  shut.clearLayers();if(!roadsOn)return;
+  const z=map.getZoom(),w=z>=15?8:z>=14?6.5:z>=13?5:3.5,marked=new Set();
+  for(const c of closed){
+    const now=live(c);if(!c.line||!now&&!soon(c))continue;
+    // red and white like a street barricade, so it can't be taken for a train line; fainter before it starts
+    const faint=now&&!c.soft&&c.src!=='permit'?1:.6,o={pane:'closed',lineCap:'butt',smoothFactor:.5,interactive:false};
+    shut.addLayer(L.polyline(c.line,{...o,color:'#fff',weight:w,opacity:faint}));
+    shut.addLayer(L.polyline(c.line,{...o,color:'#c9332a',weight:w,opacity:faint,dashArray:now?`${w*1.3} ${w}`:`${w*.6} ${w*1.6}`}));
+    shut.addLayer(L.polyline(c.line,{pane:'closed',weight:22,opacity:0}).bindPopup(()=>roadHtml(c),{autoPan:false}));
+    // zoomed out, one sign speaks for the whole event
+    const k=z>=15.5?c.street+c.line[0]:c.title+c.quad;if(z<12||marked.has(k))continue;marked.add(k);
+    const s=z>=14?20:16;
+    L.marker(c.line[c.line.length>>1],{pane:'closedSigns',alt:`${c.street} ${stateOfRoad(c)}`,icon:L.divIcon({className:'no-entry',iconSize:[s,s],html:noEntry(s,!now)})}).bindPopup(()=>roadHtml(c),{autoPan:false}).addTo(shut);
+  }
+}
+
+const roadSw=switchRow('Road Closures','Events and Street Closings',roadsOn,()=>{roadsOn=!roadsOn;store.set('closures',roadsOn);roadSw.setAttribute('aria-pressed',roadsOn);showRoads()});
+$('roadRows').append(roadSw);
+const roadList=document.createElement('div');$('roadRows').append(roadList);
+const roadChip=document.createElement('button');roadChip.className='alert-chip road-chip';roadChip.hidden=true;document.body.append(roadChip);
+roadChip.onclick=()=>{openPanel(true);openSec('roads',true);setTimeout(()=>$('sec-roads').scrollIntoView({behavior:'smooth',block:'start'}),200)};
+function pennAve(){ // closed for events more than any other street: its worst closure now, or its next one
+  const p=closed.filter(c=>/^pennsylvania ave/i.test(c.street)),rank=c=>(c.src==='permit'?2:0)+(c.soft?1:0);
+  const now=p.filter(live).sort((a,b)=>rank(a)-rank(b)||b.t1-a.t1);
+  return{now,next:p.filter(c=>c.t0>Date.now()).sort((a,b)=>a.t0-b.t0)};
+}
+function showRoads(){
+  drawClosed();
+  const stale=Date.now()-closedAt>6*36e5,{now,next}=pennAve(),where=c=>stretch(c)+(c.quad==='NW'?'':' '+c.quad);
+  const line=c=>`<b>${esc(stateOfRoad(c))}</b><small>${esc(where(c))}, ${esc(c.title)}</small>`;
+  const penn=now.length?now.map(line).join(''):next.length?line(next[0]):stale?'<b>Can\'t Check Right Now</b>':'<b>No Closure Listed</b><small>For the Next Two Weeks</small>';
+  // the rest, one entry per event and time
+  const groups=new Map();
+  for(const c of closed){const k=c.title+c.t0+c.t1+(c.soft||'');groups.has(k)?groups.get(k).push(c):groups.set(k,[c])}
+  const rest=[...groups.values()].sort((a,b)=>live(b[0])-live(a[0])||a[0].t0-b[0].t0).slice(0,14);
+  roadList.hidden=!roadsOn;
+  roadList.innerHTML=`<div class="sd-card penn${now.some(c=>c.src!=='permit')?' shut':''}"><div class="sd-name">Pennsylvania Ave</div>${penn}</div>`+
+    rest.map(g=>`<details class="road"><summary>${noEntry(15,!live(g[0]))}<span>${esc(g[0].title)}<small>${esc(stateOfRoad(g[0]))}</small></span></summary>${g.map(c=>`<button class="f-st" data-c="${closed.indexOf(c)}"${c.line?'':' disabled'}>${esc(shortSt(c.street))} ${esc(c.quad)}, ${esc(stretch(c))}</button>`).join('')}${g[0].url?`<a class="popup-link" href="${esc(g[0].url)}" target="_blank" rel="noopener">Read the Police Notice ›</a>`:''}</details>`).join('')+
+    `<div class="src">${closedAt?`Checked ${dayName(closedAt)==='Today'?'':dayName(closedAt)+' '}${hourOf(closedAt)}. `:''}From <a href="https://mpdc.dc.gov/newsroom" target="_blank" rel="noopener">DC police notices</a> and DDOT event permits. Sudden closures, and ones by the Park or Capitol Police, may not be listed.</div>`;
+  const hot=now.find(c=>c.src!=='permit')||next.find(c=>c.src!=='permit'&&soon(c));
+  roadChip.hidden=!roadsOn||!hot;if(hot)roadChip.textContent=`⛔ Penn Ave ${stateOfRoad(hot)}`;
+}
+roadList.onclick=e=>{
+  const c=closed[e.target.closest('[data-c]')?.dataset.c];if(!c?.line)return;
+  if(innerWidth<=600)openPanel(false);
+  map.setView(c.line[c.line.length>>1],Math.max(15,map.getZoom()));
+  L.popup({autoPan:false}).setLatLng(c.line[c.line.length>>1]).setContent(roadHtml(c)).openOn(map);
+};
+async function pollClosed(){
+  if(document.hidden)return;
+  try{
+    const r=await fetch(CLOSURES,{signal:AbortSignal.timeout(15000)});if(!r.ok)throw new Error(r.status);
+    const d=await r.json(),seen=Date.parse(d.sources?.police?.checked);
+    closed=d.closures.map(c=>({...c,t0:Date.parse(c.start),t1:Date.parse(c.end)})).filter(c=>c.t1>Date.now());closedAt=seen||0;
+  }catch(e){console.warn('Closures:',e.message);closed=closed.filter(c=>c.t1>Date.now())}
+  showRoads();
+}
+shut.addTo(map);map.on('zoomend',drawClosed);setInterval(pollClosed,600000);showRoads();pollClosed();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollClosed()});
+
+// Traffic, off until switched on. Needs a free TomTom key, limited to this site's address in TomTom's
+// settings (a key used by a web page is always visible). Until it is filled in, there is no Traffic switch.
+const TOMTOM='';
+if(TOMTOM){
+  map.createPane('traffic').style.cssText+='z-index:380;pointer-events:none';
+  // "relative-delay" colours only the streets that are slower than usual, which keeps the map calm
+  const tiles=L.tileLayer(`https://{s}.api.tomtom.com/traffic/map/4/tile/flow/relative-delay/{z}/{x}/{y}.png?key=${TOMTOM}&tileSize=512&thickness=5`,
+    {subdomains:'abcd',tileSize:512,zoomOffset:-1,minZoom:10,maxZoom:22,pane:'traffic',opacity:.85,attribution:'Traffic © <a href="https://www.tomtom.com" target="_blank" rel="noopener">TomTom</a>'});
+  let on=store.get('traffic',false);
+  const note=t=>sw.querySelector('small').textContent=t,sw=switchRow('Traffic','Streets Slower Than Usual',on,()=>{on=!on;store.set('traffic',on);sw.setAttribute('aria-pressed',on);on?tiles.addTo(map):tiles.remove()});
+  $('roadRows').prepend(sw);
+  tiles.on('tileerror',()=>note('Not Available Right Now')).on('tileload',()=>note('Streets Slower Than Usual'));
+  if(on)tiles.addTo(map);
+  setInterval(()=>{if(on&&!document.hidden)tiles.redraw()},300000);
+}
 
 
 // ── Start ─────────────────────────────────────────────────────────

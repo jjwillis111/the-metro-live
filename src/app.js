@@ -463,6 +463,7 @@ $('keyForm').onsubmit=e=>{e.preventDefault();key=$('keyInput').value.trim();stor
 /*BOATLIVE*/
 /*BEASTS*/
 /*EXTRAS*/
+/*CLOSURES*/
 
 // ── Start ─────────────────────────────────────────────────────────
 openPanel(false);
