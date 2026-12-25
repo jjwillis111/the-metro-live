@@ -145,3 +145,6 @@ html .leaflet-control-attribution.leaflet-control-attribution{font-size:9px!impo
 }
 .print.night{filter:brightness(0) invert(62%) sepia(.55) saturate(1.6)}
 .print.dim{filter:brightness(.72)}
+.line-key{position:absolute;right:70px;bottom:36px;z-index:650;display:flex;gap:11px;padding:6px 10px;font-size:12px;line-height:1.2;background:var(--surf);color:var(--txt);border:1px solid var(--ink,#3a2f45);border-radius:6px;pointer-events:none;white-space:nowrap}
+.line-key i{display:inline-block;width:14px;height:5px;margin-right:4px;vertical-align:middle;border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
+@media(max-width:600px){.line-key{right:auto;left:8px;bottom:42px;display:grid;grid-template-columns:repeat(3,auto);gap:4px 9px;font-size:11px;padding:5px 8px}}

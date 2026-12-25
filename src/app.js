@@ -96,7 +96,7 @@ let locked=store.get('locked',null); // a view the visitor chose to hold on to
 const last=locked||(()=>{try{return JSON.parse(sessionStorage.getItem('metroLive.view'))}catch{return null}})(); // keep the spot when switching maps
 const map=L.map('map',{center:last?.c||T.center,zoom:last?.z||13,zoomControl:false,minZoom:9,zoomSnap:.5,wheelPxPerZoomLevel:90});
 map.createPane('river').style.zIndex=150;
-map.attributionControl.addAttribution('Trains: WMATA. Map: Open Data DC, MWCOG, US Census, Mapzen/USGS. Not affiliated with WMATA');
+map.attributionControl.addAttribution('Trains: WMATA. Map: Open Data DC, MWCOG, US Census, Mapzen/USGS, © OpenStreetMap contributors. Not affiliated with WMATA');
 map.createPane('casing').style.cssText+='z-index:390;pointer-events:none';
 L.control.zoom({position:'bottomright'}).addTo(map);
 

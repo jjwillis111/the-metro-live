@@ -41,6 +41,11 @@ window.drawRegionData=data=>{
  }
  drawLabels();
 };
+// Real shapes, simplified from OpenStreetMap: the Virginia state line and the large wooded parks.
+// Pairs are thousandths of a degree north of 39 and east of -77.
+const pts=t=>t.split(' ').map(p=>{const[a,b]=p.split(',');return[39+a/1000,-77+b/1000]});
+const WOODS='-374,-438 -385,-434 -382,-429 -394,-423 -425,-424 -451,-423 -452,-397 -463,-391 -447,-390 -436,-393 -435,-381 -440,-371 -448,-349 -443,-347 -431,-335 -421,-347 -410,-337 -402,-341 -399,-339 -398,-351 -389,-368 -387,-384 -380,-404 -372,-416 -366,-430 -374,-438;6,-265 1,-258 -11,-255 -21,-254 -28,-242 -25,-235 -17,-245 -5,-253 9,-254 6,-265;142,-340 128,-338 126,-318 117,-311 122,-303 123,-295 135,-295 132,-308 145,-308 151,-330 142,-340;278,-323 272,-315 278,-314 273,-309 245,-288 247,-277 260,-270 273,-249 271,-265 286,-267 280,-275 286,-285 281,-293 288,-311 278,-323;41,168 28,173 25,185 8,195 24,209 28,225 38,243 50,260 73,279 88,247 83,240 90,229 85,214 92,194 69,169 45,176 41,168;-28,85 -22,104 -6,111 -8,102 -11,93 -28,85;-198,-574 -201,-569 -200,-550 -187,-550 -200,-549 -188,-511 -196,-508 -189,-488 -179,-504 -169,-509 -157,-507 -159,-534 -174,-555 -179,-572 -198,-574;131,-148 125,-140 117,-133 106,-131 99,-125 94,-120 101,-115 100,-109 111,-102 118,-102 113,-111 116,-125 127,-121 134,-127 134,-147 131,-148;-372,153 -386,165 -377,186 -384,196 -375,200 -375,211 -366,201 -344,203 -338,192 -346,175 -357,163 -372,153;256,-415 258,-404 246,-393 256,-381 265,-369 284,-367 297,-380 289,-396 285,-399 271,-411 256,-415;-233,-313 -249,-298 -236,-286 -227,-304 -233,-313;-259,-133 -264,-123 -253,-94 -238,-112 -233,-121 -251,-130 -259,-133;-362,-216 -371,-210 -362,-187 -332,-171 -345,-193 -362,-216;220,-320 214,-327 206,-313 186,-316 198,-309 188,-303 180,-287 192,-282 214,-278 214,-287 200,-300 212,-314 220,-320;333,-188 324,-177 308,-175 299,-152 282,-146 266,-138 249,-100 244,-74 236,-68 240,-56 262,-78 273,-98 286,-95 281,-129 299,-146 313,-161 325,-167 333,-188'.split(';').map(pts);
+const STATELINE=pts('-987,535 -982,508 -955,484 -925,464 -904,418 -887,400 -851,390 -839,310 -831,200 -836,161 -827,123 -798,63 -770,38 -743,38 -720,-1 -695,-28 -667,-15 -630,-16 -599,-42 -622,-71 -632,-139 -659,-179 -669,-241 -648,-288 -625,-305 -568,-323 -526,-319 -482,-290 -454,-277 -440,-256 -407,-246 -381,-200 -365,-130 -349,-136 -315,-123 -291,-80 -274,-41 -210,-40 -170,-38 -159,-46 -150,-31 -136,-42 -119,-59 -100,-69 -87,-103 -46,-136 -32,-166 -33,-200 -17,-245 2,-256 27,-248 52,-306 62,-386 76,-462 108,-484 128,-525 149,-524 182,-506 196,-475 225,-458 281,-554 306,-566 303,-616 324,-675 318,-693 322,-708 316,-731 283,-753 256,-770 228,-782 172,-806 132,-828 343,-1158');
 function chart(W,H,at,z){
  if(z>=13)return;
  if(!region){
@@ -54,7 +59,7 @@ function chart(W,H,at,z){
  }
  const g=dc.getContext('2d'),modern=LOOK==='modern',survey=LOOK==='survey',road=LOOK==='fifties';
  const k=2**(z-11),fade=Math.min(1,13-z),[x,y]=at(39,-77);
- const ink=modern?'#80cdc9':C.ink,blue=modern?'#164968':NIGHT?'#204559':survey?'#89aaa1':C.water;
+ const ink=modern?'#80cdc9':C.ink,blue=modern?'#0d2b3d':NIGHT?'#204559':survey?'#89aaa1':C.water;
  g.save();g.setLineDash([]);g.lineJoin=g.lineCap='round';
  g.translate(x,y);g.scale(k,k);
  function stroke(p,color,width,a){
@@ -72,25 +77,27 @@ function chart(W,H,at,z){
   }
   g.stroke();
  }
- // Sparse, deterministic engraved woodlots around the regional parks.
+ // Woodland, drawn only inside the real outlines of large parks.
  if(!modern&&z<=12){
   let seed=319;const rand=()=>((seed=seed*16807%2147483647)/2147483647);
-  for(const [a,b,r] of [[39.18,-77.29,51],[39.14,-77.35,36],[39.04,-77.31,30],[38.97,-77.25,27],[38.8,-77.32,30],[38.65,-77.38,80],[38.72,-77.22,37],[39.055,-76.78,68],[38.75,-76.84,43],[39.31,-77.41,70],[39.37,-77.26,78],[39.25,-77.09,47],[38.55,-77.13,55],[38.6,-76.82,52],[39.09,-77.61,64],[38.84,-77.54,40],[39.22,-76.95,65],[38.51,-77.36,66],[38.92,-76.76,32]]){
-   const [cx,cy]=at(a,b),pts=[];
-   for(let i=0;i<r*1.6;i++){
-    const t=rand()*6.283,d=Math.sqrt(rand())*r;
-    pts.push([(cx-x)/k+Math.cos(t)*d,(cy-y)/k+.62*Math.sin(t)*d+.38*Math.cos(t)*d,2.1+rand()*2.8]);
-   }
-   if(cx<-120||cy<-120||cx>W+120||cy>H+120)continue;
-   g.globalAlpha=road?.4:.72;g.fillStyle=survey?(NIGHT?'#514d31':'#a89d67'):C.park;g.strokeStyle=survey?ink:C.tree;g.lineWidth=.65/k;
-   for(const [u,v,s] of pts.sort((a,b)=>a[1]-b[1])){
-    g.beginPath();g.arc(u,v,s*(road?2.4:1),0,7);g.fill();
-    if(!road){g.moveTo(u,v);g.lineTo(u,v+s*1.7);g.moveTo(u+s*.45,v-s*.4);g.lineTo(u+s*.45,v+s*.6);g.stroke()}
+  const inside=(x,y,r)=>r.reduce((c,[a,b],i)=>{const[d,e]=r[(i+r.length-1)%r.length];return(b>y)!==(e>y)&&x<(d-a)*(y-b)/(e-b)+a?!c:c},false);
+  const tint=survey?(NIGHT?'#514d31':'#a89d67'):C.park,step=8/k;
+  for(const ring of WOODS){
+   const r=ring.map(p=>{const[a,b]=at(...p);return[(a-x)/k,(b-y)/k]});
+   const xs=r.map(p=>p[0]),ys=r.map(p=>p[1]);
+   g.beginPath();r.forEach(([a,b])=>g.lineTo(a,b));g.closePath();
+   g.globalAlpha=(road?.55:.28)*fade;g.fillStyle=tint;g.fill();
+   if(road)continue;
+   g.globalAlpha=.78*fade;g.strokeStyle=survey?ink:C.tree;g.lineWidth=.65/k;
+   for(let v=Math.min(...ys);v<Math.max(...ys);v+=step)for(let u=Math.min(...xs);u<Math.max(...xs);u+=step){
+    const a=u+(rand()-.5)*step*.8,b=v+(rand()-.5)*step*.8,size=(2+rand()*1.6)/k;
+    if(!inside(a,b,r))continue;
+    g.beginPath();g.arc(a,b,size,0,7);g.fill();g.moveTo(a,b);g.lineTo(a,b+size*1.7);g.stroke();
    }
   }
  }
  g.fillStyle=blue;g.globalAlpha=fade*(modern?.75:.84);g.fill(region.water,'evenodd');
- stroke(region.water,modern?'#2b8299':ink,1,.78);
+ stroke(region.water,modern?'#1b4c5c':ink,1,.78);
  if(!modern){
   g.save();g.clip(region.water,'evenodd');
   for(const w of [5,10,16])stroke(region.water,C.cream,w,.14);
@@ -99,13 +106,49 @@ function chart(W,H,at,z){
  if(labelsOn.streets){
   stroke(region.roads0,modern?'#455268':ink,road?1.8:.85,modern?.65:.43);
   if(road)stroke(region.roads0,C.street,1.1,.96);
-  stroke(region.roads1,modern?'#447997':ink,road?3:1.7,.74);
-  stroke(region.roads1,modern?'#87c9dc':road?C.red:C.street,road?1.85:.88,.91);
+  stroke(region.roads1,modern?'#22394a':ink,road?3:1.7,.74);
+  stroke(region.roads1,modern?'#3c5a70':road?C.red:C.street,road?1.85:.88,.91);
+ }
+ g.restore();
+ g.save();g.beginPath();STATELINE.forEach(p=>g.lineTo(...at(...p)));
+ g.strokeStyle=modern?'#8f86b8':NIGHT?C.soft:C.ink;g.globalAlpha=(modern?.75:.7)*fade;g.lineWidth=1.6;g.setLineDash([10,4,2,4]);g.stroke();g.restore();
+}
+// Period lettering, distance scale and compass, placed before secondary names.
+function places(g,at,z,mark,test){
+ if(z>=13)return;
+ const {x:W,y:H}=map.getSize(),modern=LOOK==='modern',phone=W<650;
+ const ink=modern?'#c9c2ea':NIGHT?C.text:C.ink,halo=modern?'#000':NIGHT?'#000':C.cream;
+ // the label canvas is larger than the screen, so work in screen points and shift when drawing
+ const ref=at(39,-77),c=map.latLngToContainerPoint([39,-77]),dx=ref[0]-c.x,dy=ref[1]-c.y;
+ const scr=(lat,lng)=>{const q=map.latLngToContainerPoint([lat,lng]);return[q.x,q.y]};
+ g.save();g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.strokeStyle=halo;g.fillStyle=ink;
+ const put=(t,a,b,w,h)=>{a+=dx;b+=dy;mark(a-w/2,b-h/2,a+w/2,b+h/2,2);g.lineWidth=3;g.strokeText(t,a,b);g.fillText(t,a,b)};
+ // airports, at the airfields; one that is off the screen is pointed to from the edge
+ for(const [name,short,lat,lng] of [['Dulles Airport','IAD',38.944,-77.456],['BWI Airport','BWI',39.1754,-76.6684]]){
+  let [a,b]=scr(lat,lng);const off=a<0||a>W||b<0||b>H;
+  if(off){if(z>11.5||short==='IAD')continue}
+  g.font='700 11px sans-serif';
+  const text=off?name+(a>W?' \u2192':''):short,w=g.measureText(text).width+8;
+  if(off){a=Math.min(W-w/2-12,Math.max(w/2+12,a));b=Math.min(H-150,Math.max(phone?110:260,b))}
+  g.save();g.translate(a+dx,b+dy);g.beginPath();g.arc(0,0,10,0,7);g.globalAlpha=.92;g.fillStyle=halo;g.fill();g.globalAlpha=1;
+  g.strokeStyle=ink;g.lineWidth=1.2;g.stroke();g.fillStyle=ink;
+  g.fill(new Path2D('M0 -7L1.5 -5V-1.5L7 2V3.5L1.5 1.8V5L3.2 6.3V7.3L0 6.5L-3.2 7.3V6.3L-1.5 5V1.8L-7 3.5V2L-1.5 -1.5V-5Z'));g.restore();
+  mark(a+dx-11,b+dy-11,a+dx+11,b+dy+11,2);put(text,a,b+19,w,13);
+ }
+ // state names, in the first clear spot
+ g.letterSpacing=(phone?4:8)+'px';g.font=(phone?'700 13px ':'700 19px ')+(modern?'sans-serif':'Georgia,serif');g.globalAlpha=.8;
+ for(const [name,spots] of [['VIRGINIA',[[38.83,-77.39],[38.9,-77.5],[38.74,-77.36],[38.66,-77.5],[38.97,-77.45],[38.56,-77.42]]],
+   ['MARYLAND',[[39.13,-77.0],[39.19,-77.14],[39.11,-76.82],[38.73,-76.86],[39.27,-77.0],[38.62,-76.86]]]]){
+  const w=g.measureText(name).width+6,h=phone?18:24;
+  const clear=([a,b])=>a-w/2>18&&a+w/2<W-18&&b>24&&b<H-30&&test(a+dx-w/2,b+dy-h/2,a+dx+w/2,b+dy+h/2)===0;
+  let spot;
+  for(let r=0;r<=120&&!spot;r+=12)spot=spots.map(p=>scr(...p)).flatMap(([a,b])=>r?[[a+r,b],[a-r,b],[a,b+r],[a,b-r]]:[[a,b]]).find(clear);
+  if(spot)put(name,spot[0],spot[1],w,h);
  }
  g.restore();
 }
-// Period lettering, distance scale and compass, placed before secondary names.
 function marginalia(g,at,z,mark,test){
+ places(g,at,z,mark,test);
  if(z>11.5)return;
  const phone=map.getSize().x<650,modern=LOOK==='modern',road=LOOK==='fifties',survey=LOOK==='survey';
  const ink=modern?'#7be3d5':NIGHT?C.text:C.ink,accent=modern?'#eee':NIGHT?C.soft:C.red,paper=modern?'#02080c':NIGHT?'#100f0c':C.cream;
@@ -141,7 +184,7 @@ function marginalia(g,at,z,mark,test){
   for(let i=0;i<6;i+=2)g.fillRect(-len/2+i*len/6,15,len/6,4);
   letter(miles+' MILES',32,'10px '+(survey?ROMAN:'sans-serif'),ink,1.5);g.restore();
  }
- const [a,b]=at(...(phone?[38.526,-77.17]:[39.101,-77.354])),r=phone?32:46;
+ const [a,b]=at(...(phone?[38.53,-77.02]:[39.101,-77.354])),r=phone?32:46;
  if(test(a-r-9,b-r-15,a+r+9,b+r+12)<1e8){
   mark(a-r-10,b-r-16,a+r+10,b+r+14,2);
   g.save();g.translate(a,b);g.strokeStyle=ink;
@@ -164,3 +207,9 @@ function marginalia(g,at,z,mark,test){
  }
  g.restore();
 }
+// A small key to the six lines, shown while the whole region is in view.
+const lineKey=document.createElement('div');lineKey.className='line-key';
+lineKey.innerHTML=Object.values(LINES).map(l=>`<span><i style="background:${l.line}"></i>${l.name.replace(' Line','')}</span>`).join('');
+map.getContainer().append(lineKey);
+const showKey=()=>{lineKey.style.display=map.getZoom()<=11.5?'':'none'};
+map.on('zoomend',showKey);showKey();
