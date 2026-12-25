@@ -74,12 +74,13 @@ function drawLabels(){
   const stops=stations.filter(s=>s.lines.some(l=>visible[l])).map(s=>({s,p:at(...s.pos)})).filter(o=>inside(...o.p));
   stops.forEach(({p})=>{const q=z>=14?8:4;mark(p[0]-q,p[1]-q,p[0]+q,p[1]+q,2)});
 
-  // slide a landmark off station dots and, where there's room, off the tracks
-  const settle=(o,r)=>{const[x,y]=o.p;let best=null;for(const k of[0,.35,.7,1.05,1.4])for(let i=0;i<(k?8:1);i++){const t=i*Math.PI/4,a=x+Math.sin(t)*k*r,b=y-Math.cos(t)*k*r,n=test(a-r,b-r,a+r,b+r);if(n>1e8)continue;const cost=n/(r*r/4)*2.2+k*.5;if(!best||cost<best.cost)best={cost,p:[a,b]}}if(best)o.p=best.p;return!!best};
+  // nudge a landmark off station dots and tracks, but never far: it has to stay where the place is
+  // Where the true spot is taken, the drawing gets smaller before it is allowed to disappear.
+  const settle=(o,full,ks=[0,.2,.4])=>{const[x,y]=o.p;for(const f of[1,.78,.6]){const r=full*f;let best=null;for(const k of ks)for(let i=0;i<(k?8:1);i++){const t=i*Math.PI/4,a=x+Math.sin(t)*k*r,b=y-Math.cos(t)*k*r,n=test(a-r,b-r,a+r,b+r);if(n>1e8)continue;const cost=n/(r*r/4)*2.2+k*.5;if(!best||cost<best.cost)best={cost,p:[a,b]}}if(best){o.p=best.p;o.k=f;return f}}return 0};
   const near=z>=14,big$=labelsOn.large?1.22:1,sights=labelsOn.sights?SIGHTS.filter(s=>z>=T.sightZoom(s)).map(s=>({s,p:at(s[2],s[3])})).filter(o=>inside(...o.p)):[];
   if(near)sights.sort((a,b)=>landmarkSize(b.s,z)-landmarkSize(a.s,z));
-  const big=o=>o.fit||(near?landmarkSize(o.s,z):farSize(o.s,z)),sight=o=>{
-    const icon=big(o),r=icon/2;let[x,y]=o.p;o.done=true;if(near&&!o.held&&!settle(o,r*.92))return;[x,y]=o.p;if(!o.held&&test(x-r,y-r,x+r,y+r)>1e8)return;
+  const big=o=>(o.fit||(near?landmarkSize(o.s,z):farSize(o.s,z)))*(o.k||1),sight=o=>{
+    let icon=big(o),r=icon/2;let[x,y]=o.p;o.done=true;if(near&&!o.held){const f=settle(o,r*.92);if(!f)return;icon*=f;r*=f}[x,y]=o.p;if(!o.held&&test(x-r,y-r,x+r,y+r)>1e8)return;
     const fs=T.sight.size(z)*big$*(near&&icon>60?1.12:1);lx.font=T.sight.font(fs);
     if(o.fit){ // the WWII Memorial's room is tight: its name goes straight beneath it, on two lines
       const ls=['WWII','Memorial'],w=Math.max(...ls.map(t=>lx.measureText(t).width)),h=ls.length*fs*1.08,top=y+r-1;
@@ -111,10 +112,11 @@ function drawLabels(){
     if(!labelsOn.bars)return;
     const r=z<12?6:z<13?8:z<14?11:z<15?15:17;
     for(const[name,lat,lng,min,emblem,hue]of BARS){
-      const o={p:at(lat,lng),emblem,hue};if(!inside(...o.p)||!settle(o,r*1.15))continue;const[x,y]=o.p;
-      mark(x-r,y-r*1.15,x+r,y+r*1.15,2);
-      if(z>=min){const fs=(z>=14?14:12.5)*big$;lx.font=T.sight.font(fs);if(beside(name,x,y,r+4,fs,SIGN.name,z>=14?60:20,false,z>=14))named.push([name,x,y])}
-      barSign(lx,o,x,y,r);placed.bars++;
+      const o={p:at(lat,lng),emblem,hue};if(!inside(...o.p))continue;const f=settle(o,r*1.15,[0,.35,.7,1.05]);if(!f)continue; 
+      const[x,y]=o.p; // (a district is a few blocks, so its sign has more play)
+      const q=r*f;mark(x-q,y-q*1.15,x+q,y+q*1.15,2);
+      if(z>=min){const fs=(z>=14?14:12.5)*big$;lx.font=T.sight.font(fs);if(beside(name,x,y,q+4,fs,SIGN.name,z>=14?60:20,false,z>=14))named.push([name,x,y])}
+      barSign(lx,o,x,y,q);placed.bars++;
     }
   };
   if(!labelsOn.stations){hold();signs()}
@@ -137,7 +139,7 @@ function drawLabels(){
     const fs=T.area.size(z)*big$;lx.font=T.area.font(fs);lx.letterSpacing=T.area.space;
     for(const[n0,a,b,m]of (z<13?[...AREAS,...towns.map(t=>[...t,9])]:AREAS)){
       const n=T.area.up?n0.toUpperCase():n0;if(z<T.areaZoom(n0,m)||z>16)continue;const[x,y]=at(a,b);if(!inside(x,y)||named.some(q=>q[0].startsWith(n0)&&Math.hypot(q[1]-x,q[2]-y)<170))continue;const w=lx.measureText(n).width;
-      for(const[dx,dy]of[[0,0],[0,14],[0,-14],[24,0],[-24,0],[22,18],[-22,18],[22,-18],[-22,-18],[0,28],[0,-28],[48,8],[-48,8]]){const u=x+dx-w/2,v=y+dy-fs*.6;if(test(u-3,v-1,u+w+3,v+fs*1.2+1)>6)continue;mark(u-4,v-2,u+w+4,v+fs*1.2+2,2);say(n,u,y+dy,T.area.color);placed.areas++;break}
+      for(const[dx,dy]of[[0,0],[0,14],[0,-14],[24,0],[-24,0],[22,18],[-22,18],[22,-18],[-22,-18],]){const u=x+dx-w/2,v=y+dy-fs*.6;if(test(u-3,v-1,u+w+3,v+fs*1.2+1)>6)continue;mark(u-4,v-2,u+w+4,v+fs*1.2+2,2);say(n,u,y+dy,T.area.color);placed.areas++;break}
     }
   }
   lx.font=T.water.font;lx.letterSpacing=T.water.space;
