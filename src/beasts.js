@@ -197,6 +197,28 @@ function dryLand(at,z,r,test){
  compassAt=hit?{p:[hit[0],hit[1]],r,wet:(a,b)=>wet(a,b)}:null;
  return hit&&[hit[0]+dx,hit[1]+dy];
 }
+// The modern compass. By day a flat paper-cut star on a blue disc; in dark mode a brown and white roundel
+// with one big arrow, like a sign on a Metro platform. Drawn 92 across and scaled to fit.
+function modernRose(g,r){
+ g.save();g.scale(r/46,r/46);g.textAlign='center';g.textBaseline='middle';
+ const disc=(q,c)=>{g.fillStyle=c;g.beginPath();g.arc(0,0,q,0,7);g.fill()};
+ // one point of a star, split down the middle into a lit and a shaded half
+ const point=(turn,long,wide,lit,shade)=>{g.save();g.rotate(turn);for(const[d,c]of[[-1,lit],[1,shade]]){g.fillStyle=c;g.beginPath();g.moveTo(0,0);g.lineTo(d*wide,-wide);g.lineTo(0,-long);g.closePath();g.fill()}g.restore()};
+ if(NIGHT){
+  disc(46,'#fff');disc(42,'#4a3427');
+  g.fillStyle='#b7a698';for(const x of[-37,29])g.fillRect(x,-1.500,8,3);
+  g.fillStyle='#fff';g.fill(new Path2D('M0 -19L21 9H8.500V29H-8.500V9H-21Z'));
+  g.font=`700 14px ${F}`;g.fillText('N',0,-28.500);
+ }else{
+  disc(46,'#f5ecd7');disc(43.500,'#1c4a68');disc(31,'#2f6f94');
+  for(let k=0;k<4;k++)point(k*Math.PI/2+Math.PI/4,25,5,'#8fc0d8','#5b9bbd');
+  for(let k=1;k<4;k++)point(k*Math.PI/2,31,7.500,'#f5ecd7','#c3b79b');
+  point(0,31,7.500,'#ee7b5f','#c4523a');
+  g.font='700 13px "Barlow Condensed",Barlow,sans-serif';
+  ['N','E','S','W'].forEach((n,k)=>{g.fillStyle=k?'#f5ecd7':'#eebb4d';g.fillText(n,[0,37.500,0,-37.500][k],[-36.800,.8,38,.8][k])});
+ }
+ g.restore();
+}
 function marginalia(g,at,z,mark,test){
  compassAt=null;
  if(z>11.5)return places(g,at,z,mark,test);
@@ -214,16 +236,23 @@ function marginalia(g,at,z,mark,test){
   if(!modern)for(let i=0;i<72;i++){g.rotate(Math.PI/36);g.lineWidth=i%3?.55:1.25;rule(0,r-1,0,r+(i%3?2:5))}
   if(!modern)compassArt(g,0,0,r*.83);
   else{
-   const q=r/46;g.scale(q,q);g.fillStyle=ink;g.fill(new Path2D('M0 -22L-15 26 0 16 15 26Z'));g.font='700 '+13/q+'px '+F;g.fillText('N',0,-22-9/q); // a plain north arrow, no dial
+   modernRose(g,r);
   }
   g.restore();
   { // every compass carries a scale, true at whatever zoom it is drawn
    const miles=z<10?10:z<11?5:3;
    const len=map.getZoomScale(z,0)*256*miles*1609.344/(40075016.686*Math.cos(39*Math.PI/180)),top=b+r+22;
    mark(a-len/2-8,top-6,a+len/2+8,top+26,2);
+   if(modern){ // two solid halves, with the distances under the ends they measure to
+    const x0=a-len/2;g.fillStyle=MOD.land;g.fillRect(x0-2,top-2,len+4,9);
+    g.fillStyle=pick('#f5ecd7','#fff');g.fillRect(x0,top,len/2,5);g.fillStyle=pick('#6fb0d0','#8a6b56');g.fillRect(a,top,len/2,5);
+    g.font=`600 11px ${F}`;g.lineWidth=3;g.strokeStyle=MOD.land;g.fillStyle=pick('#f5ecd7','#fff');
+    for(const[t,x]of[['0',x0],[miles+' mi',x0+len]]){g.strokeText(t,x,top+15);g.fillText(t,x,top+15)}
+   }else{
    g.strokeStyle=g.fillStyle=ink;g.lineWidth=.9;g.strokeRect(a-len/2,top,len,4);
    for(let i=0;i<6;i+=2)g.fillRect(a-len/2+i*len/6,top,len/6,4);
    g.lineWidth=3;g.strokeStyle=paper;g.font='10px '+(survey?ROMAN:modern?F:'sans-serif');g.strokeText(miles+' MILES',a,top+16);g.letterSpacing='1.5px';g.fillText(miles+' MILES',a,top+16);g.letterSpacing='0px';
+   }
   }
 
  }
