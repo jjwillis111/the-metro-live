@@ -132,6 +132,11 @@ html .leave .pl .lv-go{font-size:calc(21px*var(--fs));margin:2px 0;}html.fifties
 .f-by input{background:var(--btn);color:var(--txt);border:1px solid var(--btn-b);border-radius:6px;padding:2px 4px;font:inherit;}
 @media(max-width:600px){.lv-out,.lv-form{max-height:36vh;}.leave.picking .lv-form,.leave.picking .lv-out{max-height:0;overflow:hidden;}.leave.picking{opacity:.85;}.pl p,.pl-note,.pl-foot span{display:none;}.leave .pl p:not(.pl-note){display:block;}}
 .plane-btn em{font-style:normal;white-space:pre;}
+.plane .rotor{transform-box:view-box;animation:rotor .45s linear infinite;}
+.plane .screw{transform-box:view-box;animation:screw .5s ease-in-out infinite alternate;}
+@keyframes rotor{to{transform:rotate(360deg);}}
+@keyframes screw{to{transform:scaleX(-1);}}
+@media(prefers-reduced-motion:reduce){.plane .rotor,.plane .screw{animation:none;}}
 /* phones: pinch does the zooming, the plane and boat buttons shrink to an icon and a count, and an empty "When to leave" is just its button */
 @media(max-width:600px){
 .leaflet-control-zoom{display:none;}

@@ -955,6 +955,11 @@ html .leave .pl .lv-go{font-size:calc(21px*var(--fs));margin:2px 0;}html.fifties
 .f-by input{background:var(--btn);color:var(--txt);border:1px solid var(--btn-b);border-radius:6px;padding:2px 4px;font:inherit;}
 @media(max-width:600px){.lv-out,.lv-form{max-height:36vh;}.leave.picking .lv-form,.leave.picking .lv-out{max-height:0;overflow:hidden;}.leave.picking{opacity:.85;}.pl p,.pl-note,.pl-foot span{display:none;}.leave .pl p:not(.pl-note){display:block;}}
 .plane-btn em{font-style:normal;white-space:pre;}
+.plane .rotor{transform-box:view-box;animation:rotor .45s linear infinite;}
+.plane .screw{transform-box:view-box;animation:screw .5s ease-in-out infinite alternate;}
+@keyframes rotor{to{transform:rotate(360deg);}}
+@keyframes screw{to{transform:scaleX(-1);}}
+@media(prefers-reduced-motion:reduce){.plane .rotor,.plane .screw{animation:none;}}
 /* phones: pinch does the zooming, the plane and boat buttons shrink to an icon and a count, and an empty "When to leave" is just its button */
 @media(max-width:600px){
 .leaflet-control-zoom{display:none;}
@@ -2177,24 +2182,24 @@ const oval=(x,y,r)=>`M${x-r} ${y}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*
 const JET=[['body','M50 4Q57 10 57 28V38L94 60V68L57 58V76L69 86V92L50 87L31 92V86L43 76V58L6 68V60L43 38V28Q43 10 50 4Z']];
 const BIGJET=[...JET,['wing','M22 46h8v18h-8ZM70 46h8v18h-8Z']];
 const CESSNA=[['body','M50 12Q57 14 57 26V78L68 84V90H32V84L43 78V26Q43 14 50 12Z'],['wing','M6 32H94Q98 39 94 46H6Q2 39 6 32Z'],['','M34 10H66'],['ink','M46 22h8v7h-8Z']];
-const COPTER=[['body','M50 24Q66 28 64 50Q62 60 54 62V86H63V92H37V86H46V62Q38 60 36 50Q34 28 50 24Z'],['ink','M43 32Q50 28 57 32V42H43Z'],['','M12 12L88 88M88 12L12 88'],['wing',oval(50,50,5)]];
+const COPTER=[['body','M50 24Q66 28 64 50Q62 60 54 62V86H63V92H37V86H46V62Q38 60 36 50Q34 28 50 24Z'],['ink','M43 32Q50 28 57 32V42H43Z'],['wing','M47 6H53V47H94V53H53V94H47V53H6V47H47Z','rotor 50 50'],['ink',oval(50,50,5)]];
 const PLANE_ART={
   modern:{light:CESSNA,airliner:JET,heavy:BIGJET,copter:COPTER},
   pictorial:{ // 1926: biplanes, the three-engined airliner, the airship and the autogiro
     light:[['wing','M8 26H92Q97 34 92 42H8Q3 34 8 26Z'],['body','M50 8Q59 12 58 30L54 76H46L42 30Q41 12 50 8Z'],['wing','M30 74H70Q73 80 70 85H30Q27 80 30 74Z'],['','M36 8H64M24 27V41M76 27V41'],['ink',oval(50,36,4.5)]],
     airliner:[['body','M20 40Q10 26 18 30L20 34V26H28V34L42 34V20Q42 8 50 8Q58 8 58 20V34L72 34V26H80V34L96 40V50L58 52L54 76L70 84V90H30V84L46 76L42 52L4 50V40Z'],['','M15 25H33M67 25H85M38 7H62'],['ink','M45 20h10v7H45Z']],
     heavy:[['body','M50 2Q70 16 70 46Q68 72 55 86H45Q32 72 30 46Q30 16 50 2Z'],['wing','M36 74L18 94V80L32 64ZM64 74L82 94V80L68 64Z'],['','M50 2V86M40 8Q34 46 45 86M60 8Q66 46 55 86']],
-    copter:[['body','M50 26Q60 30 58 48L54 80L68 86V92H32V86L46 80L42 48Q40 30 50 26Z'],['','M38 24H62'],['wing','M46 8H54V46H92V54H54V92H46V54H8V46H46Z'],['ink',oval(50,50,5)]]},
+    copter:[['body','M50 26Q60 30 58 48L54 80L68 86V92H32V86L46 80L42 48Q40 30 50 26Z'],['','M38 24H62'],['wing','M46 8H54V46H92V54H54V92H46V54H8V46H46Z','rotor 50 50'],['ink',oval(50,50,5)]]},
   survey:{ // 1801: a flapping machine, the balloon, a flying ship and the aerial screw
     light:[['wing','M48 36Q30 12 3 30Q14 33 13 45Q24 38 29 52Q39 44 47 56ZM52 36Q70 12 97 30Q86 33 87 45Q76 38 71 52Q61 44 53 56Z'],['body','M50 20Q57 30 54 66L64 86L50 79L36 86L46 66Q43 30 50 20Z'],['ink',oval(50,32,4)]],
     airliner:{upright:[['body','M50 6Q84 8 82 38Q80 56 60 70H40Q20 56 18 38Q16 8 50 6Z'],['wing','M50 6Q68 14 65 40Q63 58 55 70H45Q37 58 35 40Q32 14 50 6Z'],['','M20 46Q50 56 80 46M42 70L44 80M58 70L56 80'],['wood','M41 80H59L56 92H44Z']]},
     heavy:[['body',oval(24,32,17)+oval(76,32,17)+oval(24,70,17)+oval(76,70,17)],['','M34 40L46 48M66 40L54 48M34 62L46 56M66 62L54 56'],['wood','M50 8Q66 30 62 84H38Q34 30 50 8Z'],['wing','M50 30L68 58H50Z']],
-    copter:{upright:[['body','M50 10Q86 18 80 30Q70 40 34 38Q62 34 62 28Q62 20 50 10ZM34 38Q14 46 26 56Q44 64 78 56Q56 54 48 50Q36 44 34 38Z'],['','M50 8V84'],['wood','M22 74H78L70 88H30Z']]}},
+    copter:{upright:[['body','M50 10Q86 18 80 30Q70 40 34 38Q62 34 62 28Q62 20 50 10ZM34 38Q14 46 26 56Q44 64 78 56Q56 54 48 50Q36 44 34 38Z','screw 50 33'],['','M50 8V84'],['wood','M22 74H78L70 88H30Z']]}},
   fifties:{ // the triple-tailed airliner, the first jets, a bubble-nosed helicopter
     light:[['body','M50 12Q58 16 57 30L53 76L68 82V88H32V82L47 76L43 30Q42 16 50 12Z'],['wing','M8 34H92V46H8Z'],['beak','M8 34h9v12H8ZM83 34h9v12h-9Z'],['','M36 10H64'],['glass','M45 24h10v8H45Z']],
     airliner:[['body','M50 4Q57 8 56 24V40L96 46V54L56 56L54 76L74 80V86H26V80L46 76L44 56L4 54V46L44 40V24Q43 8 50 4Z'],['wing','M22 36h7v12h-7ZM34 34h7v12h-7ZM59 34h7v12h-7ZM71 36h7v12h-7Z'],['','M19 35H32M31 33H44M56 33H69M68 35H81'],['beak','M24 74h6v18h-6ZM47 74h6v18h-6ZM70 74h6v18h-6Z'],['glass','M45 12h10v5H45Z']],
     heavy:[['body','M50 3Q57 9 57 24V36L92 70V78L57 60V76L72 88V93L50 86L28 93V88L43 76V60L8 78V70L43 36V24Q43 9 50 3Z'],['wing','M24 52q4-6 8 0v16h-8ZM68 52q4-6 8 0v16h-8Z'],['beak','M45 8h10v6H45Z']],
-    copter:[['glass',oval(50,34,17)],['body','M38 46H62V60H38Z'],['','M46 60V88M54 60V88M46 66L54 74L46 82M36 88H64M32 30V60M68 30V60M8 10L92 62'],['wing',oval(50,36,5)]]}};
+    copter:[['glass',oval(50,34,17)],['body','M38 46H62V60H38Z'],['','M46 60V88M54 60V88M46 66L54 74L46 82M36 88H64M32 30V60M68 30V60'],['body','M6 33H94V39H6Z','rotor 50 36'],['wing',oval(50,36,5)]]}};
 // many helicopters send no category, so the type code is checked too (the Park Police fly Bell 412s)
 const isCopter=a=>a.category==='A7'||/^(H47|H53|H60|H64|H160|H500|EC20|EC30|EC35|EC45|EC55|EC75|AS50|AS55|AS65|A109|A119|A139|A169|A189|B06|B212|B407|B412|B427|B429|B430|B505|R22|R44|R66|S76|S92|UH1|MD52|MD60|EXPL|BK17|V22)$/.test(a.t||'');
 const planeArt=a=>PLANE_ART[LOOK][isCopter(a)?'copter':a.category==='A5'?'heavy':a.category==='A1'||a.category==='B1'||a.category==='B4'?'light':'airliner'];
@@ -2204,12 +2209,15 @@ const PLANE_INK={
   pictorial:{line:night?'#000':'#22160d',body:night?'#d9c9a4':'#fffaf0',wing:'#b4553f',ink:'#22160d'},
   survey:{line:night?'#000':'#2b1d14',body:night?'#c79f72':'#f1dcbc',wing:night?'#8a6841':'#a8472f',wood:night?'#5a4029':'#6f4e2f',ink:'#2b1d14'},
   fifties:{line:night?'#000':'#2f3a44',body:night?'#d7dfe2':'#eef3f4',wing:'#e2513d',beak:'#f08a3c',glass:'#7cc4f2',ink:'#22160d'}}[LOOK];
-const paintParts=(parts,ink,width)=>parts.map(([c,d])=>`<path d="${d}" fill="${c&&ink[c]||'none'}" stroke="${ink.line}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"/>`).join('');
+// a part's third word says how it moves ("rotor x y" or "screw x y") while the aircraft is flying
+const paintParts=(parts,ink,width,flying)=>parts.map(([c,d,move])=>{const[how,x,y]=(move||'').split(' ');
+  return`<path d="${d}" fill="${c&&ink[c]||'none'}" stroke="${ink.line}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"${how&&flying?` class="${how}" style="transform-origin:${x}px ${y}px"`:''}/>`}).join('');
 // balloons and the air screw stand upright, with a pennant trailing to show which way they're going
 function planeSvg(a,s){
   const art=planeArt(a),way=Math.round(a.track??a.true_heading??0),w=130/s;
-  const body=art.upright?`${paintParts(art.upright,PLANE_INK,w)}<path transform="rotate(${way} 50 50)" d="M50 96L42 116L50 110L58 116Z" fill="${PLANE_INK.wing}" stroke="${PLANE_INK.line}" stroke-width="${w}"/>`
-    :`<g transform="rotate(${way} 50 50)">${paintParts(art,PLANE_INK,w)}</g>`;
+  const flying=!grounded(a); // blades stand still on the ground
+  const body=art.upright?`${paintParts(art.upright,PLANE_INK,w,flying)}<path transform="rotate(${way} 50 50)" d="M50 96L42 116L50 110L58 116Z" fill="${PLANE_INK.wing}" stroke="${PLANE_INK.line}" stroke-width="${w}"/>`
+    :`<g transform="rotate(${way} 50 50)">${paintParts(art,PLANE_INK,w,flying)}</g>`;
   return`<svg viewBox="0 0 100 100" width="${s}" height="${s}" overflow="visible">${body}</svg>`;
 }
 
