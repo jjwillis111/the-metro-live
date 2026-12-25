@@ -7,17 +7,22 @@ const DIAMOND=[[38.9960,-77.0410],[38.8929,-76.9092],[38.7903,-77.0406],[38.8932
 // The Lincoln Memorial Reflecting Pool, outline from DC GIS ("Waterbodies - 2023"). It is ordinary
 // map water, filled and edged like the rest, from the zoom where it is wide enough not to be a sliver.
 function poolRing(){return [[38.88964,-77.04115],[38.88952,-77.04824],[38.88908,-77.04824],[38.88917,-77.04168],[38.88915,-77.04116],[38.88918,-77.04111],[38.88962,-77.04112]]}
+// Water is stored as steps in hundred-thousandths of a degree.
+const unpackWater=r=>{let y=0,x=0;const o=[];for(let i=0;i<r.length;i+=2)o.push([(y+=r[i])/1e5,(x+=r[i+1])/1e5]);return o};
+GEO.WATER=GEO.WATER.map(unpackWater);GEO.STREAMS=GEO.STREAMS.map(unpackWater);
 function blackBase(){
 // ── Base map: parks, water and large streets, drawn from data in this file ──
 const base=L.canvas({pane:'river',padding:.6});
 if(MOD.dcFill)L.polygon(dcLine(),{renderer:base,stroke:false,fillColor:MOD.dcFill,fillOpacity:1,interactive:false}).addTo(map);
 L.polygon(GEO.PARKS,{renderer:base,stroke:false,fillColor:MOD.park,fillOpacity:1,interactive:false}).addTo(map);
+const creeks=L.polyline(GEO.STREAMS,{renderer:base,color:MOD.water,weight:1,interactive:false});
 L.polygon(GEO.WATER,{renderer:base,stroke:false,fillColor:MOD.water,fillOpacity:1,fillRule:'evenodd',interactive:false}).addTo(map);
 const roadSets=[r=>r[1],r=>!r[1]&&GRAND.test(r[0]),r=>!r[1]&&!GRAND.test(r[0])&&MALL.test(r[0]),r=>!r[1]&&!GRAND.test(r[0])&&!MALL.test(r[0])].map((f,i)=>({least:[0,12,14,16][i],layer:L.polyline(GEO.ROADS.filter(f).flatMap(r=>r[2]),{renderer:base,color:MOD.road[i],weight:1,smoothFactor:1.2,interactive:false})}));
 const poolLayer=L.polygon(poolRing(),{renderer:base,stroke:false,fillColor:MOD.water,fillOpacity:1,interactive:false});
 function styleRoads(){
   const z=map.getZoom(),w=z<11?.6:z<12?.8:z<13?1:z<14?1.7:z<15?3.4:5;
   z>=14?poolLayer.addTo(map):poolLayer.remove();
+  z>=13?creeks.addTo(map):creeks.remove();creeks.setStyle({weight:z<14?1:z<15?1.6:z<16?2.5:4});
   roadSets.forEach(({least,layer},i)=>{labelsOn.streets&&z>=least?layer.addTo(map):layer.remove();layer.setStyle({weight:i?w:w*1.3})});
 }
 const dc=map.createPane('decor').appendChild(document.createElement('canvas')),dx=dc.getContext('2d');
@@ -37,8 +42,10 @@ const BLOCKS=GEO.BLOCKS.map(r=>{let y=0,x=0;const o=[];for(let i=0;i<r.length;i+
 const within=(rings,y,x)=>{let c=false;for(const r of rings)for(let i=0,j=r.length-1;i<r.length;j=i++)if(r[i][0]>y!==r[j][0]>y&&x<(r[j][1]-r[i][1])*(y-r[i][0])/(r[j][0]-r[i][0])+r[i][1])c=!c;return c};
 let rn=7;const rnd=()=>(rn=rn*16807%2147483647)/2147483647;
 const TREES=[];
+const WET=GEO.WATER.map(r=>{let a=90,b=180,c=-90,d=-180;for(const[y,x]of r){a=Math.min(a,y);c=Math.max(c,y);b=Math.min(b,x);d=Math.max(d,x)}return{r,a,b,c,d}});
+const wet=(y,x)=>within(WET.filter(w=>y>=w.a&&y<=w.c&&x>=w.b&&x<=w.d).map(w=>w.r),y,x);
 GEO.PARKS.forEach(p=>{const q=p[0],ys=q.map(c=>c[0]),xs=q.map(c=>c[1]);if(metres([Math.min(...ys),Math.min(...xs)],[Math.max(...ys),Math.max(...xs)])<700)return;
-  for(let y=Math.min(...ys);y<Math.max(...ys);y+=.0012)for(let x=Math.min(...xs);x<Math.max(...xs);x+=.0016){const a=y+rnd()*.0009,b=x+rnd()*.0013;if(within(p,a,b)&&!(a>38.8888&&a<38.8900&&b>-77.0486&&b<-77.0408)&&Math.sin(a*900)+Math.sin(b*700+a*300)>-.35)TREES.push([a,b,rnd()])}});
+  for(let y=Math.min(...ys);y<Math.max(...ys);y+=.0012)for(let x=Math.min(...xs);x<Math.max(...xs);x+=.0016){const a=y+rnd()*.0009,b=x+rnd()*.0013;if(within(p,a,b)&&!wet(a,b)&&!(a>38.8888&&a<38.8900&&b>-77.0486&&b<-77.0408)&&Math.sin(a*900)+Math.sin(b*700+a*300)>-.35)TREES.push([a,b,rnd()])}});
 TREES.sort((a,b)=>b[0]-a[0]);
 const grain=document.createElement('canvas');grain.width=grain.height=320;{const g=grain.getContext('2d');for(let i=0;i<900;i++){g.globalAlpha=rnd()*(NIGHT?.1:.16);g.fillStyle=C.speck;const r=rnd()<.02?1.6:.8;g.fillRect(rnd()*320,rnd()*320,r*(1+rnd()*3),r)}}
 function rose(g,x,y,r){
@@ -83,6 +90,8 @@ function drawDecor(W,H,dpr,at){
   roads.forEach((r,i)=>{g.strokeStyle=i&&C.road||C.street;g.lineWidth=rw*(i?1.25:.8);g.stroke(r)});
   // water, with engraver's lines echoing the shore
   g.fillStyle=C.water;g.fill(water,'evenodd');
+  if(z>=13){ // creeks and canals, inked on both banks
+    const runs=path(GEO.STREAMS),k=z<14?1:z<15?1.5:z<16?2.4:3.8;g.strokeStyle=C.ink;g.lineWidth=k+1.2;g.stroke(runs);g.strokeStyle=C.water;g.lineWidth=k;g.stroke(runs)}
   g.save();g.clip(water,'evenodd');
   for(let i=z>=12?4:2;i>0;i--){const o=i*(z>=14?5:3.6)+i*i*.5;g.strokeStyle=C.wave;g.globalAlpha=(1.05-i*.2)*T.waves;g.lineWidth=2*o+1;g.stroke(water);g.globalAlpha=1;g.strokeStyle=C.water;g.lineWidth=2*o-1;g.stroke(water)}
   g.restore();
