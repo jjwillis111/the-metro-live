@@ -10,12 +10,8 @@ const CORE=[38.878,-77.030],DCA=[38.852,-77.040];
 const grounded=a=>a.alt_baro==='ground';
 const wanted=a=>{const ll=[a.lat,a.lon];return metres(CORE,ll)<31000&&(!grounded(a)||metres(DCA,ll)<2500)};
 map.createPane('planes').style.zIndex=660;
-const PLANE_PATHS={ // top view, nose up, in a 32 box
-  jet:'M16 1.500Q18.200 3.500 18.200 9V12L30 19V21.500L18.200 18V24.500L22 27.500V29.500L16 28L10 29.500V27.500L13.800 24.500V18L2 21.500V19L13.800 12V9Q13.800 3.500 16 1.500Z',
-  prop:'M16 3Q19 4 18.500 10H30Q31.500 12.500 30 15H18L17 24H22V27H17L16 29.500L15 27H10V24H15L14 15H2Q.5 12.500 2 10H13.500Q13 4 16 3Z',
-  copter:'M16 8Q21 9 20.500 15Q20 19 17 20V25H20V27.500H12V25H15V20Q12 19 11.500 15Q11 9 16 8ZM3 4.500L4.500 3L29 27.500L27.500 29ZM27.500 3L29 4.500L4.500 29L3 27.500Z'};
-const PLANE_INK={modern:['#f2f6ff','#35e0d0'],pictorial:pick(['#3a2718','#fbf1d8'],['#e0c48e','#000']),survey:pick(['#2b1d14','#f1dcbc'],['#c79f72','#000']),fifties:pick(['#c8382a','#fff6df'],['#e8705c','#000'])}[LOOK];
-const planeKind=a=>a.category==='A7'?'copter':LOOK==='pictorial'||LOOK==='survey'?'prop':'jet';
+const PLANE_PATHS={ // the button's little jet
+  jet:'M16 1.500Q18.200 3.500 18.200 9V12L30 19V21.500L18.200 18V24.500L22 27.500V29.500L16 28L10 29.500V27.500L13.800 24.500V18L2 21.500V19L13.800 12V9Q13.800 3.500 16 1.500Z'};
 const planeSize=a=>({A1:22,A2:27,A4:38,A5:44,A7:29}[a.category]||34)*(map.getZoom()<12?.8:1)*(grounded(a)?.65:1);
 // Where a flight is from and going: the usual route for its flight number, from the open (CC0) list
 // that Virtual Radar Server users keep. Private, police and military flights aren't in it.
@@ -64,7 +60,7 @@ function findRoute(p){
 function planeIcon(p){
   const s=Math.round(planeSize(p.a)),tag=p.route&&!grounded(p.a)&&map.getZoom()>=12?`<b>${esc(p.route.from.short)} › ${esc(p.route.to.short)}</b>`:'';
   return L.divIcon({className:'plane',iconSize:[s,s],iconAnchor:[s/2,s/2],popupAnchor:[0,-s/2],
-    html:`<svg viewBox="0 0 32 32" width="${s}" height="${s}" style="transform:rotate(${Math.round(p.a.track??p.a.true_heading??0)}deg)"><path d="${PLANE_PATHS[planeKind(p.a)]}" fill="${PLANE_INK[0]}" stroke="${PLANE_INK[1]}" stroke-width="1.400" stroke-linejoin="round"/></svg>${tag}`});
+    html:planeSvg(p.a,s)+tag});
 }
 function planeHtml(p){
   const a=p.a;

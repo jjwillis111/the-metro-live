@@ -10,6 +10,6 @@ const put=(h,k,v)=>h.replace(k,()=>v);
 const S=f=>r('src/'+f);
 geo.STATES=JSON.parse(r('data/states.json'));
 geo.BLOCKS=JSON.parse(r('data/blocks.json'));
-const app=[['/*THEME*/','looks.js'],['/*ART*/','art.js'],['/*LANDMARKS*/','landmarks.js'],['/*BARS*/','bars.js'],['/*BOATS*/','boats.js'],['/*LABELS*/','labels.js'],['/*BASE*/','base.js'],['/*LEAVE*/','leave.js'],['/*PLANES*/','planes.js'],['/*BOATLIVE*/','boatlive.js']].reduce((h,[k,f])=>put(h,k,S(f)),S('app.js').trim());
+const app=[['/*THEME*/','looks.js'],['/*ART*/','art.js'],['/*LANDMARKS*/','landmarks.js'],['/*BARS*/','bars.js'],['/*VEHICLES*/','vehicles.js'],['/*BOATS*/','boats.js'],['/*LABELS*/','labels.js'],['/*BASE*/','base.js'],['/*LEAVE*/','leave.js'],['/*PLANES*/','planes.js'],['/*BOATLIVE*/','boatlive.js'],['/*BEASTS*/','beasts.js']].reduce((h,[k,f])=>put(h,k,S(f)),S('app.js').trim());
 const h=[['/*LEAFLET_CSS*/',css],['/*PAPER_CSS*/',S('paper.css')],['<!--TITLES-->',S('titles.html')],['/*LEAFLET_JS*/',js],['/*GEO*/',JSON.stringify(geo)],['/*APP*/',app]].reduce((h,[k,v])=>put(h,k,v),S('page.html'));
 fs.writeFileSync('index.html',h);console.log(h.length);

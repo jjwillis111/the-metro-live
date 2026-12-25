@@ -23,16 +23,7 @@ function drawBoats(){
     g.strokeStyle=paper&&!NIGHT?'rgba(255,255,255,.75)':'rgba(150,200,240,.55)';g.lineWidth=1.3; // wake
     g.beginPath();for(const[y,l]of[[9,16],[13,10]]){g.moveTo(-17,y);g.quadraticCurveTo(-17-l/2,y-2,-17-l,y+1)}g.stroke();
     g.translate(0,bob);g.strokeStyle=ink;g.lineWidth=1.2;
-    const fill=(d,col)=>{const p=new Path2D(d);g.fillStyle=col;g.fill(p);g.stroke(p)},white=NIGHT?'#d9c9a4':'#fffaf0';
-    if(b.kind==='sail'){
-      g.beginPath();g.moveTo(0,5);g.lineTo(0,-19);g.stroke();
-      fill('M1.500 -18Q15 -7 15 3H1.500Z',white);fill('M-1.500 -14Q-11 -6 -13 3H-1.500Z',LOOK==='fifties'?'#e2513d':white);
-      fill('M-16 5H17L11 12H-11Z',LOOK==='survey'?'#4a3222':'#a8432c');fill('M0 -19L8 -17L0 -15Z','#c23a2b');
-    }else{
-      fill('M-10 -3H8V4H-10Z',white);fill('M-5 -9H4V-3H-5Z',white);fill('M-2 -16H2V-9H-2Z','#c23a2b');
-      g.fillStyle=NIGHT||!paper?'#ffd96a':'#2f5578';for(let x=-8;x<6;x+=4)g.fillRect(x,-1.500,2.4,2.800);
-      fill('M-17 4H19L13 12H-13Z',LOOK==='survey'?'#4a3222':'#2f5578');
-    }
+    for(const[c,d]of SHIPS[b.kind==='sail'?'sail':'ferry']){const path=new Path2D(d);if(c){g.fillStyle=SHIP[c];g.fill(path)}g.stroke(path)}
     g.restore();
   }
 }

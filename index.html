@@ -934,7 +934,7 @@ html.pictorial{--leaf:#8a9a5b;}html.pictorial.night{--leaf:#3d4f2a;}html.survey{
 .near .stop-dot{width:14px;height:14px;border-width:3px;}.near .stop-dot.xfer{width:23px;height:23px;border-width:4px;}
 html.paper .near .stop-dot{width:15px;height:15px;}html.paper .near .stop-dot.xfer{width:25px;height:25px;border-width:3px;}
 @media(min-width:761px){html.pictorial .near .title-block{width:176px;}html.survey .near .title-block{width:216px;}html.fifties .near .title-block{width:190px;}}
-.plane,.ship{background:none;border:0;}.ship svg{display:block;filter:drop-shadow(1px 2px 2px rgba(20,12,6,.45));}.plane svg{display:block;filter:drop-shadow(2px 4px 3px rgba(20,12,6,.45));}
+.plane,.ship,.beast{background:none;border:0;}.beast svg{display:block;}.beast i{position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font-family:var(--f-body);font-style:italic;}.ship svg{display:block;filter:drop-shadow(1px 2px 2px rgba(20,12,6,.45));}.plane svg{display:block;filter:drop-shadow(2px 4px 3px rgba(20,12,6,.45));}
 html:not(.paper) .plane svg{filter:drop-shadow(0 0 4px rgba(53,224,208,.8));}
 .plane b,.ship b{position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font:600 10px/1.1 var(--f-body);color:var(--txt);text-shadow:0 0 3px var(--surf),0 0 3px var(--surf),0 0 2px var(--surf);}
 .leaflet-bottom.leaflet-right .plane-btn{font-variant-numeric:tabular-nums;}
@@ -2053,6 +2053,78 @@ function barSign(g,o,x,y,r){ // r is half the sign's width
   g.restore();
 }
 
+// ── Planes and boats, drawn for each map's own time ───────────────
+// Parts are [colour, path]; colour '' is a line only. Planes are seen from above, nose up, in a 100 box.
+const oval=(x,y,r)=>`M${x-r} ${y}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0Z`;
+const JET=[['body','M50 4Q57 10 57 28V38L94 60V68L57 58V76L69 86V92L50 87L31 92V86L43 76V58L6 68V60L43 38V28Q43 10 50 4Z']];
+const BIGJET=[...JET,['wing','M22 46h8v18h-8ZM70 46h8v18h-8Z']];
+const CESSNA=[['body','M50 12Q57 14 57 26V78L68 84V90H32V84L43 78V26Q43 14 50 12Z'],['wing','M6 32H94Q98 39 94 46H6Q2 39 6 32Z'],['','M34 10H66'],['ink','M46 22h8v7h-8Z']];
+const COPTER=[['body','M50 24Q66 28 64 50Q62 60 54 62V86H63V92H37V86H46V62Q38 60 36 50Q34 28 50 24Z'],['ink','M43 32Q50 28 57 32V42H43Z'],['','M12 12L88 88M88 12L12 88'],['wing',oval(50,50,5)]];
+const PLANE_ART={
+  modern:{light:CESSNA,airliner:JET,heavy:BIGJET,copter:COPTER},
+  pictorial:{ // 1926: biplanes, the three-engined airliner, the airship and the autogiro
+    light:[['wing','M8 26H92Q97 34 92 42H8Q3 34 8 26Z'],['body','M50 8Q59 12 58 30L54 76H46L42 30Q41 12 50 8Z'],['wing','M30 74H70Q73 80 70 85H30Q27 80 30 74Z'],['','M36 8H64M24 27V41M76 27V41'],['ink',oval(50,36,4.5)]],
+    airliner:[['body','M20 40Q10 26 18 30L20 34V26H28V34L42 34V20Q42 8 50 8Q58 8 58 20V34L72 34V26H80V34L96 40V50L58 52L54 76L70 84V90H30V84L46 76L42 52L4 50V40Z'],['','M15 25H33M67 25H85M38 7H62'],['ink','M45 20h10v7H45Z']],
+    heavy:[['body','M50 2Q70 16 70 46Q68 72 55 86H45Q32 72 30 46Q30 16 50 2Z'],['wing','M36 74L18 94V80L32 64ZM64 74L82 94V80L68 64Z'],['','M50 2V86M40 8Q34 46 45 86M60 8Q66 46 55 86']],
+    copter:[['body','M50 26Q60 30 58 48L54 80L68 86V92H32V86L46 80L42 48Q40 30 50 26Z'],['','M38 24H62'],['wing','M46 8H54V46H92V54H54V92H46V54H8V46H46Z'],['ink',oval(50,50,5)]]},
+  survey:{ // 1801: a flapping machine, the balloon, a flying ship and the aerial screw
+    light:[['wing','M48 36Q30 12 3 30Q14 33 13 45Q24 38 29 52Q39 44 47 56ZM52 36Q70 12 97 30Q86 33 87 45Q76 38 71 52Q61 44 53 56Z'],['body','M50 20Q57 30 54 66L64 86L50 79L36 86L46 66Q43 30 50 20Z'],['ink',oval(50,32,4)]],
+    airliner:{upright:[['body','M50 6Q84 8 82 38Q80 56 60 70H40Q20 56 18 38Q16 8 50 6Z'],['wing','M50 6Q68 14 65 40Q63 58 55 70H45Q37 58 35 40Q32 14 50 6Z'],['','M20 46Q50 56 80 46M42 70L44 80M58 70L56 80'],['wood','M41 80H59L56 92H44Z']]},
+    heavy:[['body',oval(24,32,17)+oval(76,32,17)+oval(24,70,17)+oval(76,70,17)],['','M34 40L46 48M66 40L54 48M34 62L46 56M66 62L54 56'],['wood','M50 8Q66 30 62 84H38Q34 30 50 8Z'],['wing','M50 30L68 58H50Z']],
+    copter:{upright:[['body','M50 10Q86 18 80 30Q70 40 34 38Q62 34 62 28Q62 20 50 10ZM34 38Q14 46 26 56Q44 64 78 56Q56 54 48 50Q36 44 34 38Z'],['','M50 8V84'],['wood','M22 74H78L70 88H30Z']]}},
+  fifties:{ // the triple-tailed airliner, the first jets, a bubble-nosed helicopter
+    light:[['body','M50 12Q58 16 57 30L53 76L68 82V88H32V82L47 76L43 30Q42 16 50 12Z'],['wing','M8 34H92V46H8Z'],['beak','M8 34h9v12H8ZM83 34h9v12h-9Z'],['','M36 10H64'],['glass','M45 24h10v8H45Z']],
+    airliner:[['body','M50 4Q57 8 56 24V40L96 46V54L56 56L54 76L74 80V86H26V80L46 76L44 56L4 54V46L44 40V24Q43 8 50 4Z'],['wing','M22 36h7v12h-7ZM34 34h7v12h-7ZM59 34h7v12h-7ZM71 36h7v12h-7Z'],['','M19 35H32M31 33H44M56 33H69M68 35H81'],['beak','M24 74h6v18h-6ZM47 74h6v18h-6ZM70 74h6v18h-6Z'],['glass','M45 12h10v5H45Z']],
+    heavy:[['body','M50 3Q57 9 57 24V36L92 70V78L57 60V76L72 88V93L50 86L28 93V88L43 76V60L8 78V70L43 36V24Q43 9 50 3Z'],['wing','M24 52q4-6 8 0v16h-8ZM68 52q4-6 8 0v16h-8Z'],['beak','M45 8h10v6H45Z']],
+    copter:[['glass',oval(50,34,17)],['body','M38 46H62V60H38Z'],['','M46 60V88M54 60V88M46 66L54 74L46 82M36 88H64M32 30V60M68 30V60M8 10L92 62'],['wing',oval(50,36,5)]]}};
+const planeArt=a=>PLANE_ART[LOOK][a.category==='A7'?'copter':a.category==='A5'?'heavy':a.category==='A1'||a.category==='B1'||a.category==='B4'?'light':'airliner'];
+const night=NIGHT||LOOK==='modern';
+const PLANE_INK={
+  modern:{line:'#35e0d0',body:'#f2f6ff',wing:'#35e0d0',ink:'#0b3b37'},
+  pictorial:{line:night?'#000':'#22160d',body:night?'#d9c9a4':'#fffaf0',wing:'#b4553f',ink:'#22160d'},
+  survey:{line:night?'#000':'#2b1d14',body:night?'#c79f72':'#f1dcbc',wing:night?'#8a6841':'#a8472f',wood:night?'#5a4029':'#6f4e2f',ink:'#2b1d14'},
+  fifties:{line:night?'#000':'#2f3a44',body:night?'#d7dfe2':'#eef3f4',wing:'#e2513d',beak:'#f08a3c',glass:'#7cc4f2',ink:'#22160d'}}[LOOK];
+const paintParts=(parts,ink,width)=>parts.map(([c,d])=>`<path d="${d}" fill="${c&&ink[c]||'none'}" stroke="${ink.line}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"/>`).join('');
+// balloons and the air screw stand upright, with a pennant trailing to show which way they're going
+function planeSvg(a,s){
+  const art=planeArt(a),way=Math.round(a.track??a.true_heading??0),w=130/s;
+  const body=art.upright?`${paintParts(art.upright,PLANE_INK,w)}<path transform="rotate(${way} 50 50)" d="M50 96L42 116L50 110L58 116Z" fill="${PLANE_INK.wing}" stroke="${PLANE_INK.line}" stroke-width="${w}"/>`
+    :`<g transform="rotate(${way} 50 50)">${paintParts(art,PLANE_INK,w)}</g>`;
+  return`<svg viewBox="0 0 100 100" width="${s}" height="${s}" overflow="visible">${body}</svg>`;
+}
+
+// Boats are seen side on, bow to the right, with the waterline near y = 12
+const SHIP={white:{modern:'#f2f6ff',pictorial:'#fffaf0',survey:'#f1dcbc',fifties:'#fff6df'}[LOOK],red:'#c23a2b',blue:LOOK==='survey'?'#6f4e2f':LOOK==='modern'?'#35a6c9':'#2f5578',
+  wood:LOOK==='survey'?'#6f4e2f':'#a8432c',sail:LOOK==='fifties'?'#e2513d':LOOK==='survey'?'#e8d4b0':'#fffaf0',gray:'#8d99a3',dark:'#3b3148',teal:'#2f8f8a',glass:night?'#ffd96a':'#2f5578'};
+if(NIGHT){SHIP.white='#d9c9a4';SHIP.sail=LOOK==='fifties'?'#e2513d':'#d9c9a4'}
+const panes=(x0,n,y)=>Array.from({length:n},(_,i)=>`M${x0+i*4} ${y}h2.400v2.800h-2.400Z`).join('');
+const SLOOP=[['','M0 5V-19'],['white','M1.500 -18Q15 -7 15 3H1.500Z'],['sail','M-1.500 -14Q-11 -6 -13 3H-1.500Z'],['wood','M-16 5H17L11 12H-11Z'],['red','M0 -19L8 -17L0 -15Z']];
+const TUG=[['white','M-4 -8H9V4H-4Z'],['red','M-11 -10H-6V4H-11Z'],['dark','M-11 -13H-6V-10H-11Z'],['glass',panes(-2,3,-5)],['red','M-16 3H18L15 12H-12Z'],['dark','M-16 3H18V5.500H-16Z']];
+const SHIPS={
+  modern:{sail:SLOOP,tug:TUG,
+    ferry:[['white','M-15 3V-6H4L14 3Z'],['white','M-10 -6V-11H0L5 -6Z'],['glass','M-13 -3.500H6L9 0H-13ZM-8 -9.500H0L2 -7.500H-8Z'],['blue','M-18 3H19L14 12H-15Z'],['','M-4 -11V-16']],
+    yacht:[['white','M-14 5L-12 0H-2L2 -5H6L8 0L20 5Q14 12 4 12H-14Z'],['glass','M0 0L3 -4H5.500L7 0Z'],['red','M-14 7H16L14 9H-14Z']],
+    patrol:[['gray','M-8 4V-4H4L10 4Z'],['gray','M-4 -4V-10H2V-4Z'],['','M-1 -10V-18M-5 -15H3'],['glass',panes(-6,3,-1.5)],['gray','M-18 4H21L13 12H-15Z'],['red','M8 4H12L8 12H4Z']],
+    cargo:[['white','M-16 -8H-9V4H-16Z'],['red','M-6 -3H1V4H-6Z'],['blue','M1 -3H8V4H1Z'],['teal','M8 -3H15V4H8Z'],['wood','M-2 -10H5V-3H-2Z'],['glass',panes(-14.5,2,-5)],['dark','M-19 4H20L17 12H-16Z']]},
+  pictorial:{sail:SLOOP,tug:TUG, // steamers and launches of the 1920s
+    ferry:[['white','M-13 -4H11V4H-13Z'],['white','M-8 -10H6V-4H-8Z'],['red','M-3 -18H3V-10H-3Z'],['dark','M-3 -20H3V-18H-3Z'],['glass',panes(-11,6,-1.5)],['white','M-17 4H19L13 12H-13Z'],['red','M-8 8a7 7 0 0 1 14 0Z'],['','M-1 8V1M-1 8L-6 3M-1 8L4 3']],
+    yacht:[['wood','M-10 4V-4H4L8 4Z'],['white','M-12 -4H6V-6H-12Z'],['glass',panes(-8,3,-2)],['white','M-16 4H20L13 12H-13Z'],['','M-14 4V-10'],['red','M-14 -10H-8L-14 -7Z']],
+    patrol:[['gray','M-9 4V-2H8V4Z'],['gray','M-6 -2V-9H-2V-2ZM1 -2V-9H5V-2Z'],['dark','M-6 -11H-2V-9H-6ZM1 -11H5V-9H1Z'],['','M11 -1H18M11 4V-1M-12 4V-17M-15 -12H-9'],['gray','M-19 4H21L17 12H-16Z']],
+    cargo:[['white','M-12 -5H-3V4H-12Z'],['red','M-9 -14H-5V-5H-9Z'],['','M6 4V-14M6 -12L15 2M6 -12L-2 -4'],['wood','M2 0H14V4H2Z'],['dark','M-19 4H20L17 12H-16Z'],['red','M-18 9H18L17 12H-16Z']]},
+  survey:{ // under sail and oar
+    sail:SLOOP,
+    ferry:[['','M-10 4V-18M1 4V-21M12 4V-15M13 3L21 -3'],['sail','M-15 -14Q-10 -12 -5 -14Q-7 -8 -5 -3Q-10 -5 -15 -3Q-12 -9 -15 -14ZM-4 -18Q2 -15 7 -18Q5 -9 7 -2Q2 -4 -4 -2Q0 -10 -4 -18ZM8 -12Q13 -10 16 -12Q14 -7 16 -2Q12 -4 8 -2Q11 -7 8 -12Z'],['red','M1 -21L8 -19.500L1 -18Z'],['wood','M-18 1H-10L-8 4H19L13 12H-13Z'],['white','M-13 7H14L13 9H-12.5Z']],
+    yacht:[['','M-4 6L-14 15M7 6L-2 15'],['wing','M-3 4V-3Q0 -6 3 -3V4Z'],['white',oval(0,-8,3)],['dark','M-3 -10Q0 -15 3 -10Z'],['wood','M-17 3Q0 8 17 3L12 12H-12Z']],
+    tug:[['','M-4 4V-17M-4 -15L12 2M14 -6L19 15'],['sail','M-3 -14Q4 -9 9 -2Q3 -4 -3 -2Z'],['wood','M2 -1H13V4H2Z'],['wood','M-19 4H19V11H-19Z'],['','M-19 7.500H19']],
+    patrol:[['','M-9 4V-19M6 4V-19'],['sail','M-15 -15Q-9 -13 -3 -15Q-5 -9 -3 -4Q-9 -6 -15 -4Q-12 -10 -15 -15ZM0 -15Q6 -13 12 -15Q10 -9 12 -4Q6 -6 0 -4Q3 -10 0 -15Z'],['red','M-9 -19H-1L-9 -16ZM6 -19H14L6 -16Z'],['wood','M-19 2H20L14 12H-14Z'],['white','M-16 4.500H17L15.5 7.500H-15Z'],['dark',panes(-13,7,4.8)]],
+    cargo:[['','M-7 4V-18M8 4V-16'],['sail','M-13 -14Q-7 -12 -1 -14Q-3 -8 -1 -2Q-7 -4 -13 -2Q-10 -8 -13 -14ZM2 -12Q8 -10 14 -12Q12 -7 14 -2Q8 -4 2 -2Q5 -7 2 -12Z'],['wood','M-18 1Q-10 6 0 4H18Q16 12 8 12H-12Q-18 8 -18 1Z']]},
+  fifties:{sail:SLOOP,tug:TUG, // chrome, fins and two-tone paint
+    ferry:[['white','M-15 4V-2Q-15 -6 -10 -6H8Q15 -5 17 4Z'],['white','M-8 -6Q-8 -11 -3 -11H3Q7 -10 8 -6Z'],['red','M-5 -11L-8 -18H-1L1 -11Z'],['glass',panes(-12,6,-2.5)],['teal','M-18 4H19Q17 12 10 12H-14Z'],['','M-17 7H17']],
+    yacht:[['teal','M-17 -2L-10 3H6L20 5Q14 12 4 12H-15Z'],['white','M-14 6H17L14 9H-14Z'],['glass','M1 3L5 -3H8L9 3Z'],['red','M-17 -2L-11 -6L-9 3Z'],['','M-6 3Q-4 -2 0 3']],
+    patrol:[['white','M-8 4V-4H5L10 4Z'],['white','M-3 -4V-9H3V-4Z'],['','M0 -9V-18M-4 -14H4'],['glass',panes(-4,3,-1.5)],['white','M-17 4H20L12 12H-14Z'],['red','M7 4H11L7 12H3Z'],['blue','M12 4H14L10 12H8Z']],
+    cargo:[['white','M-15 -8H-8V4H-15Z'],['red','M-4 -3H3V4H-4Z'],['teal','M3 -3H10V4H3Z'],['wood','M10 0H15V4H10Z'],['glass',panes(-13.5,2,-5)],['dark','M-19 4H20L17 12H-16Z']]}}[LOOK];
+SHIP.wing=SHIP.wood;
+
 // ── Boats, working up and down the rivers ──
 // each route stays mid-stream; a boat is [route, metres a second, where it starts (0 to 1), kind]
 const ROUTES=[
@@ -2078,16 +2150,7 @@ function drawBoats(){
     g.strokeStyle=paper&&!NIGHT?'rgba(255,255,255,.75)':'rgba(150,200,240,.55)';g.lineWidth=1.3; // wake
     g.beginPath();for(const[y,l]of[[9,16],[13,10]]){g.moveTo(-17,y);g.quadraticCurveTo(-17-l/2,y-2,-17-l,y+1)}g.stroke();
     g.translate(0,bob);g.strokeStyle=ink;g.lineWidth=1.2;
-    const fill=(d,col)=>{const p=new Path2D(d);g.fillStyle=col;g.fill(p);g.stroke(p)},white=NIGHT?'#d9c9a4':'#fffaf0';
-    if(b.kind==='sail'){
-      g.beginPath();g.moveTo(0,5);g.lineTo(0,-19);g.stroke();
-      fill('M1.500 -18Q15 -7 15 3H1.500Z',white);fill('M-1.500 -14Q-11 -6 -13 3H-1.500Z',LOOK==='fifties'?'#e2513d':white);
-      fill('M-16 5H17L11 12H-11Z',LOOK==='survey'?'#4a3222':'#a8432c');fill('M0 -19L8 -17L0 -15Z','#c23a2b');
-    }else{
-      fill('M-10 -3H8V4H-10Z',white);fill('M-5 -9H4V-3H-5Z',white);fill('M-2 -16H2V-9H-2Z','#c23a2b');
-      g.fillStyle=NIGHT||!paper?'#ffd96a':'#2f5578';for(let x=-8;x<6;x+=4)g.fillRect(x,-1.500,2.4,2.800);
-      fill('M-17 4H19L13 12H-13Z',LOOK==='survey'?'#4a3222':'#2f5578');
-    }
+    for(const[c,d]of SHIPS[b.kind==='sail'?'sail':'ferry']){const path=new Path2D(d);if(c){g.fillStyle=SHIP[c];g.fill(path)}g.stroke(path)}
     g.restore();
   }
 }
@@ -2367,12 +2430,8 @@ const CORE=[38.878,-77.030],DCA=[38.852,-77.040];
 const grounded=a=>a.alt_baro==='ground';
 const wanted=a=>{const ll=[a.lat,a.lon];return metres(CORE,ll)<31000&&(!grounded(a)||metres(DCA,ll)<2500)};
 map.createPane('planes').style.zIndex=660;
-const PLANE_PATHS={ // top view, nose up, in a 32 box
-  jet:'M16 1.500Q18.200 3.500 18.200 9V12L30 19V21.500L18.200 18V24.500L22 27.500V29.500L16 28L10 29.500V27.500L13.800 24.500V18L2 21.500V19L13.800 12V9Q13.800 3.500 16 1.500Z',
-  prop:'M16 3Q19 4 18.500 10H30Q31.500 12.500 30 15H18L17 24H22V27H17L16 29.500L15 27H10V24H15L14 15H2Q.5 12.500 2 10H13.500Q13 4 16 3Z',
-  copter:'M16 8Q21 9 20.500 15Q20 19 17 20V25H20V27.500H12V25H15V20Q12 19 11.500 15Q11 9 16 8ZM3 4.500L4.500 3L29 27.500L27.500 29ZM27.500 3L29 4.500L4.500 29L3 27.500Z'};
-const PLANE_INK={modern:['#f2f6ff','#35e0d0'],pictorial:pick(['#3a2718','#fbf1d8'],['#e0c48e','#000']),survey:pick(['#2b1d14','#f1dcbc'],['#c79f72','#000']),fifties:pick(['#c8382a','#fff6df'],['#e8705c','#000'])}[LOOK];
-const planeKind=a=>a.category==='A7'?'copter':LOOK==='pictorial'||LOOK==='survey'?'prop':'jet';
+const PLANE_PATHS={ // the button's little jet
+  jet:'M16 1.500Q18.200 3.500 18.200 9V12L30 19V21.500L18.200 18V24.500L22 27.500V29.500L16 28L10 29.500V27.500L13.800 24.500V18L2 21.500V19L13.800 12V9Q13.800 3.500 16 1.500Z'};
 const planeSize=a=>({A1:22,A2:27,A4:38,A5:44,A7:29}[a.category]||34)*(map.getZoom()<12?.8:1)*(grounded(a)?.65:1);
 // Where a flight is from and going: the usual route for its flight number, from the open (CC0) list
 // that Virtual Radar Server users keep. Private, police and military flights aren't in it.
@@ -2421,7 +2480,7 @@ function findRoute(p){
 function planeIcon(p){
   const s=Math.round(planeSize(p.a)),tag=p.route&&!grounded(p.a)&&map.getZoom()>=12?`<b>${esc(p.route.from.short)} › ${esc(p.route.to.short)}</b>`:'';
   return L.divIcon({className:'plane',iconSize:[s,s],iconAnchor:[s/2,s/2],popupAnchor:[0,-s/2],
-    html:`<svg viewBox="0 0 32 32" width="${s}" height="${s}" style="transform:rotate(${Math.round(p.a.track??p.a.true_heading??0)}deg)"><path d="${PLANE_PATHS[planeKind(p.a)]}" fill="${PLANE_INK[0]}" stroke="${PLANE_INK[1]}" stroke-width="1.400" stroke-linejoin="round"/></svg>${tag}`});
+    html:planeSvg(p.a,s)+tag});
 }
 function planeHtml(p){
   const a=p.a;
@@ -2492,25 +2551,14 @@ let boatsOn=store.get('boats',false),aisTimer=0,aisMoves=0,aisBusy=false,aisCred
 const ships=new Map();
 map.createPane('ships').style.zIndex=620;
 const underway=a=>a.sog>.7;
-const shipKind=t=>t===36?'Sailing boat':t===37?'Pleasure boat':t>=60&&t<70?'Passenger boat':t===31||t===32||t===52?'Tug':t===35?'Military':t===55?'Law enforcement':t===51?'Search and rescue':t===50?'Pilot boat':t===30?'Fishing boat':t>=70&&t<90?'Cargo boat':t===33?'Dredger':'Boat';
-// side views in the style of the drawn boats, one for each sort of vessel; y 12 is the waterline
-const shipDay=!NIGHT&&LOOK!=='modern',SHIP={white:NIGHT?'#d9c9a4':'#fffaf0',red:'#c23a2b',blue:LOOK==='survey'?'#4a3222':'#2f5578',wood:LOOK==='survey'?'#4a3222':'#a8432c',
-  sail:LOOK==='fifties'?'#e2513d':NIGHT?'#d9c9a4':'#fffaf0',gray:'#8d99a3',dark:'#3b3148',glass:NIGHT||LOOK==='modern'?'#ffd96a':'#2f5578'};
-const windows=(x0,n,y)=>Array.from({length:n},(_,i)=>`M${x0+i*4} ${y}h2.400v2.800h-2.400Z`).join('');
-const SHIPS={
-  sail:[['','M0 5V-19'],['white','M1.500 -18Q15 -7 15 3H1.500Z'],['sail','M-1.500 -14Q-11 -6 -13 3H-1.500Z'],['wood','M-16 5H17L11 12H-11Z'],['red','M0 -19L8 -17L0 -15Z']],
-  ferry:[['white','M-10 -3H8V4H-10Z'],['white','M-5 -9H4V-3H-5Z'],['red','M-2 -16H2V-9H-2Z'],['glass',windows(-8,4,-1.5)],['blue','M-17 4H19L13 12H-13Z']],
-  yacht:[['white','M-9 4V-2H3L10 4Z'],['white','M-6 -2V-7H0L3 -2Z'],['glass','M-4 -5.500H0L1.500 -3H-4Z'],['white','M-15 4H19L12 12H-13Z'],['red','M-13.500 8H16L14 10H-13Z']],
-  tug:[['white','M-4 -8H9V4H-4Z'],['red','M-11 -10H-6V4H-11Z'],['dark','M-11 -13H-6V-10H-11Z'],['glass',windows(-2,3,-5)],['red','M-16 3H18L15 12H-12Z'],['dark','M-16 3H18V5.500H-16Z']],
-  patrol:[['gray','M-7 4V-4H5L10 4Z'],['gray','M-3 -4V-9H3V-4Z'],['','M0 -9V-18M-4 -14H4'],['glass',windows(-4,3,-1.5)],['white','M-17 4H20L12 12H-14Z'],['red','M7 4H11L7 12H3Z'],['blue','M12 4H14L10 12H8Z']],
-  cargo:[['white','M-15 -8H-8V4H-15Z'],['red','M-4 -3H3V4H-4Z'],['blue','M3 -3H10V4H3Z'],['wood','M10 0H15V4H10Z'],['glass',windows(-13.5,2,-5)],['dark','M-19 4H20L17 12H-16Z']]};
 const shipArt=t=>t===36?'sail':t>=60&&t<70?'ferry':t===31||t===32||t===52||t===33?'tug':t===35||t===50||t===51||t===55||t===58?'patrol':t===30||t>=70&&t<90?'cargo':'yacht';
+const shipKind=t=>t===36?'Sailing boat':t===37?'Pleasure boat':t>=60&&t<70?'Passenger boat':t===31||t===32||t===52?'Tug':t===35?'Military':t===55?'Law enforcement':t===51?'Search and rescue':t===50?'Pilot boat':t===30?'Fishing boat':t>=70&&t<90?'Cargo boat':t===33?'Dredger':'Boat';
 function shipIcon(s){
   const a=s.a,z=map.getZoom(),moving=underway(a);
   const w=Math.round(Math.max(22,Math.min(44,18+(a.length||14)*.55))*(z<12?.65:z<13?.8:z<14?.9:z<15?1:1.2)*(moving?1:.85)),h=Math.round(w*.85);
-  const way=moving&&a.cog<360&&a.cog>180?-1:1,tag=moving&&a.name&&z>=13?`<b>${esc(a.name)}</b>`:'',line=shipDay?'#22160d':'#000';
+  const way=moving&&a.cog<360&&a.cog>180?-1:1,tag=moving&&a.name&&z>=13?`<b>${esc(a.name)}</b>`:'',shipDay=!NIGHT&&LOOK!=='modern',line=shipDay?'#22160d':'#000';
   const wake=moving?`<path d="M-18 9Q-22 7 -26 10M-18 13Q-21 11 -23 14" fill="none" stroke="${shipDay?'#fff':'#96c8f0'}" stroke-width="1.600" stroke-linecap="round"/>`:'';
-  const hull=SHIPS[shipArt(a.type)].map(([c,d])=>`<path d="${d}" fill="${c?SHIP[c]:'none'}" stroke="${line}" stroke-width="1.300" stroke-linejoin="round" stroke-linecap="round"/>`).join('');
+  const hull=paintParts(SHIPS[shipArt(a.type)],{...SHIP,line},1.3);
   return L.divIcon({className:'ship',iconSize:[w,h],iconAnchor:[w/2,h*.75],popupAnchor:[0,-h*.7],
     html:`<svg viewBox="-21 -21 42 36" width="${w}" height="${h}" overflow="visible"><g transform="scale(${way} 1)">${wake}${hull}</g></svg>${tag}`});
 }
@@ -2569,6 +2617,106 @@ shipBtn.onclick=()=>setBoats(!boatsOn);
 map.on('zoomend',()=>{for(const s of ships.values())s.marker.setIcon(shipIcon(s))});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollShips()});
 setBoats(boatsOn);
+
+// ── The edges of the map: how far it goes, and the creatures that live beyond the last stations ──
+// The furthest out it zooms is half a step past fitting every line, Ashburn included.
+const REACH=L.latLngBounds(stations.map(s=>s.pos));
+function fence(){
+  const least=Math.max(8.5,Math.min(11,map.getBoundsZoom(REACH)-.5));
+  map.setMinZoom(least);if(map.getZoom()<least)map.setZoom(least,{animate:false});
+}
+map.options.maxBoundsViscosity=1;
+map.setMaxBounds(L.latLngBounds([38.62,-77.66],[39.28,-76.64]));
+fence();map.on('resize',fence);
+
+// Beyond the last stations, as old map makers filled the parts they hadn't explored. Each map has its own
+// set, from its own time. Drawn in a 100 by 100 box; each part is [colour, path], '' being a line only.
+const circle=(x,y,r)=>`M${x-r} ${y}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0Z`;
+const eyes=(x,y,r=3.5)=>[['eye',circle(x,y,r)],['ink',circle(x+.8,y,r*.45)]];
+const spark=(x,y,r)=>`M${x} ${y-r}L${x+r*.28} ${y-r*.28}L${x+r} ${y}L${x+r*.28} ${y+r*.28}L${x} ${y+r}L${x-r*.28} ${y+r*.28}L${x-r} ${y}L${x-r*.28} ${y-r*.28}Z`;
+const sea=y=>`M2 ${y}q8-6 16 0t16 0 16 0 16 0 16 0 16 0`;
+const SNALLY=[
+    ['wing','M46 46Q30 8 2 14Q14 22 12 32Q22 28 24 40Q34 36 36 50ZM54 46Q70 8 98 14Q86 22 88 32Q78 28 76 40Q66 36 64 50Z'],
+    ['body','M50 30Q64 32 64 50Q64 70 50 74Q36 70 36 50Q36 32 50 30Z'],['belly','M50 44Q58 48 57 60Q55 68 50 70Q45 68 43 60Q42 48 50 44Z'],
+    ['','M42 70Q36 84 22 84Q16 84 18 78M48 74Q46 90 34 94M52 74Q56 92 70 92Q78 90 74 84M58 70Q66 82 80 80'],
+    ['body','M38 22Q50 10 62 22Q62 36 50 38Q38 36 38 22Z'],['beak','M44 28L50 44L56 28Z'],['eye','M46 23a4 4 0 1 0 8 0a4 4 0 1 0-8 0'],['ink','M48.5 23a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0'],['beak','M40 18L36 6L46 14ZM60 18L64 6L54 14Z']]; // Maryland's winged, tentacled bird-dragon
+const GOATMAN=[
+    ['belly','M36 96L40 74L48 74L46 96ZM64 96L60 74L52 74L54 96Z'],['body','M34 46Q50 38 66 46L62 76Q50 82 38 76Z'],['','M35 50Q22 58 20 70M65 50Q78 56 82 44'],
+    ['beak','M36 22Q14 22 14 6Q22 0 26 8Q20 8 22 14Q28 18 40 14ZM64 22Q86 22 86 6Q78 0 74 8Q80 8 78 14Q72 18 60 14Z'],
+    ['wing','M36 26L20 28Q28 36 40 34ZM64 26L80 28Q72 36 60 34Z'],['body','M36 18Q50 8 64 18Q64 34 56 42Q50 48 44 42Q36 34 36 18Z'],['belly','M43 34Q50 30 57 34Q56 44 50 46Q44 44 43 34Z'],
+    ['eye','M40 24a4 3 0 1 0 8 0a4 3 0 1 0-8 0M52 24a4 3 0 1 0 8 0a4 3 0 1 0-8 0'],['ink','M42.6 24h2.8v2h-2.8ZM54.6 24h2.8v2h-2.8ZM46 38h2v2h-2ZM52 38h2v2h-2Z'],['wing','M46 45L50 58L54 45Z']]; // of Prince George's County
+const BUNNY=[
+    ['body','M38 30Q26 2 38 2Q48 4 46 30ZM62 30Q74 2 62 2Q52 4 54 30Z'],['wing','M39 26Q32 8 38 7Q43 9 43 26ZM61 26Q68 8 62 7Q57 9 57 26Z'],
+    ['body','M32 50Q32 28 50 28Q68 28 68 50Q66 62 50 62Q34 62 32 50Z'],['eye','M40 42a4 5 0 1 0 8 0a4 5 0 1 0-8 0M52 42a4 5 0 1 0 8 0a4 5 0 1 0-8 0'],['ink','M42 43a2 2 0 1 0 4 0a2 2 0 1 0-4 0M54 43a2 2 0 1 0 4 0a2 2 0 1 0-4 0M46 51h8l-4 4Z'],
+    ['','M50 55V58M44 58Q50 62 56 58M36 50L20 48M36 54L22 58M64 50L80 48M64 54L78 58'],['body','M36 62Q50 56 64 62L70 94H30Z'],['belly','M50 66Q60 72 58 88H42Q40 72 50 66Z'],['belly','M26 94a8 4 0 1 0 16 0a8 4 0 1 0-16 0M58 94a8 4 0 1 0 16 0a8 4 0 1 0-16 0']]; // of Fairfax County
+const SERPENT=[
+    ['body','M6 74Q8 46 22 46Q36 46 38 74L30 74Q29 58 22 58Q15 58 14 74ZM42 74Q44 52 56 52Q68 52 70 74L62 74Q61 63 56 63Q51 63 50 74Z'],
+    ['body','M72 74Q70 40 76 26Q82 14 94 18Q100 26 94 32L84 32Q82 50 84 74Z'],['beak','M20 46L24 36L28 46ZM54 52L58 43L62 52ZM74 30L66 22L76 22Z'],
+    ['eye','M83 23a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0'],['ink','M85.5 23a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0'],['','M96 29Q102 34 98 40M2 76q8-6 16 0t16 0 16 0 16 0 16 0 16 0M12 86q8-6 16 0t16 0 16 0 16 0 16 0']]; // Chessie, the Chesapeake's sea serpent
+const DRAGON=[
+    ['wing','M44 46Q40 10 72 6Q64 16 72 22Q62 24 66 36Q56 34 56 50Z'],['body','M18 62Q28 42 52 44Q74 46 72 66Q68 80 46 80Q22 80 18 62Z'],['belly','M26 68Q44 76 66 68Q60 80 46 80Q32 80 26 68Z'],
+    ['body','M62 52Q66 30 80 26Q96 24 96 36L82 40Q76 44 76 60Z'],['beak','M78 27L76 14L86 25ZM36 46L40 36L46 45ZM24 54L22 42L34 49Z'],
+    ['','M20 66Q2 70 4 54Q6 44 14 48M32 78L28 92H38M56 78L58 92H68M96 36Q100 44 92 46'],['eye','M82 31a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0'],['ink','M84.5 31a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0']];
+const WIND=[
+    ['belly','M20 40Q8 22 30 20Q34 4 52 12Q74 6 72 26Q90 34 76 50Q82 68 60 66Q48 78 34 66Q12 68 20 40Z'],['body','M30 36Q32 22 48 22Q64 22 64 42Q62 60 46 60Q30 58 30 36Z'],
+    ['wing','M36 44a6 5 0 1 0 12 0a6 5 0 1 0-12 0'],['','M38 34q4-4 8 0M52 34q4-4 8 0M54 52a4 4 0 1 0 8 0a4 4 0 1 0-8 0M68 56Q80 66 96 62M64 62Q72 80 92 82M70 50Q84 52 98 46']];
+// 1801: the sea and the unknown
+const SURVEYSHIP=[['wood','M10 66H92L82 84H22Z'],['wood','M10 66L6 52H26L28 66Z'],['','M30 66V14M52 66V6M74 66V20M92 66L99 56'],
+  ['paper','M18 20Q34 24 42 20Q38 34 42 46Q30 42 18 46Q24 34 18 20ZM40 12Q56 16 64 12Q60 30 64 48Q52 44 40 48Q46 30 40 12ZM66 26Q76 29 82 26Q80 36 82 48Q74 45 66 48Q70 37 66 26Z'],['wing','M52 6L66 9L52 13Z'],['',sea(88)+sea(95)]];
+const KRAKEN=[['body','M32 44Q28 10 50 10Q72 10 68 44Q66 56 50 56Q34 56 32 44Z'],...eyes(43,38,4.5),...eyes(57,38,4.5),
+  ['body','M36 50Q20 56 16 72Q12 84 4 76Q8 92 20 84Q28 70 40 56ZM44 54Q34 70 38 84Q40 94 30 94Q48 100 48 82Q46 70 52 56ZM56 54Q68 68 62 82Q58 94 74 90Q64 88 70 80Q74 66 62 52ZM64 48Q82 54 84 68Q86 80 98 72Q94 90 80 80Q74 66 60 56Z'],['',sea(96)]];
+// 1926: the age of the airship
+const ZEPPELIN=[['metal','M4 44Q12 24 50 24Q86 24 94 44Q86 64 50 64Q12 64 4 44Z'],['wing','M86 36L99 22V42ZM86 52L99 66V46Z'],['','M24 27Q18 44 24 61M46 24Q40 44 46 64M68 26Q62 44 68 62M36 63L42 74M66 63L60 74'],['body','M38 73H64L60 82H42Z'],['eye','M44 75h4v4h-4ZM51 75h4v4h-4ZM58 75h3v4h-3Z']];
+const BIPLANE=[['wing','M14 26H80Q86 30 80 34H14Q8 30 14 26Z'],['','M24 34V60M44 34V50M66 34V60M24 36L44 52M66 36L44 52'],['body','M18 48H70L92 42V54L70 62H26Q14 58 18 48Z'],['wing','M84 44L90 26H98L94 46Z'],['wing','M12 60H78Q84 64 78 68H12Q6 64 12 60Z'],['ink',circle(32,76,7)+circle(58,76,7)],['eye',circle(32,76,2.5)+circle(58,76,2.5)],['','M30 68L32 76M56 68L58 76M14 36V74'],['beak','M46 48Q46 36 54 38Q60 40 58 48Z']];
+const BALLOON=[['wing','M50 4Q84 6 82 36Q80 54 60 70H40Q20 54 18 36Q16 6 50 4Z'],['belly','M50 4Q68 12 64 38Q62 56 55 70H45Q38 56 36 38Q32 12 50 4Z'],['','M42 70L44 82M58 70L56 82M50 70V82'],['wood','M41 82H59L56 94H44Z']];
+// 1950s: tomorrow, and after the bomb
+const FUTURE=[['metal','M6 82Q6 54 30 54Q54 54 54 82Z'],['belly','M52 82Q52 62 70 62Q90 62 90 82Z'],['','M12 68H48M22 57Q18 68 18 82M40 57Q44 68 44 82M58 72H86'],['wing','M58 82L62 28H66L70 82Z'],['body','M46 30Q46 20 64 20Q82 20 82 30Q82 36 64 36Q46 36 46 30Z'],['eye','M52 27h6v4h-6ZM61 27h6v4h-6ZM70 27h6v4h-6Z'],['','M64 20V6M2 46Q30 34 62 48Q84 56 98 44'],['beak',circle(64,5,3.5)],['wing','M22 40H34Q38 42 34 45H22Q18 42 22 40Z'],['ink','M2 82H98V88H2Z']];
+const ROCKET=[['metal','M50 2Q70 22 66 66H34Q30 22 50 2Z'],['wing','M36 48L18 78L36 70ZM64 48L82 78L64 70ZM46 52H54V80H46Z'],['body',circle(50,30,9)],['eye',circle(50,30,5)],['ink','M38 66H62L58 72H42Z'],['beak','M42 74Q36 88 50 98Q64 88 58 74Z'],['belly','M46 74Q44 84 50 90Q56 84 54 74Z'],['ink',spark(14,22,6)+spark(86,14,5)+spark(88,48,4)]];
+const SAUCER=[['body','M32 42Q34 18 50 18Q66 18 68 42Z'],['eye','M40 32Q42 24 50 23'],['metal','M4 52Q18 40 50 40Q82 40 96 52Q82 66 50 66Q18 66 4 52Z'],['beak',circle(20,53,4)+circle(35,57,4)+circle(50,58,4)+circle(65,57,4)+circle(80,53,4)],['belly','M36 66L22 96H78L64 66Z'],['','M50 18V6'],['wing',circle(50,6,4)]];
+const WASTES=[['beak','M2 84Q24 74 50 82Q76 90 98 80V94H2Z'],['body','M20 84V34Q20 26 26 26Q32 26 32 34V54H38V44Q38 40 42 40Q46 40 46 44V58Q46 64 40 64H32V84Z'],['body','M20 66H14Q8 66 8 58V48Q8 44 11 44Q14 44 14 48V58H20Z'],['metal','M62 54H86V82H62Z'],['beak','M62 60H86V76H62Z'],['ink',circle(74,68,2.5)+'M74 68L70 61H78ZM74 68L82 70L78 76ZM74 68L70 76L66 70Z'],['body','M66 54Q62 40 72 46Q70 34 80 42Q90 38 82 54Z'],['','M52 24a14 6 0 1 0 28 0a14 6 0 1 0-28 0M59 13a7 14 60 1 0 14 22a7 14 60 1 0-14-22M73 13a7 14-60 1 0-14 22a7 14-60 1 0 14-22'],['wing',circle(66,24,4)]];
+const DINO=[['body','M8 76Q22 70 30 58Q38 42 56 44Q66 46 68 40L72 16Q76 6 88 10Q96 14 92 22L82 24Q80 46 76 62Q74 70 68 72V88H60V74H44V88H36V70Q24 82 8 76Z'],['belly','M40 68Q52 72 70 62Q70 70 62 72H46Z'],...eyes(84,16,3),['','M82 22Q88 24 92 21'],['ink','M28 90H76V95H28Z'],['wing','M2 36H34V50H2Z'],['','M18 50V94'],['eye',spark(10,43,4)+spark(26,43,4)]];
+const ROBOT=[['metal','M32 14H68V40H32Z'],...eyes(42,26,5),...eyes(58,26,5),['','M50 14V4M42 34H58'],['wing',circle(50,4,3.5)],['body','M26 44H74L68 78H32Z'],['belly','M38 50H62V64H38Z'],['','M41 60L47 54L53 58L59 52'],['','M26 48L10 58V72M74 48L90 36V22'],['metal',circle(10,76,5)+circle(90,18,5)],['metal','M36 78H44V92H32V88H36ZM56 78H64V88H68V92H56Z']];
+// today: deep space
+const SATELLITE=[['body','M38 40H62V62H38Z'],['wing','M4 42H32V60H4ZM68 42H96V60H68Z'],['','M32 51H38M62 51H68M13 42V60M22 42V60M77 42V60M86 42V60M50 40V28M38 22Q50 34 62 22'],['eye',circle(50,51,5)],['',circle(50,28,2.5)+spark(16,16,6)+spark(84,84,5)]];
+const SATURN=[['body',circle(50,50,24)],['','M29 40Q50 46 71 40M27 55Q50 61 73 55'],['','M28 58Q2 70 6 74Q14 82 52 68Q92 52 96 36Q98 26 72 32'],['eye',spark(14,24,7)+spark(86,76,6)+circle(78,14,2)]];
+const COMET=[['body',circle(70,70,14)],['eye',circle(70,70,6)],['','M60 60L8 10M58 70L6 40M70 58L40 6M62 76L26 62'],['wing',spark(20,76,6)+spark(84,22,7)]];
+const ASTRONAUT=[['body',circle(50,28,19)],['wing','M38 28Q40 16 50 16Q62 16 62 28Q60 38 50 38Q40 38 38 28Z'],['body','M36 48Q50 42 64 48L66 70H58V90H52V74H48V90H42V70H34Z'],['body','M36 50L18 40L14 48L34 64ZM64 50L82 62L78 70L66 66Z'],['eye','M45 54h10v8H45Z'],['','M64 56Q92 52 90 20Q88 6 98 2'],['',spark(14,16,6)+spark(20,82,4)]];
+const DIPPER=[['','M6 24L24 30L40 40L54 52L58 74L84 80L90 56L54 52'],['eye',spark(6,24,6)+spark(24,30,6)+spark(40,40,6)+spark(54,52,6)+spark(58,74,7)+spark(84,80,7)+spark(90,56,7)]];
+const ORION=[['','M26 14L42 46L30 86M72 20L58 52L76 82M42 46L50 49L58 52M26 14L50 4L72 20'],['eye',spark(26,14,8)+spark(72,20,6)+spark(42,46,5)+spark(50,49,5)+spark(58,52,5)+spark(30,86,6)+spark(76,82,8)+spark(50,4,3)]];
+
+// where each one lives: beyond the ends of the lines, north-west round to north
+// a phone is tall and narrow, so there they sit above and below the lines instead
+const SPOTS=innerWidth<600?[[39.21,-77.37],[39.21,-76.84],[38.66,-77.36],[38.6,-77.09],[38.66,-76.83],[39.215,-77.07]]
+  :[[39.095,-77.375],[39.045,-76.79],[38.79,-77.385],[38.73,-77.033],[38.765,-76.77],[39.145,-76.97]];
+const SETS={
+  modern:[['Satellite',SATELLITE],['Saturn',SATURN],['Orion',ORION],['Comet',COMET],['Big Dipper',DIPPER],['Spacewalk',ASTRONAUT]],
+  pictorial:[['The Snallygaster',SNALLY],['The Goatman',GOATMAN],['The Bunny Man',BUNNY],['Balloon Ascent',BALLOON],['The Barnstormer',BIPLANE],['The Airship',ZEPPELIN]],
+  survey:[['Here be Dragons',DRAGON],['Terra Incognita',WIND],['A Survey Ship',SURVEYSHIP],['Sea Serpent',SERPENT],['The Kraken',KRAKEN],['The North Wind',WIND]],
+  fifties:[['Futureville',FUTURE],['Moon Rocket',ROCKET],['Atomic Wastes',WASTES],['Dinoland',DINO],['Flying Saucer',SAUCER],['Robot Ranch',ROBOT]]};
+// survey repeats the wind only once: its empty north-east is left to the lettering
+SETS.survey[1]=['Terra Incognita',[]];
+const BEASTS=SETS[LOOK].map(([name,art],i)=>[name,...SPOTS[i],art]);
+// each map draws in its own hand
+const BEASTART=(()=>{
+  const night=NIGHT||LOOK==='modern';
+  if(LOOK==='modern')return{line:'#5fd7c8',width:1.6,text:'#7fbfb6',fill:{eye:'#c9fff6',wing:'#1b4a52'}};
+  if(LOOK==='survey'){const ink=night?'#c79f72':'#4a3222',paper=night?'#000':'#e3c79c';return{line:ink,width:1.4,text:ink,
+    fill:{paper,body:night?'#2a1f14':'#c9a878',belly:paper,wing:night?'#4a3524':'#a98457',beak:paper,wood:night?'#5a4029':'#8a6841',eye:paper,ink}}}
+  if(LOOK==='fifties')return{line:night?'#000':'#2f3a44',width:2,misprint:night?'#e8705c':'#e2513d',text:night?'#e8b9a0':'#a8432c',
+    fill:{body:'#2f8f8a',wing:'#e2513d',belly:'#f3d98b',beak:'#f08a3c',eye:'#fff6df',ink:'#22160d',metal:'#b9c8cc'}};
+  return{line:night?'#000':'#22160d',width:1.8,text:night?'#d9c9a4':'#6b3f2a',
+    fill:{body:'#7a9a62',wing:'#b4553f',belly:'#e8cf96',beak:'#d9a441',eye:'#fffaf0',ink:'#22160d',metal:'#b8b3a2',wood:'#8a5a3a',paper:'#fffaf0'}};
+})();
+map.createPane('beasts').style.cssText+='z-index:170;pointer-events:none';
+function beastIcon([name,,,art]){
+  const parts=art;
+  const z=map.getZoom(),s=(z<10?58:z<11?84:z<12?100:120)*(innerWidth<600?.8:1),A=BEASTART;
+  const paths=parts.map(([c,d])=>`<path d="${d}" fill="${c&&A.fill[c]||'none'}" stroke="${A.line}" stroke-width="${A.width*100/s}" stroke-linejoin="round" stroke-linecap="round"/>`).join('');
+  const shadow=A.misprint?`<g transform="translate(2.500 2)" opacity=".55">${parts.filter(([c])=>c).map(([,d])=>`<path d="${d}" fill="${A.misprint}"/>`).join('')}</g>`:'';
+  return L.divIcon({className:'beast',iconSize:[s,s],iconAnchor:[s/2,s/2],html:`<svg viewBox="0 0 100 100" width="${s}" height="${s}" overflow="visible">${shadow}${paths}</svg><i style="color:${A.text};font-size:${(s<70?11:13)*(art.length?1:1.35)}px${art.length?'':';top:40%;letter-spacing:.2em'}">${name}</i>`});
+}
+const beasts=BEASTS.map(b=>({b,m:L.marker([b[1],b[2]],{pane:'beasts',icon:beastIcon(b),interactive:false,keyboard:false}).addTo(map)}));
+map.on('zoomend',()=>beasts.forEach(o=>o.m.setIcon(beastIcon(o.b))));
 
 
 // ── Start ─────────────────────────────────────────────────────────

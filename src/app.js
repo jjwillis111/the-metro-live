@@ -452,10 +452,12 @@ $('keyForm').onsubmit=e=>{e.preventDefault();key=$('keyInput').value.trim();stor
 /*ART*/
 /*LANDMARKS*/
 /*BARS*/
+/*VEHICLES*/
 /*BOATS*/
 /*LABELS*/
 /*PLANES*/
 /*BOATLIVE*/
+/*BEASTS*/
 
 // ── Start ─────────────────────────────────────────────────────────
 openPanel(false);
