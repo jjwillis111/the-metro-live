@@ -45,25 +45,12 @@ const BIG=Object.fromEntries(Object.entries({
   wwii:[lawn,['b','M14 84a36 10 0 1 0 72 0a36 10 0 1 0-72 0Z'],['c',box(2,42,16,46)+box(82,42,16,46)],['d',arch(6,54,8,34)+arch(86,54,8,34)],['s',box(0,39,20,4)+box(80,39,20,4)],['c',row(26,74,7,56,4.4,22)],['h',row(26,74,7,60,2.4,6)],['w','M47 84Q48 58 44 54Q50 56 50 64Q50 56 56 54Q52 58 53 84Z']],
   wall:[lawn,['d','M0 78L50 52L100 78V88L50 92L0 88Z'],['k','M50 52L100 78V88L50 92Z'],['s',row(12,42,6,76,1,9)+row(58,88,6,76,1,9)],['r',disc(30,91,2)+disc(66,91,2)],['h',disc(14,60,9,11)+disc(86,60,9,11)],['g',disc(22,58,7,9)+disc(79,57,7,9)]],
 }).map(([k,v])=>[k,v.map(([c,d])=>[INK[c],new Path2D(d)])]));
-// The black map draws its landmarks flat and simple on a strip of lawn, so these two follow suit there.
-if(LOOK==='modern')Object.entries({
-  station:[lawn,['s',box(4,87,92,5)],
-    ['c',box(3,62,25,26)+box(72,62,25,26)],['s',box(1,57,29,5)+box(70,57,29,5)],['d',arches(9,22,3,68,6,20)+arches(78,91,3,68,6,20)],
-    ['c',box(26,36,48,52)],['s',box(23,31,54,6)+box(23,50,54,4)],['c','M34 31Q50 17 66 31Z'],
-    ['d',arch(30.5,59,11,29)+arch(44.5,56,11,32)+arch(58.5,59,11,29)],['s',row(36,64,3,40,6,8)],
-    ['s',box(49.3,8,1.4,16)],['r',box(50.7,8,12,7.5)],['g',round(7,87)+round(93,87)]],
-  umarket:[lawn,['s',box(4,87,92,5)],['c',box(8,50,84,38)],['s',box(5,46,90,6)],['d',row(16,84,5,64,11,24)],
-    ['r','M8 58H92L96 67Q90 71 84 67Q78 71 72 67Q66 71 60 67Q54 71 48 67Q42 71 36 67Q30 71 24 67Q18 71 12 67Q8 70 4 67Z'],
-    ['k',row(24,76,2,36,2,10)],['r',box(10,11,80,28)],['g',round(7,87)+round(93,87)]],
-}).forEach(([k,v])=>BIG[k]=v.map(([c,d])=>[INK[c],new Path2D(d)]));
 function paintBig(g,name,x,y,size){
   const u=size/100,shapes=BIG[name];g.save();g.translate(x-size/2,y-size/2);g.scale(u,u);g.lineJoin='round';
   g.strokeStyle=T.edge;g.lineWidth=5/u;shapes.forEach(([,p])=>g.stroke(p));
   const line=T.engrave||T.misprint||'rgba(20,12,30,.55)';
   shapes.forEach(([c,p])=>{g.fillStyle=c;g.fill(p);g.save();if(T.misprint)g.translate(1/u,.8/u);g.strokeStyle=line;g.lineWidth=.8/u;g.stroke(p);g.restore()});
-  if(name==='umarket'&&LOOK==='modern'){g.font='700 13px Oswald,"Arial Narrow","Roboto Condensed",sans-serif';g.textAlign='center';g.fillStyle='#fff';
-    g.fillText('UNION',50,23.5,72);g.fillText('MARKET',50,35.5,72)}
-  else if(name==='umarket'){g.font='700 27px Oswald,"Arial Narrow","Roboto Condensed",sans-serif';g.textAlign='center';g.textBaseline='alphabetic';const red=LOOK==='survey';g.strokeStyle=red?INK.c:'#14100e';g.fillStyle=red?INK.r:'#fff';g.lineWidth=red?4:5;
+  if(name==='umarket'){g.font='700 27px Oswald,"Arial Narrow","Roboto Condensed",sans-serif';g.textAlign='center';g.textBaseline='alphabetic';const red=LOOK==='survey';g.strokeStyle=red?INK.c:'#14100e';g.fillStyle=red?INK.r:'#fff';g.lineWidth=red?4:5;
     for(const[t,b]of[['UNION',36],['MARKET',63]]){g.strokeText(t,50,b,92);g.fillText(t,50,b,92)}}
   g.restore();
 }

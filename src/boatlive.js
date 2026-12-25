@@ -7,7 +7,7 @@ const ships=new Map();
 map.createPane('ships').style.zIndex=620;
 const underway=a=>a.sog>.7;
 const shipArt=t=>t===36?'sail':t>=60&&t<70?'ferry':t===31||t===32||t===52||t===33?'tug':t===35||t===50||t===51||t===55||t===58?'patrol':t===30||t>=70&&t<90?'cargo':'yacht';
-const shipKind=t=>t===36?'Sailing boat':t===37?'Pleasure boat':t>=60&&t<70?'Passenger boat':t===31||t===32||t===52?'Tug':t===35?'Military':t===55?'Law enforcement':t===51?'Search and rescue':t===50?'Pilot boat':t===30?'Fishing boat':t>=70&&t<90?'Cargo boat':t===33?'Dredger':'Boat';
+const shipKind=t=>t===36?'Sailing Boat':t===37?'Pleasure Boat':t>=60&&t<70?'Passenger Boat':t===31||t===32||t===52?'Tug':t===35?'Military':t===55?'Law Enforcement':t===51?'Search and Rescue':t===50?'Pilot Boat':t===30?'Fishing Boat':t>=70&&t<90?'Cargo Boat':t===33?'Dredger':'Boat';
 function shipIcon(s){
   const a=s.a,z=map.getZoom(),moving=underway(a);
   const w=Math.round(Math.max(22,Math.min(44,18+(a.length||14)*.55))*(z<12?.65:z<13?.8:z<14?.9:z<15?1:1.2)*(moving?1:.85)),h=Math.round(w*.85);
@@ -19,8 +19,8 @@ function shipIcon(s){
 }
 function shipHtml(s){
   const a=s.a,row=(k,v)=>`<div class="popup-row"><span>${k}</span><span>${esc(String(v))}</span></div>`;
-  return`<div class="popup-title">${esc(a.name||'Boat')}</div>`+row('Type',shipKind(a.type))+row('Speed',underway(a)?Math.round(a.sog*1.15078)+' mph':'Not moving')+
-    (a.destination?row('Headed to',a.destination):'')+(a.length?row('Length',Math.round(a.length*3.28084)+' ft'):'');
+  return`<div class="popup-title">${esc(a.name||'Boat')}</div>`+row('Type',shipKind(a.type))+row('Speed',underway(a)?Math.round(a.sog*1.15078)+' mph':'Not Moving')+
+    (a.destination?row('Headed To',a.destination):'')+(a.length?row('Length',Math.round(a.length*3.28084)+' ft'):'');
 }
 function shipAt(s){ // carry a moving boat forward along its course, for at most a minute
   const t=underway(s.a)&&s.a.cog<360?Math.min((Date.now()-s.heard)/1000,60):0,d=(s.a.sog||0)*.514444*t,h=(s.a.cog||0)*Math.PI/180;
@@ -49,19 +49,19 @@ async function pollShips(){
     try{
       const r=await fetch(AIS,{signal:AbortSignal.timeout(10000)});if(!r.ok)throw new Error(r.status);
       const j=await r.json();if(!Array.isArray(j.features))throw new Error('unexpected reply');
-      if(boatsOn){takeShips(j.features);realBoats=true;creditShips(true);showShips(`${ships.size} boats`)}
+      if(boatsOn){takeShips(j.features);realBoats=true;creditShips(true);showShips(`${ships.size} Boats`)}
     }catch{ // keep what was last heard for a while, then give the drawn boats back
-      if(boatsOn){if([...ships.values()].every(s=>Date.now()-s.heard>1800000)){takeShips([]);realBoats=false;creditShips()}showShips('No boat data')}}
+      if(boatsOn){if([...ships.values()].every(s=>Date.now()-s.heard>1800000)){takeShips([]);realBoats=false;creditShips()}showShips('No Boat Data')}}
     aisBusy=false;
   }
   if(boatsOn)aisTimer=setTimeout(pollShips,30000); // the service allows 20 a minute
 }
 const shipBtn=L.DomUtil.create('button','lock-btn plane-btn');
 const Ships=L.Control.extend({options:{position:'bottomright'},onAdd(){L.DomEvent.disableClickPropagation(shipBtn);return shipBtn}});map.addControl(new Ships());
-const shipSw=switchRow('Real boats','Live boats on the Potomac and Anacostia',boatsOn,()=>setBoats(!boatsOn));
+const shipSw=switchRow('Real Boats','Live Boats on the Potomac and Anacostia',boatsOn,()=>setBoats(!boatsOn));
 function showShips(note){
-  shipBtn.innerHTML=`<svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path d="M3 20H29L24 27H8ZM15 4L25 17H15ZM12 8V17H6Z" fill="${boatsOn?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`+(boatsOn&&note?`<span>${note.replace(/ boats$/,'<em> boats</em>')}</span>`:'');
-  shipBtn.title=shipBtn.ariaLabel=boatsOn?'Hide real boats':'Show real boats';shipBtn.setAttribute('aria-pressed',boatsOn);shipSw.setAttribute('aria-pressed',boatsOn);
+  shipBtn.innerHTML=`<svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path d="M3 20H29L24 27H8ZM15 4L25 17H15ZM12 8V17H6Z" fill="${boatsOn?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`+(boatsOn&&note?`<span>${note.replace(/ Boats$/,'<em> Boats</em>')}</span>`:'');
+  shipBtn.title=shipBtn.ariaLabel=boatsOn?'Hide Real Boats':'Show Real Boats';shipBtn.setAttribute('aria-pressed',boatsOn);shipSw.setAttribute('aria-pressed',boatsOn);
 }
 function setBoats(on){
   boatsOn=on;store.set('boats',on);clearInterval(aisMoves);

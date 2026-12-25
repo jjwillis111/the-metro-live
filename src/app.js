@@ -164,7 +164,7 @@ const minText=r=>r.word||(r.here?'Here':r.min<=0?'Now':r.min+' min');
 const minClass=r=>r.here||r.min<=0?'now':r.min<=2?'soon':'';
 const shortName=n=>n.replace('Franconia-Springfield','Franconia').replace(/\/Fairfax-GMU$/,'').replace(/^Downtown /,'');
 function dirLabel(st,dir){
-  const names=st?[...new Set(st.lines.flatMap(l=>LINES[l].ends[dir].split(' or ')))]:[dir?'North or east':'South or west'];
+  const names=st?[...new Set(st.lines.flatMap(l=>LINES[l].ends[dir].split(' or ')))]:[dir?'North or East':'South or West'];
   return(st?'To ':'')+names.join(', ');
 }
 function arrivalsHtml(st,max){
@@ -227,13 +227,13 @@ function speedOf(t){
   if(h.length<3||last[0]-h[0][0]<30000)return Date.now()-last[0]>45000?'Stopped':'Measuring';
   if(Date.now()-last[0]>25000)return'Stopped';
   const mph=Math.round(Math.abs(last[1]-h[0][1])/((last[0]-h[0][0])/1000)*2.237);
-  return mph>75?'Measuring':mph<3?'Stopped':mph+' mph avg'; // 75 is Metro's top speed, so anything above it is a jump in the feed
+  return mph>75?'Measuring':mph<3?'Stopped':mph+' mph Avg'; // 75 is Metro's top speed, so anything above it is a jump in the feed
 }
 function whereIs(t){
   const near=t.path.stops.find(s=>Math.abs(s.d-t.d)<110);
-  if(near)return`At ${near.st.name}${/doors open/i.test(t.desc)?', doors open':''}`;
+  if(near)return`At ${near.st.name}${/doors open/i.test(t.desc)?', Doors Open':''}`;
   const next=t.dir?t.path.stops.find(s=>s.d>t.d):t.path.stops.findLast(s=>s.d<t.d);
-  return next?`Next: ${next.st.name}`:'On the line';
+  return next?`Next: ${next.st.name}`:'On the Line';
 }
 function popupHtml(t){
   const row=(a,b)=>`<div class="popup-row"><span>${a}</span><span>${esc(b)}</span></div>`,a=alerts[t.id];
@@ -262,9 +262,9 @@ function refreshView(){
   stations.forEach(s=>{if(s.marker.isTooltipOpen())s.marker.getTooltip().update()});
   const n=[...trains.values()].filter(t=>visible[t.line]).length;
   $('trainCount').textContent=mode==='down'?'Offline':mode?n:'Loading';
-  $('countWord').textContent=mode==='down'||!mode?'':mode==='sample'?'sample trains':n===1?'train live':'trains live';
+  $('countWord').textContent=mode==='down'||!mode?'':mode==='sample'?'Sample Trains':n===1?'Train Live':'Trains Live';
   $('dot').className='pulse-dot'+(mode==='down'?' off':mode==='sample'?' sample':'');
-  $('updated').textContent=mode==='sample'?'Sample data':feedTime?new Date(feedTime).toLocaleTimeString('en-US',{timeZone:'America/New_York'}):'';
+  $('updated').textContent=mode==='sample'?'Sample Data':feedTime?new Date(feedTime).toLocaleTimeString('en-US',{timeZone:'America/New_York'}):'';
   $('keyState').textContent=keyError||(official()?'Arrival times are WMATA\'s own predictions.':key&&mode!=='sample'?'Waiting for WMATA\'s predictions.':'Arrival times are estimated from where each train is now. Add a free WMATA key to use WMATA\'s own predictions.');
 }
 
@@ -378,7 +378,7 @@ function clearTrains(){trains.forEach(t=>t.marker?.remove());trains.clear()}
 function notice(){
   const still=mode==='live'&&trains.size>4?Math.floor((Date.now()-movedAt)/60000):0,show=mode==='down'||still>=2||(wantSample&&!PREVIEW);$('notice').hidden=!show;if(!show)return;
   $('noticeText').textContent=wantSample?'These are sample trains, not live ones.':mode==='live'?`WMATA's feed hasn't shown any train move for ${still} minutes. Trains may be held, or the feed may be stuck.`:'WMATA\'s live train feed isn\'t answering. Trying again every 20 seconds.';
-  $('noticeBtn').textContent=wantSample?'Go live':'Show sample trains';
+  $('noticeBtn').textContent=wantSample?'Go Live':'Show Sample Trains';
 }
 $('noticeBtn').onclick=()=>{wantSample=!wantSample;predictions=null;fails=0;if(!wantSample){clearTrains();mode='';refreshView();pollPredictions()}poll()};
 $('refresh').onclick=()=>{poll();pollPredictions()};
@@ -412,18 +412,18 @@ function stationSearch(label,onPick){
   document.addEventListener('click',e=>{if(!w.contains(e.target))drop.hidden=true});
   w.input=inp;return w;
 }
-const sdSearch=stationSearch('Search any station',s=>select(s));$('sdSearch').append(sdSearch);
+const sdSearch=stationSearch('Search Any Station',s=>select(s));$('sdSearch').append(sdSearch);
 function select(s){selected=s;sdSearch.input.value=s.name;if(!locked)map.panTo(s.pos,{duration:.5});renderStation()}
 function renderStation(){
   if(!selected){$('sdResult').innerHTML='';return}
-  $('sdResult').innerHTML=`<div class="sd-card"><div class="sd-name">${esc(selected.name)}</div><div class="sd-badges">${selected.lines.map(badge).join('')}</div>${arrivalsHtml(selected,6)}<div class="src">${mode==='sample'?'Sample data':mode!=='live'?'':official()?'Times from WMATA':'Estimated from train positions'}</div></div>`;
+  $('sdResult').innerHTML=`<div class="sd-card"><div class="sd-name">${esc(selected.name)}</div><div class="sd-badges">${selected.lines.map(badge).join('')}</div>${arrivalsHtml(selected,6)}<div class="src">${mode==='sample'?'Sample Data':mode!=='live'?'':official()?'Times from WMATA':'Estimated from train positions'}</div></div>`;
 }
 
 const saveSlots=()=>store.set('slots',slots.map(s=>({name:s.st?.name,dirs:s.dirs})));
 slots.forEach((s,i)=>{ // built once and updated in place, so typing is never interrupted by a refresh
   const el=document.createElement('div');el.className='alert-slot';
   el.innerHTML='<button class="slot-hdr" aria-expanded="false"><span class="slot-badge"></span><span class="slot-lbl"></span><span class="slot-next"></span><span class="chev">▾</span></button><div class="slot-body" hidden><div class="dir-row"><button class="dir-btn"></button><button class="dir-btn"></button></div><button class="slot-clear">Clear</button></div>';
-  const[hdr,body]=el.children,search=stationSearch('Search for a station',st=>{s.st=st;change()});body.prepend(search);
+  const[hdr,body]=el.children,search=stationSearch('Search for a Station',st=>{s.st=st;change()});body.prepend(search);
   const[b1,b0]=body.querySelectorAll('.dir-btn'),clear=body.querySelector('.slot-clear');
   const change=()=>{saveSlots();markWatched();refreshView();drawLabels()};
   hdr.onclick=()=>{s.open=!s.open;renderSlots()};
@@ -433,7 +433,7 @@ slots.forEach((s,i)=>{ // built once and updated in place, so typing is never in
   s.render=()=>{
     hdr.setAttribute('aria-expanded',s.open);body.hidden=!s.open;
     const[dot,lbl,next]=hdr.children;
-    dot.style.background=s.color||(s.st?'var(--btn-b)':'var(--bdr)');lbl.textContent=s.st?s.st.name:`Choose station ${i+1}`;lbl.classList.toggle('empty',!s.st);
+    dot.style.background=s.color||(s.st?'var(--btn-b)':'var(--bdr)');lbl.textContent=s.st?s.st.name:`Choose Station ${i+1}`;lbl.classList.toggle('empty',!s.st);
     next.textContent=s.st&&s.next?minText(s.next):'';clear.hidden=!s.st;
     [[b1,1],[b0,0]].forEach(([b,d])=>{b.textContent=dirLabel(s.st,d);b.setAttribute('aria-pressed',s.dirs[d])});
   };

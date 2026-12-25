@@ -4,22 +4,22 @@ function reopen(){try{sessionStorage.setItem('metroLive.view',JSON.stringify({c:
 $('mapPicks').onclick=e=>{const k=e.target.closest('.pick')?.dataset.k;if(!k||k===LOOK)return;store.set('look',k);reopen();const q=new URLSearchParams(location.search);q.set('map',k);location.search=q};
 $('mapsBtn').onclick=()=>{const up=panelIsOpen()&&document.querySelector('.panel-scroll').scrollTop<40;openPanel(!up);openSec('maps',true);document.querySelector('.panel-scroll').scrollTop=0};
 function switchRow(name,note,on,click){const b=document.createElement('button');b.className='line-row plain';b.setAttribute('aria-pressed',on);b.innerHTML=`<span class="line-lbl">${name}<small>${note}</small></span><span class="tog"></span>`;b.onclick=()=>click(b);$('mapExtras').append(b);return b}
-switchRow(LOOK==='modern'?'Dark mode':'Night version','Black background, for OLED screens',NIGHT,()=>{store.set('night',!NIGHT);reopen();location.reload()});
+switchRow(LOOK==='modern'?'Dark Mode':'Night Version','Black Background, for OLED Screens',NIGHT,()=>{store.set('night',!NIGHT);reopen();location.reload()});
 
 // ── Views, and a lock that holds the map still ───────────────────
 const lockBtn=L.DomUtil.create('button','lock-btn'),lockIcon=on=>`<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="9" width="12" height="8" rx="1.500" ${on?'fill="currentColor"':''}/><path d="${on?'M6.500 9V6.500a3.500 3.500 0 0 1 7 0V9':'M6.500 9V5.500a3.500 3.500 0 0 1 6.800-1.200'}"/></svg>`;
 const Lock=L.Control.extend({options:{position:'bottomright'},onAdd(){L.DomEvent.disableClickPropagation(lockBtn);return lockBtn}});map.addControl(new Lock());
-const lockSw=switchRow('Lock this view','Holds the map still, even after a reload',!!locked,()=>setLock(!locked));
+const lockSw=switchRow('Lock This View','Holds the map still, even after a reload',!!locked,()=>setLock(!locked));
 function setLock(on){
   locked=on?{c:map.getCenter(),z:map.getZoom()}:null;store.set('locked',locked);showLock();
 }
 function showLock(){
   const on=!!locked;for(const h of['dragging','touchZoom','doubleClickZoom','scrollWheelZoom','boxZoom','keyboard'])map[h]?.[on?'disable':'enable']();
-  document.body.classList.toggle('locked',on);lockBtn.innerHTML=lockIcon(on)+(on?'<span>Locked</span>':'');lockBtn.title=lockBtn.ariaLabel=on?'Unlock the view':'Lock this view';lockBtn.setAttribute('aria-pressed',on);lockSw.setAttribute('aria-pressed',on);
+  document.body.classList.toggle('locked',on);lockBtn.innerHTML=lockIcon(on)+(on?'<span>Locked</span>':'');lockBtn.title=lockBtn.ariaLabel=on?'Unlock the View':'Lock This View';lockBtn.setAttribute('aria-pressed',on);lockSw.setAttribute('aria-pressed',on);
   document.querySelectorAll('#viewPicks button').forEach(b=>b.disabled=on);
 }
 lockBtn.onclick=()=>setLock(!locked);
-const VIEWS={Downtown:[[38.8800,-77.0530],[38.9060,-77.0030]],City:[[38.8450,-77.1000],[38.9500,-76.9500]],'All lines':[[38.6650,-77.4950],[39.1250,-76.5650]]};
+const VIEWS={Downtown:[[38.8800,-77.0530],[38.9060,-77.0030]],City:[[38.8450,-77.1000],[38.9500,-76.9500]],'All Lines':[[38.6650,-77.4950],[39.1250,-76.5650]]};
 for(const k in VIEWS){const b=document.createElement('button');b.className='small-btn';b.textContent=k;b.onclick=()=>{
   const wide=innerWidth>760,o={paddingTopLeft:[wide?150:0,0],paddingBottomRight:[wide&&panelIsOpen()?300:0,0]},c=L.latLngBounds(VIEWS[k]);
   if(k==='Downtown'){const z=Math.max(14,map.getBoundsZoom(c,false,L.point(o.paddingTopLeft[0]+o.paddingBottomRight[0],0)));map.setView(map.unproject(map.project(c.getCenter(),z).add([(o.paddingBottomRight[0]-o.paddingTopLeft[0])/2,0]),z),z)}else map.fitBounds(c,o);
@@ -32,7 +32,7 @@ const trip=Object.assign({on:true,places:[],from:null,useGps:true,nudge:0},store
 delete trip.name;delete trip.walk;delete trip.dirs;trip.places||=[];
 const keepTrip=()=>store.set('trip',trip);
 let here=null,gpsState='',tripForm=null,tripPick=null;
-const tripSw=switchRow('When to leave','Your places, top right',trip.on,()=>showTrip(!trip.on));
+const tripSw=switchRow('When to Leave','Your Places, Top Right',trip.on,()=>showTrip(!trip.on));
 function showTrip(on){trip.on=on;keepTrip();$('leave').hidden=!on;for(const b of[tripSw,$('leaveBtn')])b.setAttribute('aria-pressed',on);$('leaveBtn').classList.toggle('active',on);if(on){findMe();renderLeave()}}
 $('leaveBtn').onclick=()=>showTrip(!trip.on);
 
@@ -113,15 +113,15 @@ function plan(from,place){
 const CREST={pictorial:'<svg class="lv-crest" viewBox="0 0 150 52" aria-hidden="true"><g stroke="var(--ink)" stroke-width="1.3" stroke-linejoin="round"><path fill="#a8371f" d="M56 22L8 12L20 26L4 38L56 42ZM94 22L142 12L130 26L146 38L94 42Z"/><path fill="var(--cream)" d="M58 18L30 14L36 26L28 36L58 36ZM92 18L120 14L114 26L122 36L92 36Z"/><path fill="var(--cream)" d="M55 2H95V27Q95 43 75 50Q55 43 55 27Z"/><path fill="#a8371f" stroke="none" d="M56 19H94V25H56ZM56.500 31H93.500Q92 35 89 38H61Q58 35 56.500 31Z"/><path fill="#a8371f" stroke="none" d="M63 6l1.300 3h3.200l-2.600 2 1 3.200-2.900-1.900-2.900 1.900 1-3.200-2.600-2h3.200ZM75 6l1.300 3h3.200l-2.600 2 1 3.200-2.900-1.900-2.900 1.900 1-3.200-2.600-2h3.200ZM87 6l1.300 3h3.200l-2.600 2 1 3.200-2.900-1.900-2.900 1.900 1-3.200-2.600-2h3.200Z"/></g></svg>',
   survey:'<div class="lv-crest">Table of Departures</div>',
   fifties:'<svg class="lv-crest" viewBox="0 0 60 60" aria-hidden="true"><path fill="#f4bf3a" stroke="#262d35" stroke-width="1.300" stroke-linejoin="round" d="M30 1L32.7 23.6L42.7 17.3L36.4 27.3L59 30L36.4 32.7L42.7 42.7L32.7 36.4L30 59L27.3 36.4L17.3 42.7L23.6 32.7L1 30L23.6 27.3L17.3 17.3L27.3 23.6Z"/><circle cx="30" cy="30" r="4" fill="#fff6df" stroke="#262d35" stroke-width="1.100"/></svg>'}[LOOK]||'';
-$('leave').innerHTML=CREST+`<div class="lv-top"><span class="lv-name">When to leave</span><button class="lv-edit"></button></div><div class="lv-out" aria-live="off"></div><div class="lv-form" hidden></div>`;
+$('leave').innerHTML=CREST+`<div class="lv-top"><span class="lv-name">When to Leave</span><button class="lv-edit"></button></div><div class="lv-out" aria-live="off"></div><div class="lv-form" hidden></div>`;
 const lvq=s=>$('leave').querySelector(s);
 let managing=false;
 lvq('.lv-edit').onclick=()=>{if(tripForm){tripForm=null;tripPick=null}else managing=!managing;renderForm();renderLeave()};
 
 function card(pl,i){
-  const from=origin0(),r=plan(from,pl),head=`<div class="pl-head"><b>${esc(pl.name)}</b>${pl.by?`<span>by ${new Date('2000-01-01T'+pl.by).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}</span>`:''}</div>`;
+  const from=origin0(),r=plan(from,pl),head=`<div class="pl-head"><b>${esc(pl.name)}</b>${pl.by?`<span>By ${new Date('2000-01-01T'+pl.by).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}</span>`:''}</div>`;
   const go=r.leave===null?null:Math.floor(r.leave);
-  const big=r.late?`Leave now, ${r.late} min late`:go===null?(r.foot===r.total&&!r.st?`${r.foot} min walk`:`About ${Math.round(r.total)} min`):go<=0?'Leave now':go<90?`Leave in ${go} min`:`Leave at ${clock(go)}`;
+  const big=r.late?`Leave Now, ${r.late} min Late`:go===null?(r.foot===r.total&&!r.st?`${r.foot} min Walk`:`About ${Math.round(r.total)} min`):go<=0?'Leave Now':go<90?`Leave in ${go} min`:`Leave at ${clock(go)}`;
   let how;
   if(!r.st)how=`Walk the whole way, ${r.foot} min. Arrive ${clock((go&&go>0?go:0)+r.foot)}.`;
   else how=`${r.walk} min walk to ${esc(r.st.name)}, ${dirBadge(r.line,r.dir)} ${r.train===null?'':`at ${clock(r.train).replace(/ ?[AP]M/,'')}`}${r.changes?`, ${r.changes} change${r.changes>1?'s':''}`:''}, off at ${esc(r.end.name)}, ${r.off} min walk. ${Math.round(r.total)} min in all${go===null?'':`, arrive ${clock((go>0?go:0)+r.total)}`}.`;
@@ -134,12 +134,12 @@ function renderLeave(){
   edit.textContent=tripForm?'Cancel':managing?'Done':'Edit';edit.hidden=!tripForm&&!trip.places.length;
   $('leave').classList.toggle('empty',!tripForm&&!trip.places.length);
   if(tripForm){out.innerHTML='';return}
-  if(!trip.places.length){out.innerHTML='<p>Save work and a few other places. This shows when to walk out the door for each.</p><button class="lv-add">Add a place</button>';return}
+  if(!trip.places.length){out.innerHTML='<p>Save work and a few other places. This shows when to walk out the door for each.</p><button class="lv-add">Add a Place</button>';return}
   const from=origin0();let top='';
-  if(!from)top=`<p>${gpsState==='denied'?'Location is turned off for this site.':'Finding where you are…'} You can also set your starting point.</p><button class="lv-add" data-start>Set starting point</button>`;
+  if(!from)top=`<p>${gpsState==='denied'?'Location is turned off for this site.':'Finding where you are…'} You can also set your starting point.</p><button class="lv-add" data-start>Set Starting Point</button>`;
   else top=trip.places.map(card).join('');
   const src=trip.useGps&&here?'From where you are now':trip.from?`From ${esc(trip.from.label)}`:'';
-  const html=top+(from?`<div class="pl-foot">${src?`<span>${src}. Walk times are estimates.</span>`:''}${managing?`<div class="pl-tools"><button data-nudge="-1">Walk −1</button><b>${trip.nudge>=0?'+':''}${trip.nudge} min</b><button data-nudge="1">Walk +1</button></div><div class="pl-tools"><button data-start>Change start</button>${trip.useGps?'':'<button data-gps>Use my location</button>'}</div>`:''}${trip.places.length<4?'<button class="lv-add">Add a place</button>':''}</div>`:'');
+  const html=top+(from?`<div class="pl-foot">${src?`<span>${src}. Walk times are estimates.</span>`:''}${managing?`<div class="pl-tools"><button data-nudge="-1">Walk −1</button><b>${trip.nudge>=0?'+':''}${trip.nudge} min</b><button data-nudge="1">Walk +1</button></div><div class="pl-tools"><button data-start>Change Start</button>${trip.useGps?'':'<button data-gps>Use My Location</button>'}</div>`:''}${trip.places.length<4?'<button class="lv-add">Add a Place</button>':''}</div>`:'');
   if(out.dataset.was!==html||!out.innerHTML){out.innerHTML=html;out.dataset.was=html} // leave buttons alone while nothing changes
 }
 lvq('.lv-out').onclick=e=>{
@@ -153,11 +153,11 @@ lvq('.lv-out').onclick=e=>{
 // ── Adding a place: a station, an address, or a tap on the map ──
 function renderForm(){
   const el=lvq('.lv-form'),f=tripForm;el.hidden=!f;if(!f){el.innerHTML='';return}
-  el.innerHTML=(f.start?'<p>Where do you start from?</p>':`<input class="sinput f-name" placeholder="Name, like Work" value="${esc(f.name||'')}" aria-label="Name">`)+
-    `<div class="f-where">${f.ll?`Set: ${esc(f.label||'a spot on the map')}`:'Where is it?'}</div><form class="f-addr"><input class="sinput" placeholder="Street address" aria-label="Street address"><button>Find</button></form><div class="f-hits"></div>
-    <div class="pl-tools"><button class="f-map">${tripPick?'Now tap the map…':'Tap it on the map'}</button></div>`+
-    (f.start?'':`<label class="f-by">Be there by <input type="time" value="${f.by||''}"> <small>optional</small></label>`)+`<button class="lv-add f-save"${f.ll?'':' disabled'}>Save</button><p class="pl-note">Kept only in this browser. Find sends the address to OpenStreetMap.</p>`;
-  const search=stationSearch('Or a Metro station',s=>set(s.pos,s.name));el.querySelector('.f-hits').after(search);
+  el.innerHTML=(f.start?'<p>Where do you start from?</p>':`<input class="sinput f-name" placeholder="Name, Like Work" value="${esc(f.name||'')}" aria-label="Name">`)+
+    `<div class="f-where">${f.ll?`Set: ${esc(f.label||'A Spot on the Map')}`:'Where is it?'}</div><form class="f-addr"><input class="sinput" placeholder="Street Address" aria-label="Street Address"><button>Find</button></form><div class="f-hits"></div>
+    <div class="pl-tools"><button class="f-map">${tripPick?'Now Tap the Map…':'Tap It on the Map'}</button></div>`+
+    (f.start?'':`<label class="f-by">Be There By <input type="time" value="${f.by||''}"> <small>Optional</small></label>`)+`<button class="lv-add f-save"${f.ll?'':' disabled'}>Save</button><p class="pl-note">Kept only in this browser. Find sends the address to OpenStreetMap.</p>`;
+  const search=stationSearch('Or a Metro Station',s=>set(s.pos,s.name));el.querySelector('.f-hits').after(search);
   const set=(ll,label)=>{keepDraft();Object.assign(f,{ll,label});renderForm()},keepDraft=()=>{const n=el.querySelector('.f-name'),t=el.querySelector('.f-by input');if(n)f.name=n.value;if(t)f.by=t.value};
   el.querySelector('.f-addr').onsubmit=async e=>{
     e.preventDefault();const q=e.target.querySelector('input').value.trim(),hits=el.querySelector('.f-hits');if(!q)return;hits.textContent='Looking…';
@@ -167,7 +167,7 @@ function renderForm(){
       hits.replaceChildren(...j.map(h=>{const b=document.createElement('button');b.type='button';b.className='sopt';b.textContent=h.display_name.split(',').slice(0,3).join(',');b.onclick=()=>set([+h.lat,+h.lon],b.textContent);return b}));
     }catch{hits.textContent="Address search isn't answering. Pick a station or tap the map."}
   };
-  el.querySelector('.f-map').onclick=()=>{keepDraft();tripPick=ll=>{tripPick=null;set(ll,'a spot on the map')};renderForm();if(innerWidth<=600){$('leave').classList.add('picking')}};
+  el.querySelector('.f-map').onclick=()=>{keepDraft();tripPick=ll=>{tripPick=null;set(ll,'A Spot on the Map')};renderForm();if(innerWidth<=600){$('leave').classList.add('picking')}};
   el.querySelector('.f-save').onclick=()=>{
     keepDraft();if(!f.ll)return;
     if(f.start){trip.from={ll:f.ll,label:f.label};trip.useGps=false}

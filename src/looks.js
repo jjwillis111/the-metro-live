@@ -5,7 +5,7 @@ const GRAND=/^(Connecticut|Massachusetts|Pennsylvania|Wisconsin|Georgia|New York
 const MALL=/^(Independence|Maryland|Virginia) Ave$|^(7th|17th|East Capitol) St$/; // the few extra streets worth drawing up close
 const DOWNTOWN=new Set(['Foggy Bottom','Downtown','Penn Quarter','Navy Yard','Southwest','Logan Circle','Shaw']);
 const sightZoom=s=>FAMOUS.has(s[0])?12:s[4]>=14?s[4]+.5:14;
-const LOOKS=[['modern','Modern','A flat city poster'],['pictorial','Pictorial','In the style of 1926'],['survey','Survey','In the style of 1801'],['fifties','Road map','In the style of the 1950s']];
+const LOOKS=[['modern','Modern','A Flat City Poster'],['pictorial','Pictorial','In the Style of 1926'],['survey','Survey','In the Style of 1801'],['fifties','Road Map','In the Style of the 1950s']];
 const F=NIGHT?'"Inter Tight",Helvetica,Arial,sans-serif':'Barlow,"Trebuchet MS",sans-serif',FELL='"IM Fell English",Georgia,serif',CAPS='"IM Fell English SC",Georgia,serif',GOUDY='"Sorts Mill Goudy",Georgia,serif',ROMAN='Cinzel,Georgia,serif',JOST='Jost,"Century Gothic",Futura,sans-serif',SCRIPT='Yellowtail,"Brush Script MT",cursive';
 const pick=(day,night)=>NIGHT?night:day;
 // ink, paper and tints for the three printed maps, by day and at night

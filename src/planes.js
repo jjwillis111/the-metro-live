@@ -64,11 +64,11 @@ function planeIcon(p){
 }
 function planeHtml(p){
   const a=p.a;
-  const row=(k,v)=>`<div class="popup-row"><span>${k}</span><span>${esc(String(v))}</span></div>`,climb=a.baro_rate>200?', climbing':a.baro_rate<-200?', descending':'';
-  return`<div class="popup-title">${esc((a.flight||'').trim()||a.r||'Aircraft')}</div>`+(p.route?row('From',p.route.from.name)+row('To',p.route.to.name):p.route===null?row('Route','Not in the free list'):'')+(a.desc||a.t?row('Aircraft',a.desc||a.t):'')+(a.r?row('Tail number',a.r):'')+
-    (grounded(a)?row('Altitude','On the ground'):'')+(Number.isFinite(a.alt_baro)?row('Altitude',a.alt_baro.toLocaleString()+' ft'+climb):'')+(a.gs?row('Speed',Math.round(a.gs*1.15078)+' mph'):'')+
+  const row=(k,v)=>`<div class="popup-row"><span>${k}</span><span>${esc(String(v))}</span></div>`,climb=a.baro_rate>200?', Climbing':a.baro_rate<-200?', Descending':'';
+  return`<div class="popup-title">${esc((a.flight||'').trim()||a.r||'Aircraft')}</div>`+(p.route?row('From',p.route.from.name)+row('To',p.route.to.name):p.route===null?row('Route','Not in the Free List'):'')+(a.desc||a.t?row('Aircraft',a.desc||a.t):'')+(a.r?row('Tail Number',a.r):'')+
+    (grounded(a)?row('Altitude','On the Ground'):'')+(Number.isFinite(a.alt_baro)?row('Altitude',a.alt_baro.toLocaleString()+' ft'+climb):'')+(a.gs?row('Speed',Math.round(a.gs*1.15078)+' mph'):'')+
     // private and charter flights file plans that only the trackers publish
-    (p.route===null&&(a.flight||a.r)?`<a class="popup-link" href="https://www.flightaware.com/live/flight/${encodeURIComponent((a.flight||a.r).trim())}" target="_blank" rel="noopener">Look it up on FlightAware ›</a>`:'');
+    (p.route===null&&(a.flight||a.r)?`<a class="popup-link" href="https://www.flightaware.com/live/flight/${encodeURIComponent((a.flight||a.r).trim())}" target="_blank" rel="noopener">Look It Up on FlightAware ›</a>`:'');
 }
 function planeAt(p){ // carry it forward along its heading since it was last heard
   const t=grounded(p.a)?0:Math.min((Date.now()-p.heard)/1000,30),d=(p.a.gs||0)*.514444*t,h=(p.a.track||0)*Math.PI/180;
@@ -100,18 +100,18 @@ async function pollSky(){
     try{
       const r=await fetch(RELAY,{signal:AbortSignal.timeout(8000)});if(!r.ok)throw new Error(r.status);
       const j=await r.json();if(!Array.isArray(j.ac))throw new Error('unexpected reply');
-      if(planesOn){takePlanes(j.ac);creditSky(j.source);showPlanes(`${planes.size} planes`)}
-    }catch{if(planesOn){creditSky();if([...planes.values()].every(p=>Date.now()-p.heard>60000))takePlanes([]);showPlanes('No plane data')}}
+      if(planesOn){takePlanes(j.ac);creditSky(j.source);showPlanes(`${planes.size} Planes`)}
+    }catch{if(planesOn){creditSky();if([...planes.values()].every(p=>Date.now()-p.heard>60000))takePlanes([]);showPlanes('No Plane Data')}}
     skyBusy=false;
   }
   if(planesOn)skyTimer=setTimeout(pollSky,10000);
 }
 const planeBtn=L.DomUtil.create('button','lock-btn plane-btn');
 const Planes=RELAY&&L.Control.extend({options:{position:'bottomright'},onAdd(){L.DomEvent.disableClickPropagation(planeBtn);return planeBtn}});if(RELAY)map.addControl(new Planes());
-const planeSw=RELAY?switchRow('Planes overhead','Live flights around Washington',planesOn,()=>setPlanes(!planesOn)):planeBtn;
+const planeSw=RELAY?switchRow('Planes Overhead','Live Flights Around Washington',planesOn,()=>setPlanes(!planesOn)):planeBtn;
 function showPlanes(note){
-  planeBtn.innerHTML=`<svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path d="${PLANE_PATHS.jet}" fill="${planesOn?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`+(planesOn&&note?`<span>${note.replace(/ planes$/,'<em> planes</em>')}</span>`:'');
-  planeBtn.title=planeBtn.ariaLabel=planesOn?'Hide planes':'Show planes overhead';planeBtn.setAttribute('aria-pressed',planesOn);planeSw.setAttribute('aria-pressed',planesOn);
+  planeBtn.innerHTML=`<svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path d="${PLANE_PATHS.jet}" fill="${planesOn?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`+(planesOn&&note?`<span>${note.replace(/ Planes$/,'<em> Planes</em>')}</span>`:'');
+  planeBtn.title=planeBtn.ariaLabel=planesOn?'Hide Planes':'Show Planes Overhead';planeBtn.setAttribute('aria-pressed',planesOn);planeSw.setAttribute('aria-pressed',planesOn);
 }
 function setPlanes(on){
   planesOn=on;store.set('planes',on);clearInterval(skyMoves);

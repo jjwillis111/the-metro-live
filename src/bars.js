@@ -1,18 +1,18 @@
 // ── Nightlife: each bar district has its own hanging sign ──
 // [name, lat, lng, first zoom level that names it, emblem, colour number]
 const BARS=[
- ['U Street bars',38.9170,-77.0290,12,'note',0],
- ['14th Street bars',38.9133,-77.0320,13,'martini',1],
- ['Dupont bar row',38.9110,-77.0445,12,'mug',2],
- ['Adams Morgan bars',38.9214,-77.0422,12,'slice',3],
- ['Shaw bars',38.9113,-77.0220,14,'shaker',2],
- ['Chinatown bars',38.8978,-77.0219,13,'lantern',0],
- ['H Street bars',38.9001,-76.9920,12,'tram',1],
- ['Navy Yard bars',38.8748,-77.0045,12,'anchor',2],
- ['Wharf bars',38.8790,-77.0243,12,'sail',1],
+ ['U Street Bars',38.9170,-77.0290,12,'note',0],
+ ['14th Street Bars',38.9133,-77.0320,13,'martini',1],
+ ['Dupont Bar Row',38.9110,-77.0445,12,'mug',2],
+ ['Adams Morgan Bars',38.9214,-77.0422,12,'slice',3],
+ ['Shaw Bars',38.9113,-77.0220,14,'shaker',2],
+ ['Chinatown Bars',38.8978,-77.0219,13,'lantern',0],
+ ['H Street Bars',38.9001,-76.9920,12,'wine',1],
+ ['Navy Yard Bars',38.8748,-77.0045,12,'anchor',2],
+ ['Wharf Bars',38.8790,-77.0243,12,'sail',1],
  ['Barracks Row',38.8815,-76.9951,14,'stein',0],
- ['Georgetown bars',38.9050,-77.0630,12,'flute',3],
- ['Clarendon bars',38.8876,-77.0935,12,'dart',0]];
+ ['Georgetown Bars',38.9050,-77.0630,12,'flute',3],
+ ['Clarendon Bars',38.8876,-77.0935,12,'dart',0]];
 // emblems in a 24 by 24 box: filled shapes, then lines
 const EMBLEM=Object.fromEntries(Object.entries({
   note:['M5 18a3 2.6 0 1 0 6 0a3 2.6 0 1 0-6 0ZM14 16a3 2.6 0 1 0 6 0a3 2.6 0 1 0-6 0ZM9.4 6L20 3.5V7L9.4 9.500Z','M10.2 18V7M19.2 16V5'],
@@ -21,7 +21,6 @@ const EMBLEM=Object.fromEntries(Object.entries({
   slice:['M3 6Q12 1.500 21 6L12 22Z',''],
   shaker:['M7 9H17L15.500 21H8.500ZM8 7Q9 4 10.500 4V2H13.500V4Q15 4 16 7Z',''],
   lantern:['M12 5C4 5 4 18 12 18S20 5 12 5ZM8.500 3H15.500V5H8.500ZM8.500 18H15.500V20H8.500Z','M12 1V3M12 20V23'],
-  tram:['M5 6Q5 4 7 4H17Q19 4 19 6V18H5ZM7 19a1.800 1.800 0 1 0 3.600 0ZM13.400 19a1.800 1.800 0 1 0 3.600 0Z','M9 4L12 1L15 4M3 22H21'],
   wine:['M7 3H17C18 10 15 13 12 13S6 10 7 3Z','M12 13V20M7.500 20.500H16.500'],
   anchor:['M10 4a2 2 0 1 0 4 0a2 2 0 1 0-4 0Z','M12 6V21M7.500 9.500H16.500M4 14Q5 21 12 21Q19 21 20 14'],
   sail:['M13 2Q21 9 20 16H13ZM11 5Q5 10 4 16H11ZM3 18H21L18 22H6Z',''],
