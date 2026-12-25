@@ -129,6 +129,14 @@ function chart(W,H,at,z){
  g.save();g.beginPath();STATELINE.forEach(p=>g.lineTo(...at(...p)));
  g.strokeStyle=modern?MOD.dc:NIGHT?C.soft:C.ink;g.globalAlpha=(modern?.75:.7)*fade;g.lineWidth=1.6;g.setLineDash([10,4,2,4]);g.stroke();g.restore();
 }
+// Which state a point is in: Virginia is the far side of the state line; the District is neither.
+const inRing=(ring,y,x)=>{let c=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++)if(ring[i][0]>y!==ring[j][0]>y&&x<(ring[j][1]-ring[i][1])*(y-ring[i][0])/(ring[j][0]-ring[i][0])+ring[i][1])c=!c;return c};
+let vaRing,dcRing;
+function stateAt(lat,lng){
+ vaRing??=[...STATELINE,[39.35,-80],[37,-80],[37,-76.45]];
+ dcRing??=dcLine().map(p=>[p[0],p[1]]);
+ return inRing(vaRing,lat,lng)?'VIRGINIA':inRing(dcRing,lat,lng)||lat>39.72?'':'MARYLAND';
+}
 // Period lettering, distance scale and compass, placed before secondary names.
 function places(g,at,z,mark,test){
  if(z>=13)return;
@@ -141,24 +149,25 @@ function places(g,at,z,mark,test){
  for(const sign of [...document.querySelectorAll('.title-block,.notice')].filter(e=>e.getClientRects().length)){const r=sign.getBoundingClientRect(),m=map.getContainer().getBoundingClientRect();mark(r.left-m.left+dx,r.top-m.top+dy,r.right-m.left+dx,r.bottom-m.top+dy,2)}
  g.save();g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.strokeStyle=halo;g.fillStyle=ink;
  const put=(t,a,b,w,h)=>{a+=dx;b+=dy;mark(a-w/2,b-h/2,a+w/2,b+h/2,2);g.lineWidth=3;g.strokeText(t,a,b);g.fillText(t,a,b)};
- // airports, at the airfields; one that is off the screen is pointed to from the edge
- for(const [name,short,lat,lng] of [['Dulles Airport','IAD',38.944,-77.456],['BWI Airport','BWI',39.1754,-76.6684]]){
-  let [a,b]=scr(lat,lng);const off=a<24||a>W-24||b<12||b>H-30;
-  if(off){if(z>11.5||short==='IAD')continue}
-  g.font='700 11px sans-serif';
-  const text=off?name+(a>W?' \u2192':''):short,w=g.measureText(text).width+8;
-  if(off){a=Math.min(W-w/2-12,Math.max(w/2+12,a));b=Math.min(H-150,Math.max(phone?110:260,b))}
+ // airports, only ever at the airfields themselves: one that is out of view is simply not drawn
+ for(const [short,lat,lng] of [['IAD',38.944,-77.456],['BWI',39.1754,-76.6684]]){
+  const [a,b]=scr(lat,lng);if(a<14||a>W-14||b<12||b>H-30)continue;
+  // nor half of it, poking out from under the "When to Leave" card
+  const card=document.querySelector('#leave')?.getBoundingClientRect(),m=map.getContainer().getBoundingClientRect();
+  if(card?.width&&a+18>card.left-m.left&&a-18<card.right-m.left&&b+28>card.top-m.top&&b-11<card.bottom-m.top)continue;
+  g.font='700 11px sans-serif';const w=g.measureText(short).width+8;
   g.save();g.translate(a+dx,b+dy);g.beginPath();g.arc(0,0,10,0,7);g.globalAlpha=.92;g.fillStyle=halo;g.fill();g.globalAlpha=1;
   g.strokeStyle=ink;g.lineWidth=1.2;g.stroke();g.fillStyle=ink;
   g.fill(new Path2D('M0 -7L1.5 -5V-1.5L7 2V3.5L1.5 1.8V5L3.2 6.3V7.3L0 6.5L-3.2 7.3V6.3L-1.5 5V1.8L-7 3.5V2L-1.5 -1.5V-5Z'));g.restore();
-  mark(a+dx-11,b+dy-11,a+dx+11,b+dy+11,2);put(text,a,b+19,w,13);
+  mark(a+dx-11,b+dy-11,a+dx+11,b+dy+11,2);put(short,a,b+19,w,13);
  }
- // state names, in the first clear spot
+ // state names, in the first clear spot that is inside that state
  g.letterSpacing=(phone?4:8)+'px';g.font=(phone?'700 13px ':'700 19px ')+(modern?F:'Georgia,serif');g.globalAlpha=.8;
  for(const [name,spots] of [['VIRGINIA',[[38.83,-77.39],[38.9,-77.5],[38.74,-77.36],[38.66,-77.5],[38.97,-77.45],[38.56,-77.42]]],
    ['MARYLAND',[[39.13,-77.0],[39.19,-77.14],[39.11,-76.82],[38.73,-76.86],[39.27,-77.0],[38.62,-76.86]]]]){
   const w=g.measureText(name).width+6,h=phone?18:24;
-  const clear=([a,b])=>a-w/2>18&&a+w/2<W-18&&b>24&&b<H-30&&test(a+dx-w/2,b+dy-h/2,a+dx+w/2,b+dy+h/2)===0;
+  const home=([a,b])=>[[0,0],[-w/2,-h/2],[w/2,-h/2],[-w/2,h/2],[w/2,h/2]].every(([u,v])=>{const c=map.containerPointToLatLng([a+u,b+v]);return stateAt(c.lat,c.lng)===name});
+  const clear=([a,b])=>a-w/2>18&&a+w/2<W-18&&b>24&&b<H-30&&test(a+dx-w/2,b+dy-h/2,a+dx+w/2,b+dy+h/2)===0&&home([a,b]);
   let spot;
   for(let r=0;r<=120&&!spot;r+=12)spot=spots.map(p=>scr(...p)).flatMap(([a,b])=>r?[[a+r,b],[a-r,b],[a,b+r],[a,b-r]]:[[a,b]]).find(clear);
   if(spot)put(name,spot[0],spot[1],w,h);
