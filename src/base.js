@@ -10,6 +10,28 @@ function poolRing(){return [[38.88964,-77.04115],[38.88952,-77.04824],[38.88908,
 // Water is stored as steps in hundred-thousandths of a degree.
 const unpackWater=r=>{let y=0,x=0;const o=[];for(let i=0;i<r.length;i+=2)o.push([(y+=r[i])/1e5,(x+=r[i+1])/1e5]);return o};
 GEO.WATER=GEO.WATER.map(unpackWater);GEO.STREAMS=GEO.STREAMS.map(unpackWater);
+// ── Reagan National, drawn like an airfield on a street map (data: tools/airport.py) ──
+const AIR=(()=>{const a=GEO.AIR,all=k=>a[k].map(unpackWater);return{field:unpackWater(a.field),aprons:all('aprons'),taxi:all('taxi'),buildings:all('buildings'),
+  runways:a.runways.map(([one,two,r])=>({one,two,ends:unpackWater(r)})),gates:a.gates,names:a.names}})();
+function airPath(g,at,rings,shut){g.beginPath();for(const r of rings){r.forEach((c,i)=>{const p=at(...c);i?g.lineTo(...p):g.moveTo(...p)});if(shut)g.closePath()}}
+function drawAirfield(g,z,at,s){ // widths are the real ones in metres, turned into pixels
+  if(z<12)return;const px=m=>m*2**z/121900,o=at(...AIR.field[0]);if(Math.abs(o[0])>6000||Math.abs(o[1])>6000)return;
+  g.save();g.lineJoin='round';g.lineCap='butt';
+  if(z>=13){airPath(g,at,AIR.aprons,true);g.fillStyle=s.apron;g.fill();g.strokeStyle=s.edge;g.lineWidth=.7;g.stroke();
+    airPath(g,at,AIR.taxi);g.lineWidth=Math.max(1,px(23))+1.4;g.stroke();g.strokeStyle=s.apron;g.lineWidth=Math.max(1,px(23));g.stroke();
+    if(z>=15){g.strokeStyle=s.lead;g.lineWidth=1;g.stroke()}}
+  for(const r of AIR.runways){const w=Math.max(2,px(46));airPath(g,at,[r.ends]);g.strokeStyle=s.edge;g.lineWidth=w+1.6;g.stroke();g.strokeStyle=s.runway;g.lineWidth=w;g.stroke();
+    if(z>=13.5){g.strokeStyle=s.paint;g.lineWidth=Math.max(.8,px(2));g.setLineDash([px(36),px(24)]);g.stroke();g.setLineDash([])}}
+  const text=(t,x,y,size,turn=0)=>{g.save();g.translate(x,y);g.rotate(turn);g.font=`700 ${size}px ${s.font}`;g.textAlign='center';g.textBaseline='middle';g.lineWidth=3;g.strokeStyle=s.halo;g.strokeText(t,0,0);g.fillStyle=s.text;g.fillText(t,0,0);g.restore()};
+  if(z>=14)for(const r of AIR.runways){const p=r.ends.map(c=>at(...c)),turn=Math.atan2(p[1][0]-p[0][0],p[0][1]-p[1][1]),d=12,ux=Math.sin(turn),uy=-Math.cos(turn);
+    text(r.one,p[0][0]-ux*d,p[0][1]-uy*d,11,turn);text(r.two,p[1][0]+ux*d,p[1][1]+uy*d,11,turn+Math.PI)}
+  if(z>=13){airPath(g,at,AIR.buildings,true);g.fillStyle=s.building;g.fill();g.strokeStyle=s.wall;g.lineWidth=1;g.stroke()}
+  if(z>=15){const taken=[],size=z>=17?11:9; // a gate's number is left off where it would sit on another
+    for(const[y,x,n]of AIR.gates){const p=at(y,x);g.fillStyle=s.text;g.beginPath();g.arc(...p,z>=16?2.4:1.6,0,7);g.fill();
+      const w=n.length*size*.62;if(z<16||taken.some(q=>Math.abs(q[0]-p[0])<(q[2]+w)/2+1&&Math.abs(q[1]-p[1])<size))continue;taken.push([...p,w]);text(n,p[0],p[1]-8,size)}
+    for(const[y,x,n]of AIR.names){const p=at(y,x);text(n,p[0]+(z<16?36:0),p[1],z>=16?14:11)}} // clear of the rails beside them
+  g.restore();
+}
 function blackBase(){
 // ── Base map: parks, water and large streets, drawn from data in this file ──
 const base=L.canvas({pane:'river',padding:.6});
@@ -27,8 +49,11 @@ function styleRoads(){
 }
 const dc=map.createPane('decor').appendChild(document.createElement('canvas')),dx=dc.getContext('2d');
 map.getPane('decor').style.cssText+='z-index:160;pointer-events:none';
-function drawDecor(W,H,dpr,at){ // the District line
+function drawDecor(W,H,dpr,at){ // the airfield and the District line
   dc.width=W*dpr;dc.height=H*dpr;dc.style.width=W+'px';dc.style.height=H+'px';dx.setTransform(dpr,0,0,dpr,0,0);
+  const z=map.getZoom(),s=NIGHT?{grass:'#10170d',apron:'#1c1c1c',edge:'#3a322c',lead:'#6d5a20',runway:'#3b3b3b',paint:'#cfc9c2',building:'#2e2823',wall:'#6b5a4d',text:'#d8cfc6',halo:'#000'}
+    :{grass:'#1d4038',apron:'#2e3b58',edge:'#60709a',lead:'#b39a4c',runway:'#4d5976',paint:'#e8edf7',building:'#48577a',wall:'#93a2c6',text:'#fbf4e2',halo:'#121a2b'};
+  if(z>=12){airPath(dx,at,[AIR.field],true);dx.globalAlpha=.5;dx.fillStyle=s.grass;dx.fill();dx.globalAlpha=1;drawAirfield(dx,z,at,{...s,font:'system-ui,sans-serif'})}
   dx.strokeStyle=MOD.dc;dx.lineWidth=1.2;dx.setLineDash([2,6]);dx.lineCap='round';dx.beginPath();dcLine().forEach((c,i)=>{const p=at(...c);i?dx.lineTo(...p):dx.moveTo(...p)});dx.stroke();
 }
   return{dc,styleRoads,drawDecor};
@@ -81,6 +106,7 @@ function drawDecor(W,H,dpr,at){
   // blocks first, then every street as an ink line with a paper line laid inside it
   const blocks=path(BLOCKS,true),close=z>=14,sw=close?2.2:Math.max(.7,2.1*k);
   g.fillStyle=C.block;g.fill(blocks);
+  if(z>=12){airPath(g,at,[AIR.field],true);g.fillStyle=C.park;g.fill()}
   const roads=labelsOn.streets?[0,1].map(big=>path(GEO.ROADS.filter(r=>(r[1]||GRAND.test(r[0])||close&&MALL.test(r[0])?1:0)===big&&(big||z>=12&&!close)).flatMap(r=>r[2]))):[],rw=close?6*k**.35:Math.max(1.1,2.6*k**.8);
   if(z>=12){g.strokeStyle=C.ink;g.lineWidth=sw+(close?.7:z>=13?1.1:.5);g.globalAlpha=close?T.outline*.3:z>=13?T.outline:T.outline/2;g.stroke(blocks);g.globalAlpha=1}
   if(z>=12){g.strokeStyle=C.street;g.lineWidth=sw;g.stroke(blocks)}
@@ -96,6 +122,7 @@ function drawDecor(W,H,dpr,at){
   for(let i=z>=12?4:2;i>0;i--){const o=i*(z>=14?5:3.6)+i*i*.5;g.strokeStyle=C.wave;g.globalAlpha=(1.05-i*.2)*T.waves;g.lineWidth=2*o+1;g.stroke(water);g.globalAlpha=1;g.strokeStyle=C.water;g.lineWidth=2*o-1;g.stroke(water)}
   g.restore();
   g.strokeStyle=C.ink;g.lineWidth=1.3;g.stroke(water);
+  drawAirfield(g,z,at,{apron:C.street,edge:C.ink,lead:C.faint,runway:C.ink,paint:C.cream,building:C.red,wall:C.ink,text:C.ink,halo:C.land,font:'Georgia,serif'});
   if(z>=12){ // woods: little round trees, shaded on the right
     const s=z>=15?2.5:z>=14?1.8:z>=13?1:.7;
     for(const[a,b,v]of TREES){if(z<13&&v>.4)continue;const[x,y]=at(a,b);if(x<0||y<0||x>W||y>H)continue;const r=(2+v*1.3)*s;
