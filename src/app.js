@@ -216,21 +216,22 @@ function take(list){ // list: {id,line,ll|(path,d),trip,destCode,destName,cars,d
     const dir=end&&Math.abs(end.d-d)>300?(end.d>d?1:0):end===path.stops.at(-1)?1:end===path.stops[0]?0:(r.trip===2?0:1);
     seen.add(r.id);
     let t=trains.get(r.id);
-    if(!t||t.path!==path||Math.abs(t.shown-d)>3000)t=Object.assign(t||{id:r.id},{shown:d,hist:[],fresh:true});
+    if(!t||t.path!==path||Math.abs(t.shown-d)>3000)t=Object.assign(t||{id:r.id},{shown:d,hist:[],recent:[],fresh:true});
     Object.assign(t,{line:r.line,path,d,dir,dest,destName:dest?.name||r.destName||'',cars:r.cars,desc:r.desc||'',seen:now});
     if(!t.hist.length||t.hist.at(-1)[1]!==d){t.hist.length===1&&t.fresh?(t.hist=[[now,d]],t.fresh=false):t.hist.push([now,d]);movedAt=now}
     while(t.hist.length>2&&now-t.hist[1][0]>60000)t.hist.shift();
+    t.recent.push([now,d]);while(now-t.recent[0][0]>17000)t.recent.shift(); // every look at the feed, for the speed right now
     trains.set(r.id,t);
   }
   for(const[id,t]of trains)if(!seen.has(id)&&now-t.seen>15000){t.marker?.remove();trains.delete(id)}
   refreshView();
 }
-function speedOf(t){
-  const h=t.hist,last=h.at(-1);if(/doors open/i.test(t.desc))return'Stopped';
-  if(h.length<3||last[0]-h[0][0]<30000)return Date.now()-last[0]>45000?'Stopped':'Measuring';
-  if(Date.now()-last[0]>25000)return'Stopped';
-  const mph=Math.round(Math.abs(last[1]-h[0][1])/((last[0]-h[0][0])/1000)*2.237);
-  return mph>75?'Measuring':mph<3?'Stopped':mph+' mph Avg'; // 75 is Metro's top speed, so anything above it is a jump in the feed
+function speedOf(t){ // the speed right now: how far it has come in the last 15 seconds or so
+  if(/doors open/i.test(t.desc))return'Stopped';
+  const first=t.recent[0],last=t.recent.at(-1),secs=first?(last[0]-first[0])/1000:0;
+  if(secs<8)return'Measuring';
+  const mph=Math.round(Math.abs(last[1]-first[1])/secs*2.237);
+  return mph>75?'Measuring':mph<3?'Stopped':mph+' mph'; // 75 is Metro's top speed, so anything above it is a jump in the feed
 }
 function whereIs(t){
   const near=t.path.stops.find(s=>Math.abs(s.d-t.d)<110);
