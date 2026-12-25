@@ -17,11 +17,12 @@ const SOFT={intermittent:'Closing On and Off',local:'Local Traffic Only',partial
 const closedNow=c=>c.src==='permit'?`Event Permit Through ${dayName(c.t1)}`:`${SOFT[c.soft]||'Closed'} ${c.days?'Through':'Until'} ${when(c.t1,c)}`;
 const closesAt=c=>c.src==='permit'?`Event Permit ${dayName(c.t0)}`+(etDay(c.t0)===etDay(c.t1)?'':` to ${dayName(c.t1)}`):`${SOFT[c.soft]||(c.days?'Closed':'Closes')} ${c.days?'From ':''}${dayName(c.t0)==='Today'&&!c.days?'at ':''}${when(c.t0,c)} ${c.days?'Through':'Until'} ${when(c.t1,c)}`;
 const stateOfRoad=c=>live(c)?closedNow(c):closesAt(c);
+const why=c=>c.unnamed?'Special Event (Police Don\'t Say Which)':c.title;
 const noEntry=(size,later)=>`<svg viewBox="0 0 20 20" width="${size}" height="${size}" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="${later?'#fff':'#c9332a'}" stroke="${later?'#c9332a':'#fff'}" stroke-width="1.600"/>${later?'<path d="M10 5v5.500l3.500 2" fill="none" stroke="#c9332a" stroke-width="1.900" stroke-linecap="round"/>':'<rect x="4.500" y="8.200" width="11" height="3.600" rx=".6" fill="#fff"/>'}</svg>`;
 
 function roadHtml(c){
   const row=(k,v)=>`<div class="popup-row"><span>${k}</span><span>${esc(v)}</span></div>`;
-  return`<div class="popup-title">${esc(shortSt(c.street))} ${esc(c.quad)}</div>`+row('Where',stretch(c))+row('Status',stateOfRoad(c))+row('Event',c.title)+
+  return`<div class="popup-title">${esc(shortSt(c.street))} ${esc(c.quad)}</div>`+row('Where',stretch(c))+row('Status',stateOfRoad(c))+row('Why',why(c))+
     (c.src==='permit'?row('Hours','Not Listed'):'')+(c.url?`<a class="popup-link" href="${esc(c.url)}" target="_blank" rel="noopener">Read the Police Notice ›</a>`:'');
 }
 function drawClosed(){
@@ -36,8 +37,8 @@ function drawClosed(){
     shut.addLayer(L.polyline(c.line,{pane:'closed',weight:22,opacity:0}).bindPopup(()=>roadHtml(c),{autoPan:false}));
     // zoomed out, one sign speaks for the whole event
     const k=z>=15.5?c.street+c.line[0]:c.title+c.quad;if(z<12||marked.has(k))continue;marked.add(k);
-    const s=z>=14?20:16;
-    L.marker(c.line[c.line.length>>1],{pane:'closedSigns',alt:`${c.street} ${stateOfRoad(c)}`,icon:L.divIcon({className:'no-entry',iconSize:[s,s],html:noEntry(s,!now)})}).bindPopup(()=>roadHtml(c),{autoPan:false}).addTo(shut);
+    const s=z>=14?20:16,label=z>=15&&!marked.has(c.title)?`<b>${esc(c.unnamed?'Special Event':c.title)}</b>`:'';marked.add(c.title); // each event is named once
+    L.marker(c.line[c.line.length>>1],{pane:'closedSigns',alt:`${c.street} ${stateOfRoad(c)}`,icon:L.divIcon({className:'no-entry',iconSize:[s,s],html:noEntry(s,!now)+label})}).bindPopup(()=>roadHtml(c),{autoPan:false}).addTo(shut);
   }
 }
 
@@ -54,7 +55,7 @@ function pennAve(){ // closed for events more than any other street: its worst c
 function showRoads(){
   drawClosed();
   const stale=Date.now()-closedAt>6*36e5,{now,next}=pennAve(),where=c=>stretch(c)+(c.quad==='NW'?'':' '+c.quad);
-  const line=c=>`<b>${esc(stateOfRoad(c))}</b><small>${esc(where(c))}, ${esc(c.title)}</small>`;
+  const line=c=>`<div class="pa"><b>${esc(stateOfRoad(c))}</b><span>${esc(why(c))}</span><small>${esc(where(c))}</small></div>`;
   const penn=now.length?now.map(line).join(''):next.length?line(next[0]):stale?'<b>Can\'t Check Right Now</b>':'<b>No Closure Listed</b><small>For the Next Two Weeks</small>';
   // the rest, one entry per event and time
   const groups=new Map();
@@ -62,10 +63,10 @@ function showRoads(){
   const rest=[...groups.values()].sort((a,b)=>live(b[0])-live(a[0])||a[0].t0-b[0].t0).slice(0,14);
   roadList.hidden=!roadsOn;
   roadList.innerHTML=`<div class="sd-card penn${now.some(c=>c.src!=='permit')?' shut':''}"><div class="sd-name">Pennsylvania Ave</div>${penn}</div>`+
-    rest.map(g=>`<details class="road"><summary>${noEntry(15,!live(g[0]))}<span>${esc(g[0].title)}<small>${esc(stateOfRoad(g[0]))}</small></span></summary>${g.map(c=>`<button class="f-st" data-c="${closed.indexOf(c)}"${c.line?'':' disabled'}>${esc(shortSt(c.street))} ${esc(c.quad)}, ${esc(stretch(c))}</button>`).join('')}${g[0].url?`<a class="popup-link" href="${esc(g[0].url)}" target="_blank" rel="noopener">Read the Police Notice ›</a>`:''}</details>`).join('')+
+    rest.map(g=>`<details class="road"><summary>${noEntry(15,!live(g[0]))}<span>${esc(why(g[0]))}<small>${esc(stateOfRoad(g[0]))}</small></span></summary>${g.map(c=>`<button class="f-st" data-c="${closed.indexOf(c)}"${c.line?'':' disabled'}>${esc(shortSt(c.street))} ${esc(c.quad)}, ${esc(stretch(c))}</button>`).join('')}${g[0].url?`<a class="popup-link" href="${esc(g[0].url)}" target="_blank" rel="noopener">Read the Police Notice ›</a>`:''}</details>`).join('')+
     `<div class="src">${closedAt?`Checked ${dayName(closedAt)==='Today'?'':dayName(closedAt)+' '}${hourOf(closedAt)}. `:''}From <a href="https://mpdc.dc.gov/newsroom" target="_blank" rel="noopener">DC police notices</a> and DDOT event permits. Sudden closures, and ones by the Park or Capitol Police, may not be listed.</div>`;
   const hot=now.find(c=>c.src!=='permit')||next.find(c=>c.src!=='permit'&&soon(c));
-  roadChip.hidden=!roadsOn||!hot;if(hot)roadChip.textContent=`⛔ Penn Ave ${stateOfRoad(hot)}`;
+  roadChip.hidden=!roadsOn||!hot;if(hot)roadChip.innerHTML=`⛔ Penn Ave ${esc(stateOfRoad(hot))}<small>${esc(why(hot))}</small>`;
 }
 roadList.onclick=e=>{
   const c=closed[e.target.closest('[data-c]')?.dataset.c];if(!c?.line)return;

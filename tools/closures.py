@@ -285,6 +285,30 @@ def each_day(start, end):
     return out
 
 
+SMALL = {'a', 'an', 'and', 'at', 'for', 'in', 'of', 'on', 'or', 'the', 'to', 'with', 'by', 'from', 'x'}
+
+
+def headline(s):
+    if s.upper() == s and len(s) > 12:
+        s = s.lower()
+    w = s.split()
+    return ' '.join(x if i and x.lower() in SMALL else x[:1].upper() + x[1:] for i, x in enumerate(w))
+
+
+def reason(title, intro):
+    """Why the streets are closed, as named by the notice. Its first sentence often says more than its title:
+    'Special Events' can turn out to be 'the Turnstile concert'. None if the police don't say."""
+    vague = re.fullmatch(r'(?i)\W*(special events?( in the district of columbia)?|movie detail|event)\W*', title)
+    if re.search(r'(?i)\bfilming\b', intro):
+        return 'Filming'
+    last = [m.end() for m in DATE.finditer(intro.split(' will ')[0])]
+    m = re.match(r'(?i)[\s,]*(?:the\s+)?(.{4,110}?)\s+(?:will take place|will be (?:held|occurring)|is scheduled)', intro[last[-1] if last else 0:])
+    name = m and re.sub(r'(?i)\s+(set-?up, event,? and breakdown|setup and event)$', '', m[1])
+    if name and not re.match(r'(?i)(an?|there)\s', name):
+        return headline(name)
+    return None if vague else headline(title)
+
+
 def read_advisory(page, title, url, posted, streets):
     out, missed, event, now = [], [], None, None
     for s in lines_of(page):
@@ -352,12 +376,16 @@ def police(streets, pages=2):
         stamp = [d for l in lines[:6] for _, d in dates_in(l, today)]
         posted = stamp[0] if stamp else today
         title = re.sub(r'(?i)^\W*(updated?\W+)?traffic advisory\W*', '', name) or 'Special Event'
+        why = reason(title, lines[0] if lines else '')
         same = Streets.key(title)
         if same in newer:  # replaced by an updated notice
             continue
         if re.search(r'(?i)\bupdate', name):
             newer.add(same)
-        got, bad = read_advisory(page, title, url, posted, streets)
+        got, bad = read_advisory(page, why or 'Special Event', url, posted, streets)
+        if not why:
+            for g in got:
+                g['unnamed'] = 1
         out += got; missed += [{'url': url, 'text': b} for b in bad]
         if os.environ.get('DUMP'):
             DUMPED.append({'url': url, 'name': name, 'posted': str(posted), 'lines': lines[:120], 'got': [{k: v for k, v in g.items() if k not in ('title', 'url')} for g in got], 'missed': bad})
@@ -387,7 +415,7 @@ def permits(streets):
         street = re.sub(r'(\d)(St|Nd|Rd|Th)\b', lambda w: w[1] + w[2].lower(), street)
         blocks = max(1, round((int(m[2]) - int(m[1]) + 1) / 100))
         line = streets.around(streets.key(street), m[4].lower(), (round(a['Latitude'] * 1e5), round(a['Longitude'] * 1e5)), 75 * blocks)
-        rec = {'src': 'permit', 'title': (a['OtherEventType'] or a['EventTypeDescription']).strip(), 'permit': str(a['TrackingNumber']), 'street': street,
+        rec = {'src': 'permit', 'title': headline((a['OtherEventType'] or a['EventTypeDescription']).strip()), 'permit': str(a['TrackingNumber']), 'street': street,
                'block': f'{m[1]} to {m[2]} Block', 'quad': m[4].upper(), 'start': dt.datetime.combine(d0, dt.time(0), ET).isoformat(),
                'end': dt.datetime.combine(d1, dt.time(23, 59), ET).isoformat(), 'days': 1}
         if line:
