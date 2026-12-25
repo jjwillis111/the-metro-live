@@ -88,6 +88,6 @@ function drawDecor(W,H,dpr,at){
     if(T.plane){const[a,b]=at(38.8455,-77.0165),s=Math.min(90,34*k**.7);g.save();g.translate(a,b);g.rotate(.75);paint(g,'plane',0,0,s);g.setLineDash([5,5]);g.strokeStyle=C.ink;g.lineWidth=1.2;g.beginPath();g.moveTo(0,s*.6);g.quadraticCurveTo(-s*.1,s*1.6,-s*.9,s*2.3);g.stroke();g.restore()}}
   g.fillStyle=g.createPattern(grain,'repeat');g.fillRect(0,0,W,H);
 }
-  return{dc,styleRoads,drawDecor};
+  return{dc,styleRoads,drawDecor,compassArt:({rose,atom,star:star8})[T.compass]};
 }
-const{dc,styleRoads,drawDecor}=(LOOK==='modern'?blackBase:paperBase)();
+const{dc,styleRoads,drawDecor,compassArt}=(LOOK==='modern'?blackBase:paperBase)();

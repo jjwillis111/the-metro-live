@@ -31,14 +31,14 @@ function fitUnion(){
   markWatched();
 }
 function drawLabels(){
-  const size=map.getSize(),z=map.getZoom(),px=Math.round(size.x*.35),py=Math.round(size.y*.35),W=size.x+2*px,H=size.y+2*py,dpr=Math.min(devicePixelRatio||1,2);
+  const size=map.getSize(),z=map.getZoom(),px=Math.round(size.x*.35),py=Math.round(size.y*.35),W=size.x+2*px,H=size.y+2*py,dpr=Math.min(devicePixelRatio||1,Math.max(2,Math.min(3,Math.sqrt(8000000/(W*H)))));
   if(!size.x)return;
   unionSize=0;
   lc.width=W*dpr;lc.height=H*dpr;lc.style.width=W+'px';lc.style.height=H+'px';
   const o=map.containerPointToLayerPoint([-px,-py]);L.DomUtil.setPosition(lc,o);L.DomUtil.setPosition(dc,o);
   lx.setTransform(dpr,0,0,dpr,0,0);lx.textBaseline='middle';lx.lineJoin='round';
   const at=(a,b)=>{const p=map.latLngToContainerPoint([a,b]);return[p.x+px,p.y+py]};
-  drawDecor(W,H,dpr,at);
+  drawDecor(W,H,dpr,at);chart(W,H,at,z);
   // occupancy grid: 1 = a Metro line runs here, 2 = taken
   const C=4,gw=Math.ceil(W/C),gh=Math.ceil(H/C),G=new Uint8Array(gw*gh);
   const mark=(x0,y0,x1,y1,v)=>{for(let y=Math.max(0,y0/C|0);y<=Math.min(gh-1,y1/C|0);y++)for(let x=Math.max(0,x0/C|0);x<=Math.min(gw-1,x1/C|0);x++)if(G[y*gw+x]<v)G[y*gw+x]=v};
@@ -65,10 +65,33 @@ function drawLabels(){
     best.lines.forEach((l,i)=>{const lw=lx.measureText(l).width;say(l,!ribbon&&best.al===0?best.a:!ribbon&&best.al===1?best.a+best.w-lw:best.a+(best.w-lw)/2,best.b+fs*1.08*(i+.5),fill,ribbon?0:3.5)});
     return true;
   };
+  marginalia(lx,at,z,mark,test);
   placed={stations:0,sights:0,areas:0,streets:0,bars:0,missed:[]};
   const inside=(x,y)=>x>0&&y>0&&x<W&&y<H;
   const stops=stations.filter(s=>s.lines.some(l=>visible[l])).map(s=>({s,p:at(...s.pos)})).filter(o=>inside(...o.p));
   stops.forEach(({p})=>{const q=z>=14?8:4;mark(p[0]-q,p[1]-q,p[0]+q,p[1]+q,2)});
+  // At regional scale, use small architectural engravings with fine leader lines.
+  if(z<12&&labelsOn.sights){
+    const small=map.getSize().x<600,sz=small?21:34,r=sz*.56;
+    for(const key of (small?['dome','obelisk']:['dome','obelisk','house','temple'])){
+      const s=SIGHTS.find(q=>q[1]===key);if(!s)continue;
+      const [x,y]=at(s[2],s[3]);if(!inside(x,y))continue;
+      const dir={dome:0,obelisk:1.9,house:-1.9,temple:3.14}[key];
+      let spot=null;
+      for(let radius=sz*.8;radius<=sz*3.8&&!spot;radius+=5){
+        for(const d of [0,.2,-.2,.4,-.4,.6,-.6,.8,-.8]){
+          const a=x+radius*Math.cos(dir+d),b=y+radius*Math.sin(dir+d);
+          if(test(a-r,b-r,a+r,b+r)===0){spot=[a,b];break}
+        }
+      }
+      if(!spot)continue;
+      const [a,b]=spot;
+      lx.save();lx.strokeStyle=LOOK==='modern'?'#82caca':C.ink;lx.lineWidth=.8;lx.setLineDash([2,2]);
+      lx.beginPath();lx.moveTo(x,y);lx.lineTo(a,b);lx.stroke();lx.restore();
+      if(BIG[key])paintBig(lx,key,a,b,sz);else paint(lx,key,a,b,sz);
+      mark(a-r,b-r,a+r,b+r,2);placed.sights++;
+    }
+  }
 
   // slide a landmark off station dots and, where there's room, off the tracks
   const settle=(o,r)=>{const[x,y]=o.p;let best=null;for(const k of[0,.35,.7,1.05,1.4])for(let i=0;i<(k?8:1);i++){const t=i*Math.PI/4,a=x+Math.sin(t)*k*r,b=y-Math.cos(t)*k*r,n=test(a-r,b-r,a+r,b+r);if(n>1e8)continue;const cost=n/(r*r/4)*2.2+k*.5;if(!best||cost<best.cost)best={cost,p:[a,b]}}if(best)o.p=best.p;return!!best};
@@ -118,7 +141,7 @@ function drawLabels(){
   sights.filter(o=>!o.done).forEach(sight);
   if(labelsOn.areas){
     const fs=T.area.size(z)*big$;lx.font=T.area.font(fs);lx.letterSpacing=T.area.space;
-    for(const[n0,a,b,m]of AREAS){
+    for(const[n0,a,b,m]of (z<13?[...AREAS,...towns.map(t=>[...t,9])]:AREAS)){
       const n=T.area.up?n0.toUpperCase():n0;if(z<T.areaZoom(n0,m)||z>16)continue;const[x,y]=at(a,b);if(!inside(x,y)||named.some(q=>q[0].startsWith(n0)&&Math.hypot(q[1]-x,q[2]-y)<170))continue;const w=lx.measureText(n).width;
       for(const[dx,dy]of[[0,0],[0,14],[0,-14],[24,0],[-24,0],[22,18],[-22,18],[22,-18],[-22,-18],[0,28],[0,-28],[48,8],[-48,8]]){const u=x+dx-w/2,v=y+dy-fs*.6;if(test(u-3,v-1,u+w+3,v+fs*1.2+1)>6)continue;mark(u-4,v-2,u+w+4,v+fs*1.2+2,2);say(n,u,y+dy,T.area.color);placed.areas++;break}
     }
