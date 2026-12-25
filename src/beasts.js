@@ -1,13 +1,21 @@
 // ── The edges of the map: how far it goes, the regional overview ──
-// The furthest out it zooms is just far enough to fit every line, Ashburn included.
+// Fully zoomed out, downtown sits in the middle of the screen, so the room to move is equal on every side.
+const MIDTOWN=L.latLng(38.895,-77.03);
+// The furthest out it zooms is just far enough to fit every line around that middle. A phone is too narrow
+// for that without shrinking everything, so there Ashburn may sit just off the left edge.
 const REACH=L.latLngBounds(stations.map(s=>s.pos));
+const spanLat=Math.max(REACH.getNorth()-MIDTOWN.lat,MIDTOWN.lat-REACH.getSouth()),spanLng=Math.max(REACH.getEast()-MIDTOWN.lng,MIDTOWN.lng-REACH.getWest());
+const EVENLY=L.latLngBounds([MIDTOWN.lat-spanLat,MIDTOWN.lng-spanLng],[MIDTOWN.lat+spanLat,MIDTOWN.lng+spanLng]);
+let least=11;
+const centre=()=>{if(map.getZoom()<=least&&map.getCenter().distanceTo(MIDTOWN)>50)map.setView(MIDTOWN,least,{animate:false})};
 function fence(){
-  const least=Math.max(9,Math.min(11,map.getBoundsZoom(REACH)));
+  least=Math.max(9,Math.min(11,map.getBoundsZoom(map.getSize().x<600?REACH:EVENLY)));
   map.setMinZoom(least);if(map.getZoom()<least)map.setZoom(least,{animate:false});
+  centre();
 }
 map.options.maxBoundsViscosity=1;
-map.setMaxBounds(L.latLngBounds([38.62,-77.66],[39.28,-76.64]));
-fence();map.on('resize',fence);
+map.setMaxBounds(L.latLngBounds([MIDTOWN.lat-.42,MIDTOWN.lng-.7],[MIDTOWN.lat+.42,MIDTOWN.lng+.7]));
+fence();map.on('resize',fence);map.on('zoomend',()=>setTimeout(centre));
 
 // Regional survey. Project once onto a local Mercator plane, then scale and
 // translate the cached paths with the map. The live Metro layers stay above it.
@@ -121,11 +129,14 @@ function places(g,at,z,mark,test){
  // the label canvas is larger than the screen, so work in screen points and shift when drawing
  const ref=at(39,-77),c=map.latLngToContainerPoint([39,-77]),dx=ref[0]-c.x,dy=ref[1]-c.y;
  const scr=(lat,lng)=>{const q=map.latLngToContainerPoint([lat,lng]);return[q.x,q.y]};
+ // nothing is printed under the title sign in the corner
+ const sign=[...document.querySelectorAll('.title-block')].find(e=>e.getClientRects().length);
+ if(sign){const r=sign.getBoundingClientRect(),m=map.getContainer().getBoundingClientRect();mark(r.left-m.left+dx,r.top-m.top+dy,r.right-m.left+dx,r.bottom-m.top+dy,2)}
  g.save();g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.strokeStyle=halo;g.fillStyle=ink;
  const put=(t,a,b,w,h)=>{a+=dx;b+=dy;mark(a-w/2,b-h/2,a+w/2,b+h/2,2);g.lineWidth=3;g.strokeText(t,a,b);g.fillText(t,a,b)};
  // airports, at the airfields; one that is off the screen is pointed to from the edge
  for(const [name,short,lat,lng] of [['Dulles Airport','IAD',38.944,-77.456],['BWI Airport','BWI',39.1754,-76.6684]]){
-  let [a,b]=scr(lat,lng);const off=a<0||a>W||b<0||b>H;
+  let [a,b]=scr(lat,lng);const off=a<24||a>W-24||b<12||b>H-30;
   if(off){if(z>11.5||short==='IAD')continue}
   g.font='700 11px sans-serif';
   const text=off?name+(a>W?' \u2192':''):short,w=g.measureText(text).width+8;
@@ -207,9 +218,16 @@ function marginalia(g,at,z,mark,test){
  }
  g.restore();
 }
-// A small key to the six lines, shown while the whole region is in view.
-const lineKey=document.createElement('div');lineKey.className='line-key';
-lineKey.innerHTML=Object.values(LINES).map(l=>`<span><i style="background:${l.line}"></i>${l.name.replace(' Line','')}</span>`).join('');
-map.getContainer().append(lineKey);
-const showKey=()=>{lineKey.style.display=map.getZoom()<=11.5?'':'none'};
-map.on('zoomend',showKey);showKey();
+
+// Details for a plane, boat or train. On a phone, or whenever the bubble would run off the screen, they
+// open as a card across the bottom, where all of it can be read without moving the map.
+function dockPopup(popup){
+  const el=popup.getElement();if(!el||!popup.isOpen())return;
+  const m=map.getContainer(),box=m.getBoundingClientRect(),r=el.firstChild.getBoundingClientRect();
+  const out=r.left<box.left+4||r.right>box.right-4||r.top<box.top+4||r.bottom>box.bottom-4;
+  if(!el.classList.contains('docked')&&!(innerWidth<=760||innerHeight<=620||out))return;
+  el.classList.add('docked');if(el.parentNode!==m)m.append(el);
+  document.body.classList.add('sheet-open');
+}
+map.on('popupopen',e=>{e.popup.getElement()?.classList.remove('docked');dockPopup(e.popup);requestAnimationFrame(()=>dockPopup(e.popup))});
+map.on('popupclose',()=>document.body.classList.remove('sheet-open'));

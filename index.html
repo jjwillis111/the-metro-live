@@ -891,7 +891,9 @@ html.survey .plate{box-shadow:inset 0 0 150px #4a2c1599,inset 0 0 30px #4a2c1566
 html.fifties .plate{border:9px solid var(--cream);box-shadow:inset 0 0 0 2px #2b8f96,inset 0 0 0 5px var(--cream),inset 0 0 0 7px #e2513d;}html.fifties.night .plate{border-color:#000;}
 html.pictorial .t-pictorial,html.survey .t-survey,html.fifties .t-fifties{display:block;position:fixed;left:26px;bottom:26px;width:236px;height:auto;pointer-events:none;z-index:890;}
 html.survey .t-survey{width:300px;}html.fifties .t-fifties{width:256px;}
-@media(max-width:760px),(max-height:620px){html .title-block.title-block.title-block{display:none;}}
+/* the title sign stays in the corner on phones and short windows too, only smaller */
+@media(max-height:620px){html .title-block.title-block.title-block{width:190px;left:14px;bottom:22px;}}
+@media(max-width:760px){html .title-block.title-block.title-block{width:136px;left:10px;bottom:38px;}html.survey .title-block.title-block.title-block{width:164px;}}
 
 /* ── The leave card, drawn to match each map ── */
 html.modern .leave{padding-top:17px;overflow:visible;}
@@ -968,9 +970,15 @@ html .leaflet-control-attribution.leaflet-control-attribution{font-size:9px!impo
 }
 .print.night{filter:brightness(0) invert(62%) sepia(.55) saturate(1.6)}
 .print.dim{filter:brightness(.72)}
-.line-key{position:absolute;right:70px;bottom:36px;z-index:650;display:flex;gap:11px;padding:6px 10px;font-size:12px;line-height:1.2;background:var(--surf);color:var(--txt);border:1px solid var(--ink,#3a2f45);border-radius:6px;pointer-events:none;white-space:nowrap}
-.line-key i{display:inline-block;width:14px;height:5px;margin-right:4px;vertical-align:middle;border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
-@media(max-width:600px){.line-key{right:auto;left:8px;bottom:42px;display:grid;grid-template-columns:repeat(3,auto);gap:4px 9px;font-size:11px;padding:5px 8px}}
+.leaflet-popup.docked{transform:none!important;left:8px!important;right:8px;bottom:10px!important;top:auto!important;width:auto!important;margin:0 auto!important;max-width:420px;z-index:1000;}
+.leaflet-popup.docked .leaflet-popup-content-wrapper{width:100%;box-sizing:border-box;}
+.leaflet-popup.docked .leaflet-popup-content{width:auto!important;max-height:46vh;overflow-y:auto;}
+.leaflet-popup.docked .leaflet-popup-tip-container{display:none;}
+.leaflet-popup.docked .leaflet-popup-close-button{width:40px;height:40px;font-size:24px!important;line-height:38px!important;}
+body.sheet-open .title-block,body.sheet-open .notice,body.sheet-open .leaflet-bottom{visibility:hidden;}
+@media(max-width:600px){html .leave .lv-out,html .leave .lv-form{max-height:calc(100dvh - var(--hdr) - 190px);overscroll-behavior:contain;}html .leave.picking .lv-form,html .leave.picking .lv-out{max-height:0;}}
+/* close in, a phone needs the whole screen for the map */
+@media(max-width:760px){html body.near .title-block.title-block.title-block{display:none;}}
 </style>
 </head>
 <body>
@@ -1676,7 +1684,7 @@ function showLock(){
   document.querySelectorAll('#viewPicks button').forEach(b=>b.disabled=on);
 }
 lockBtn.onclick=()=>setLock(!locked);
-const VIEWS={Downtown:[[38.8800,-77.0530],[38.9060,-77.0030]],City:[[38.8450,-77.1000],[38.9500,-76.9500]],'All lines':[[38.7500,-77.4950],[39.1250,-76.8400]]};
+const VIEWS={Downtown:[[38.8800,-77.0530],[38.9060,-77.0030]],City:[[38.8450,-77.1000],[38.9500,-76.9500]],'All lines':[[38.6650,-77.4950],[39.1250,-76.5650]]};
 for(const k in VIEWS){const b=document.createElement('button');b.className='small-btn';b.textContent=k;b.onclick=()=>{
   const wide=innerWidth>760,o={paddingTopLeft:[wide?150:0,0],paddingBottomRight:[wide&&panelIsOpen()?300:0,0]},c=L.latLngBounds(VIEWS[k]);
   if(k==='Downtown'){const z=Math.max(14,map.getBoundsZoom(c,false,L.point(o.paddingTopLeft[0]+o.paddingBottomRight[0],0)));map.setView(map.unproject(map.project(c.getCenter(),z).add([(o.paddingBottomRight[0]-o.paddingTopLeft[0])/2,0]),z),z)}else map.fitBounds(c,o);
@@ -2639,15 +2647,23 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollShips(
 setBoats(boatsOn);
 
 // ── The edges of the map: how far it goes, the regional overview ──
-// The furthest out it zooms is just far enough to fit every line, Ashburn included.
+// Fully zoomed out, downtown sits in the middle of the screen, so the room to move is equal on every side.
+const MIDTOWN=L.latLng(38.895,-77.03);
+// The furthest out it zooms is just far enough to fit every line around that middle. A phone is too narrow
+// for that without shrinking everything, so there Ashburn may sit just off the left edge.
 const REACH=L.latLngBounds(stations.map(s=>s.pos));
+const spanLat=Math.max(REACH.getNorth()-MIDTOWN.lat,MIDTOWN.lat-REACH.getSouth()),spanLng=Math.max(REACH.getEast()-MIDTOWN.lng,MIDTOWN.lng-REACH.getWest());
+const EVENLY=L.latLngBounds([MIDTOWN.lat-spanLat,MIDTOWN.lng-spanLng],[MIDTOWN.lat+spanLat,MIDTOWN.lng+spanLng]);
+let least=11;
+const centre=()=>{if(map.getZoom()<=least&&map.getCenter().distanceTo(MIDTOWN)>50)map.setView(MIDTOWN,least,{animate:false})};
 function fence(){
-  const least=Math.max(9,Math.min(11,map.getBoundsZoom(REACH)));
+  least=Math.max(9,Math.min(11,map.getBoundsZoom(map.getSize().x<600?REACH:EVENLY)));
   map.setMinZoom(least);if(map.getZoom()<least)map.setZoom(least,{animate:false});
+  centre();
 }
 map.options.maxBoundsViscosity=1;
-map.setMaxBounds(L.latLngBounds([38.62,-77.66],[39.28,-76.64]));
-fence();map.on('resize',fence);
+map.setMaxBounds(L.latLngBounds([MIDTOWN.lat-.42,MIDTOWN.lng-.7],[MIDTOWN.lat+.42,MIDTOWN.lng+.7]));
+fence();map.on('resize',fence);map.on('zoomend',()=>setTimeout(centre));
 
 // Regional survey. Project once onto a local Mercator plane, then scale and
 // translate the cached paths with the map. The live Metro layers stay above it.
@@ -2761,11 +2777,14 @@ function places(g,at,z,mark,test){
  // the label canvas is larger than the screen, so work in screen points and shift when drawing
  const ref=at(39,-77),c=map.latLngToContainerPoint([39,-77]),dx=ref[0]-c.x,dy=ref[1]-c.y;
  const scr=(lat,lng)=>{const q=map.latLngToContainerPoint([lat,lng]);return[q.x,q.y]};
+ // nothing is printed under the title sign in the corner
+ const sign=[...document.querySelectorAll('.title-block')].find(e=>e.getClientRects().length);
+ if(sign){const r=sign.getBoundingClientRect(),m=map.getContainer().getBoundingClientRect();mark(r.left-m.left+dx,r.top-m.top+dy,r.right-m.left+dx,r.bottom-m.top+dy,2)}
  g.save();g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.strokeStyle=halo;g.fillStyle=ink;
  const put=(t,a,b,w,h)=>{a+=dx;b+=dy;mark(a-w/2,b-h/2,a+w/2,b+h/2,2);g.lineWidth=3;g.strokeText(t,a,b);g.fillText(t,a,b)};
  // airports, at the airfields; one that is off the screen is pointed to from the edge
  for(const [name,short,lat,lng] of [['Dulles Airport','IAD',38.944,-77.456],['BWI Airport','BWI',39.1754,-76.6684]]){
-  let [a,b]=scr(lat,lng);const off=a<0||a>W||b<0||b>H;
+  let [a,b]=scr(lat,lng);const off=a<24||a>W-24||b<12||b>H-30;
   if(off){if(z>11.5||short==='IAD')continue}
   g.font='700 11px sans-serif';
   const text=off?name+(a>W?' \u2192':''):short,w=g.measureText(text).width+8;
@@ -2847,12 +2866,19 @@ function marginalia(g,at,z,mark,test){
  }
  g.restore();
 }
-// A small key to the six lines, shown while the whole region is in view.
-const lineKey=document.createElement('div');lineKey.className='line-key';
-lineKey.innerHTML=Object.values(LINES).map(l=>`<span><i style="background:${l.line}"></i>${l.name.replace(' Line','')}</span>`).join('');
-map.getContainer().append(lineKey);
-const showKey=()=>{lineKey.style.display=map.getZoom()<=11.5?'':'none'};
-map.on('zoomend',showKey);showKey();
+
+// Details for a plane, boat or train. On a phone, or whenever the bubble would run off the screen, they
+// open as a card across the bottom, where all of it can be read without moving the map.
+function dockPopup(popup){
+  const el=popup.getElement();if(!el||!popup.isOpen())return;
+  const m=map.getContainer(),box=m.getBoundingClientRect(),r=el.firstChild.getBoundingClientRect();
+  const out=r.left<box.left+4||r.right>box.right-4||r.top<box.top+4||r.bottom>box.bottom-4;
+  if(!el.classList.contains('docked')&&!(innerWidth<=760||innerHeight<=620||out))return;
+  el.classList.add('docked');if(el.parentNode!==m)m.append(el);
+  document.body.classList.add('sheet-open');
+}
+map.on('popupopen',e=>{e.popup.getElement()?.classList.remove('docked');dockPopup(e.popup);requestAnimationFrame(()=>dockPopup(e.popup))});
+map.on('popupclose',()=>document.body.classList.remove('sheet-open'));
 
 
 // ── Start ─────────────────────────────────────────────────────────

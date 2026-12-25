@@ -68,7 +68,9 @@ html.survey .plate{box-shadow:inset 0 0 150px #4a2c1599,inset 0 0 30px #4a2c1566
 html.fifties .plate{border:9px solid var(--cream);box-shadow:inset 0 0 0 2px #2b8f96,inset 0 0 0 5px var(--cream),inset 0 0 0 7px #e2513d;}html.fifties.night .plate{border-color:#000;}
 html.pictorial .t-pictorial,html.survey .t-survey,html.fifties .t-fifties{display:block;position:fixed;left:26px;bottom:26px;width:236px;height:auto;pointer-events:none;z-index:890;}
 html.survey .t-survey{width:300px;}html.fifties .t-fifties{width:256px;}
-@media(max-width:760px),(max-height:620px){html .title-block.title-block.title-block{display:none;}}
+/* the title sign stays in the corner on phones and short windows too, only smaller */
+@media(max-height:620px){html .title-block.title-block.title-block{width:190px;left:14px;bottom:22px;}}
+@media(max-width:760px){html .title-block.title-block.title-block{width:136px;left:10px;bottom:38px;}html.survey .title-block.title-block.title-block{width:164px;}}
 
 /* ── The leave card, drawn to match each map ── */
 html.modern .leave{padding-top:17px;overflow:visible;}
@@ -145,6 +147,12 @@ html .leaflet-control-attribution.leaflet-control-attribution{font-size:9px!impo
 }
 .print.night{filter:brightness(0) invert(62%) sepia(.55) saturate(1.6)}
 .print.dim{filter:brightness(.72)}
-.line-key{position:absolute;right:70px;bottom:36px;z-index:650;display:flex;gap:11px;padding:6px 10px;font-size:12px;line-height:1.2;background:var(--surf);color:var(--txt);border:1px solid var(--ink,#3a2f45);border-radius:6px;pointer-events:none;white-space:nowrap}
-.line-key i{display:inline-block;width:14px;height:5px;margin-right:4px;vertical-align:middle;border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
-@media(max-width:600px){.line-key{right:auto;left:8px;bottom:42px;display:grid;grid-template-columns:repeat(3,auto);gap:4px 9px;font-size:11px;padding:5px 8px}}
+.leaflet-popup.docked{transform:none!important;left:8px!important;right:8px;bottom:10px!important;top:auto!important;width:auto!important;margin:0 auto!important;max-width:420px;z-index:1000;}
+.leaflet-popup.docked .leaflet-popup-content-wrapper{width:100%;box-sizing:border-box;}
+.leaflet-popup.docked .leaflet-popup-content{width:auto!important;max-height:46vh;overflow-y:auto;}
+.leaflet-popup.docked .leaflet-popup-tip-container{display:none;}
+.leaflet-popup.docked .leaflet-popup-close-button{width:40px;height:40px;font-size:24px!important;line-height:38px!important;}
+body.sheet-open .title-block,body.sheet-open .notice,body.sheet-open .leaflet-bottom{visibility:hidden;}
+@media(max-width:600px){html .leave .lv-out,html .leave .lv-form{max-height:calc(100dvh - var(--hdr) - 190px);overscroll-behavior:contain;}html .leave.picking .lv-form,html .leave.picking .lv-out{max-height:0;}}
+/* close in, a phone needs the whole screen for the map */
+@media(max-width:760px){html body.near .title-block.title-block.title-block{display:none;}}
