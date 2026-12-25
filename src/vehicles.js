@@ -22,7 +22,9 @@ const PLANE_ART={
     airliner:[['body','M50 4Q57 8 56 24V40L96 46V54L56 56L54 76L74 80V86H26V80L46 76L44 56L4 54V46L44 40V24Q43 8 50 4Z'],['wing','M22 36h7v12h-7ZM34 34h7v12h-7ZM59 34h7v12h-7ZM71 36h7v12h-7Z'],['','M19 35H32M31 33H44M56 33H69M68 35H81'],['beak','M24 74h6v18h-6ZM47 74h6v18h-6ZM70 74h6v18h-6Z'],['glass','M45 12h10v5H45Z']],
     heavy:[['body','M50 3Q57 9 57 24V36L92 70V78L57 60V76L72 88V93L50 86L28 93V88L43 76V60L8 78V70L43 36V24Q43 9 50 3Z'],['wing','M24 52q4-6 8 0v16h-8ZM68 52q4-6 8 0v16h-8Z'],['beak','M45 8h10v6H45Z']],
     copter:[['glass',oval(50,34,17)],['body','M38 46H62V60H38Z'],['','M46 60V88M54 60V88M46 66L54 74L46 82M36 88H64M32 30V60M68 30V60M8 10L92 62'],['wing',oval(50,36,5)]]}};
-const planeArt=a=>PLANE_ART[LOOK][a.category==='A7'?'copter':a.category==='A5'?'heavy':a.category==='A1'||a.category==='B1'||a.category==='B4'?'light':'airliner'];
+// many helicopters send no category, so the type code is checked too (the Park Police fly Bell 412s)
+const isCopter=a=>a.category==='A7'||/^(H47|H53|H60|H64|H160|H500|EC20|EC30|EC35|EC45|EC55|EC75|AS50|AS55|AS65|A109|A119|A139|A169|A189|B06|B212|B407|B412|B427|B429|B430|B505|R22|R44|R66|S76|S92|UH1|MD52|MD60|EXPL|BK17|V22)$/.test(a.t||'');
+const planeArt=a=>PLANE_ART[LOOK][isCopter(a)?'copter':a.category==='A5'?'heavy':a.category==='A1'||a.category==='B1'||a.category==='B4'?'light':'airliner'];
 const night=NIGHT||LOOK==='modern';
 const PLANE_INK={
   modern:{line:'#10151c',body:'#f4f6fa',wing:'#cdd4de',ink:'#3a4350'},

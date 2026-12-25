@@ -12,7 +12,7 @@ const wanted=a=>{const ll=[a.lat,a.lon];return metres(CORE,ll)<31000&&(!grounded
 map.createPane('planes').style.zIndex=660;
 const PLANE_PATHS={ // the button's little jet
   jet:'M16 1.500Q18.200 3.500 18.200 9V12L30 19V21.500L18.200 18V24.500L22 27.500V29.500L16 28L10 29.500V27.500L13.800 24.500V18L2 21.500V19L13.800 12V9Q13.800 3.500 16 1.500Z'};
-const planeSize=a=>({A1:22,A2:27,A4:38,A5:44,A7:29}[a.category]||34)*(map.getZoom()<12?.8:1)*(grounded(a)?.65:1);
+const planeSize=a=>(isCopter(a)?29:{A1:22,A2:27,A4:38,A5:44}[a.category]||34)*(map.getZoom()<12?.8:1)*(grounded(a)?.65:1);
 // Where a flight is from and going: the usual route for its flight number, from the open (CC0) list
 // that Virtual Radar Server users keep. Private, police and military flights aren't in it.
 const ROUTE_DATA='https://raw.githubusercontent.com/vradarserver/standing-data/main/',tables=new Map();
@@ -77,7 +77,7 @@ function planeAt(p){ // carry it forward along its heading since it was last hea
 function takePlanes(list){
   const seen=new Set();
   for(const a of list){
-    if(!a.hex||!Number.isFinite(a.lat)||!Number.isFinite(a.lon)||a.seen_pos>(grounded(a)?60:30)||/^C/.test(a.category||'')||!wanted(a))continue;
+    if(!a.hex||!Number.isFinite(a.lat)||!Number.isFinite(a.lon)||a.seen_pos>(grounded(a)?60:90)||/^C/.test(a.category||'')||!wanted(a))continue;
     seen.add(a.hex);let p=planes.get(a.hex);const fresh=!p;if(fresh)planes.set(a.hex,p={});
     p.a=a;p.heard=Date.now()-(a.seen_pos||0)*1000;
     if(fresh)p.marker=L.marker(planeAt(p),{pane:'planes',icon:planeIcon(p),alt:'Plane'}).bindPopup(()=>planeHtml(p),{autoPan:false}).addTo(map);
