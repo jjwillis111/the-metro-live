@@ -51,8 +51,7 @@ function drawLabels(){
   for(const el of document.querySelectorAll('.title,#leave,.view-picks,.lock-btn,.leaflet-control-zoom')){const b=el.getBoundingClientRect();if(b.width&&b.width<mr.width*.7)mark(b.left-mr.left+px,b.top-mr.top+py,b.right-mr.left+px,b.bottom-mr.top+py,2)}
   const say=(t,x,y,fill,halo=3.5)=>{lx.lineWidth=halo||.01;lx.strokeStyle=T.halo;lx.strokeText(t,x,y);lx.fillStyle=fill;lx.fillText(t,x,y)};
   const wrap=t=>{if(t.length<11)return[t];const cut=[...t.matchAll(/[ -]/g)].map(m=>m.index+1).sort((a,b)=>Math.abs(a-t.length/2)-Math.abs(b-t.length/2))[0];return cut?[t.slice(0,cut).trim(),t.slice(cut).trim()]:[t]};
-  // names stay off the Reflecting Pool, so it shows between the memorials; the memorials themselves don't move for it
-  const pool=z>=13&&[...at(38.88964,-77.0480),...at(38.88908,-77.0414)];
+  let pool=null; // the Reflecting Pool's box on screen; nothing is laid over it
   // try the text beside a point in several positions and keep the clearest one
   const beside=(name,x,y,r,fs,fill,maxLine,ribbon,far,under)=>{
     let best=null;
@@ -79,16 +78,29 @@ function drawLabels(){
   const settle=(o,r)=>{const[x,y]=o.p;let best=null;for(const k of[0,.35,.7,1.05,1.4])for(let i=0;i<(k?8:1);i++){const t=i*Math.PI/4,a=x+Math.sin(t)*k*r,b=y-Math.cos(t)*k*r,n=test(a-r,b-r,a+r,b+r);if(n>1e8)continue;const cost=n/(r*r/4)*2.2+k*.5;if(!best||cost<best.cost)best={cost,p:[a,b]}}if(best)o.p=best.p;return!!best};
   const near=z>=14,big$=labelsOn.large?1.22:1,sights=labelsOn.sights?SIGHTS.filter(s=>z>=T.sightZoom(s)).map(s=>({s,p:at(s[2],s[3])})).filter(o=>inside(...o.p)):[];
   if(near)sights.sort((a,b)=>landmarkSize(b.s,z)-landmarkSize(a.s,z));
-  const big=o=>near?landmarkSize(o.s,z):farSize(o.s,z),sight=o=>{
+  const big=o=>o.fit||(near?landmarkSize(o.s,z):farSize(o.s,z)),sight=o=>{
     const icon=big(o),r=icon/2;let[x,y]=o.p;o.done=true;if(near&&!o.held&&!settle(o,r*.92))return;[x,y]=o.p;if(!o.held&&test(x-r,y-r,x+r,y+r)>1e8)return;
     const fs=T.sight.size(z)*big$*(near&&icon>60?1.12:1);lx.font=T.sight.font(fs);
-    if(!beside(o.s[0],x,y,r+(near?1:T.ribbon?9:5),fs,T.sight.color,o.held?1e6:26,T.ribbon,o.pinned||o.held&&o.s[0]==='Washington Monument',near)&&!o.held)return;
+    if(o.fit){ // the WWII Memorial's room is tight: its name goes straight beneath it, on two lines
+      const ls=['WWII','Memorial'],w=Math.max(...ls.map(t=>lx.measureText(t).width)),h=ls.length*fs*1.08,top=y+r-1;
+      if(T.ribbon)drawRibbon(lx,x-w/2,top,w,h);
+      ls.forEach((t,i)=>say(t,x-lx.measureText(t).width/2,top+fs*1.08*(i+.5),T.sight.color,T.ribbon?0:3.5));mark(x-w/2,top,x+w/2,top+h,2)}
+    else if(!beside(o.s[0],x,y,r+(near?1:T.ribbon?9:5),fs,T.sight.color,o.held?1e6:26,T.ribbon,o.pinned||o.held&&o.s[0]==='Washington Monument',near)&&!o.held)return;
     mark(x-r,y-r,x+r,y+r,2);placed.sights++;
     if(o.pinned)unionSize=icon;
     BIG[o.s[1]]&&(icon>=30||!ART[o.s[1]])?paintBig(lx,o.s[1],x,y,icon):paint(lx,ART[o.s[1]]?o.s[1]:'museum',x,y,icon);
   };
   // the best-known sights hold their spot before any station name is placed
-  const hold=()=>{for(const o of sights)if(near?TOP.has(o.s[0]):T.sightZoom(o.s)<=12){const r=big(o)/2; // further out they may step aside to stay on the map
+  // the Reflecting Pool stays wholly in view: the memorials at its ends stand just clear of it
+  if(z>=14){const[x0,y0]=at(38.88964,-77.04824),[x1,y1]=at(38.88908,-77.04111);pool=[x0,y0,x1,y1];mark(...pool,2);
+    for(const o of sights){const r=big(o)/2+3;
+      if(o.s[0]==='Lincoln Memorial'){o.p=[Math.min(o.p[0],x0-r),o.p[1]];o.clear=true}
+      if(o.s[0]==='WWII Memorial'){ // drawn no wider than the room between the pool and the Monument
+        const mon=SIGHTS.find(q=>q[0]==='Washington Monument'),size=Math.min(big(o),Math.max(40,at(mon[2],mon[3])[0]-x1-landmarkSize(mon,z)*.22));
+        o.fit=size;o.p=[Math.max(o.p[0],x1+size/2+3),o.p[1]];o.clear=true}}}
+  const hold=()=>{for(const o of sights)if(o.clear){const r=big(o)/2;mark(o.p[0]-r*.92,o.p[1]-r*.92,o.p[0]+r*.92,o.p[1]+r*.92,2);o.held=true
+      if(o.fit){const f=T.sight.size(z)*big$;mark(o.p[0]-f*2.8,o.p[1]+r-1,o.p[0]+f*2.8,o.p[1]+r+f*2.3,2)}} // and keep its name's place
+    else if(near?TOP.has(o.s[0]):T.sightZoom(o.s)<=12){const r=big(o)/2; // further out they may step aside to stay on the map
     // Union Station never steps aside: it stands over its Metro stop, so the Red Line runs behind it to the doors
     const pinned=o.pinned=o.s[0]==='Union Station';if(pinned){const p=at(38.89772,-77.00674);o.p=[p[0],p[1]-r*.3]}
     if(pinned||settle(o,r*.92)){mark(o.p[0]-r*.92,o.p[1]-r*.92,o.p[0]+r*.92,o.p[1]+r*.92,2);o.held=true}}};

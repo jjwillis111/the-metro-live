@@ -2,21 +2,28 @@
 // Potomac it runs along the Virginia shore, not down the middle of the river.
 // Pairs are ten-thousandths of a degree north of 38 and east of -77.
 function dcLine(){return '9344 -1198,9339 -1190,9321 -1175,9282 -1160,9274 -1149,9247 -1127,9216 -1085,9200 -1068,9176 -1056,9161 -1043,9147 -1036,9133 -1035,9127 -1030,9111 -1007,9076 -966,9034 -881,9023 -828,9025 -792,9011 -734,9012 -706,9003 -687,8992 -676,8981 -676,8972 -672,8945 -660,8937 -652,8911 -645,8903 -638,8896 -644,8885 -642,8840 -609,8807 -590,8803 -579,8803 -553,8797 -541,8789 -538,8790 -535,8766 -515,8739 -517,8716 -502,8713 -492,8720 -465,8724 -462,8730 -465,8740 -464,8749 -472,8756 -458,8731 -424,8712 -405,8697 -395,8667 -380,8651 -377,8643 -379,8637 -404,8637 -425,8634 -428,8632 -417,8624 -404,8627 -399,8632 -398,8633 -381,8613 -376,8611 -368,8598 -354,8577 -342,8550 -328,8523 -323,8501 -322,8501 -320,8445 -331,8428 -339,8401 -346,8394 -368,8393 -389,8395 -418,8398 -430,8406 -434,8402 -439,8402 -447,8412 -461,8413 -479,8406 -475,8405 -464,8401 -459,8399 -465,8385 -454,8361 -451,8358 -456,8358 -451,8335 -442,8332 -445,8334 -438,8315 -433,8311 -427,8315 -419,8333 -426,8337 -419,8321 -391,8302 -378,8246 -388,8236 -401,8234 -411,8221 -407,8215 -396,8207 -400,8200 -397,8193 -388,8189 -391,8156 -381,8148 -361,8006 -392,7916 -390,8929 909,9960 -410,9344 -1198'.split(',').map(p=>{const[a,b]=p.split(' ');return[38+a/1e4,-77+b/1e4]})}
+<<<<<<< Updated upstream
 // The ten mile square of 1791, which took in Alexandria and Arlington until 1846. The 1801 map shows it.
 const DIAMOND=[[38.9960,-77.0410],[38.8929,-76.9092],[38.7903,-77.0406],[38.8932,-77.1723]];
 // The Lincoln Memorial Reflecting Pool, outline from DC GIS ("Waterbodies - 2023"), drawn as water on every map.
 const POOL=[[38.88964,-77.04115],[38.88952,-77.04824],[38.88908,-77.04824],[38.88917,-77.04168],[38.88915,-77.04116],[38.88918,-77.04111],[38.88962,-77.04112]];
 GEO.WATER.push(POOL);
+=======
+// The Lincoln Memorial Reflecting Pool, outline from DC GIS ("Waterbodies - 2023"). It is ordinary
+// map water, filled and edged like the rest, from the zoom where it is wide enough not to be a sliver.
+function poolRing(){return [[38.88964,-77.04115],[38.88952,-77.04824],[38.88908,-77.04824],[38.88917,-77.04168],[38.88915,-77.04116],[38.88918,-77.04111],[38.88962,-77.04112]]}
+>>>>>>> Stashed changes
 function blackBase(){
 // ── Base map: parks, water and large streets, drawn from data in this file ──
 const base=L.canvas({pane:'river',padding:.6});
 if(MOD.dcFill)L.polygon(dcLine(),{renderer:base,stroke:false,fillColor:MOD.dcFill,fillOpacity:1,interactive:false}).addTo(map);
 L.polygon(GEO.PARKS,{renderer:base,stroke:false,fillColor:MOD.park,fillOpacity:1,interactive:false}).addTo(map);
 L.polygon(GEO.WATER,{renderer:base,stroke:false,fillColor:MOD.water,fillOpacity:1,fillRule:'evenodd',interactive:false}).addTo(map);
-L.polygon(POOL,{renderer:base,color:NIGHT?'#a89a80':'#d9cfb6',weight:1.5,fillColor:NIGHT?'#2c5064':MOD.water,fillOpacity:1,interactive:false}).addTo(map);
 const roadSets=[r=>r[1],r=>!r[1]&&GRAND.test(r[0]),r=>!r[1]&&!GRAND.test(r[0])&&MALL.test(r[0]),r=>!r[1]&&!GRAND.test(r[0])&&!MALL.test(r[0])].map((f,i)=>({least:[0,12,14,16][i],layer:L.polyline(GEO.ROADS.filter(f).flatMap(r=>r[2]),{renderer:base,color:MOD.road[i],weight:1,smoothFactor:1.2,interactive:false})}));
+const poolLayer=L.polygon(poolRing(),{renderer:base,stroke:false,fillColor:MOD.water,fillOpacity:1,interactive:false});
 function styleRoads(){
   const z=map.getZoom(),w=z<11?.6:z<12?.8:z<13?1:z<14?1.7:z<15?3.4:5;
+  z>=14?poolLayer.addTo(map):poolLayer.remove();
   roadSets.forEach(({least,layer},i)=>{labelsOn.streets&&z>=least?layer.addTo(map):layer.remove();layer.setStyle({weight:i?w:w*1.3})});
 }
 const dc=map.createPane('decor').appendChild(document.createElement('canvas')),dx=dc.getContext('2d');
@@ -69,7 +76,7 @@ function drawDecor(W,H,dpr,at){
   g.lineJoin=g.lineCap='round';g.fillStyle=C.land;g.fillRect(0,0,W,H);
   const near=q=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const p of q){a=Math.min(a,p[0]);b=Math.min(b,p[1]);c=Math.max(c,p[0]);d=Math.max(d,p[1])}return c>-20&&d>-20&&a<W+20&&b<H+20};
   const path=(rings,shut)=>{const p=new Path2D();for(const r of rings){const q=r.map(c=>at(...c));if(!near(q))continue;q.forEach((c,i)=>i?p.lineTo(...c):p.moveTo(...c));if(shut)p.closePath()}return p};
-  const parks=path(GEO.PARKS.flat(),true),water=path(GEO.WATER,true);
+  const parks=path(GEO.PARKS.flat(),true),water=path(z>=14?[...GEO.WATER,poolRing()]:GEO.WATER,true);
   // blocks first, then every street as an ink line with a paper line laid inside it
   const blocks=path(BLOCKS,true),close=z>=14,sw=close?2.2:Math.max(.7,2.1*k);
   g.fillStyle=C.block;g.fill(blocks);
@@ -86,11 +93,6 @@ function drawDecor(W,H,dpr,at){
   for(let i=z>=12?4:2;i>0;i--){const o=i*(z>=14?5:3.6)+i*i*.5;g.strokeStyle=C.wave;g.globalAlpha=(1.05-i*.2)*T.waves;g.lineWidth=2*o+1;g.stroke(water);g.globalAlpha=1;g.strokeStyle=C.water;g.lineWidth=2*o-1;g.stroke(water)}
   g.restore();
   g.strokeStyle=C.ink;g.lineWidth=1.3;g.stroke(water);
-  if(z>=13){ // the Reflecting Pool's stone edge
-    const rim=path([POOL],true),w=z>=15?3:2;
-    // sepia water is paper-coloured, too pale for so narrow a pool, so it gets a tint
-    if(LOOK==='survey'){g.globalAlpha=.3;g.fillStyle=C.ink;g.fill(rim);g.globalAlpha=1}
-    g.strokeStyle=C.ink;g.lineWidth=w+2;g.stroke(rim);g.strokeStyle=NIGHT?C.soft:C.cream;g.lineWidth=w;g.stroke(rim)}
   if(z>=12){ // woods: little round trees, shaded on the right
     const s=z>=15?2.5:z>=14?1.8:z>=13?1:.7;
     for(const[a,b,v]of TREES){if(z<13&&v>.4)continue;const[x,y]=at(a,b);if(x<0||y<0||x>W||y>H)continue;const r=(2+v*1.3)*s;
