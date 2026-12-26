@@ -154,8 +154,8 @@ function drawTrains(){
       const long=Math.hypot(p[0]-q[0],p[1]-q[1]),sprite=shade(dark?color:null,Math.round(long),w),pad=w*1.5;
       tx.save();tx.translate(q[0]+(dark?0:w*.12),q[1]+(dark?0:w*.24));tx.rotate(Math.atan2(p[1]-q[1],p[0]-q[0]));
       tx.drawImage(sprite,-pad,-pad,Math.round(long)+pad*2,pad*2);
-      if(t.halt>0&&!puffs){ // light from the open doors falls on the platform, warming and dimming slowly
-        tx.globalAlpha=seen*soft(t.halt)*(calm?.85:.8+.2*Math.sin(performance.now()/900));
+      if(t.open>0&&!puffs){ // light from the open doors falls on the platform, warming and dimming slowly
+        tx.globalAlpha=seen*soft(t.open)*(calm?.85:.8+.2*Math.sin(performance.now()/900));
         tx.drawImage(shade(dark||LOOK==='modern'?'#ffd27a':'#f7a21b',Math.round(long),w),-pad,-pad,Math.round(long)+pad*2,pad*2);
       }
       tx.restore();
@@ -175,7 +175,7 @@ function drawTrains(){
         tx.fillStyle='#fffbe0';tx.beginPath();tx.arc(l/2-w*.09,w*.17,w*.11,0,7);tx.fill()}
       if(c.tail){tx.fillStyle='#ff4d4d';tx.beginPath();tx.arc(-l/2+w*.08,w*.17,w*.09,0,7);tx.fill()}
     });
-      if(t.halt>0)doors(l,w,-w*.36,w*.3,t.halt);
+      if(t.open>0)doors(l,w,-w*.36,w*.3,t.open);
     });
   }
   // line letters, so nobody has to tell the lines apart by color alone

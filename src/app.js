@@ -258,6 +258,7 @@ function take(list){ // list: {id,line,ll|(path,d),trip,destCode,destName,cars,d
     }
     // which way it is really going beats what the destination sign suggests
     const then=t.path===path&&t.hist[0],gone=then?d-then[1]:0,way=Math.abs(gone)>400&&Math.abs(gone)<3000?(gone>0?1:0):dir;
+    if(!t.since||Math.abs(t.d-d)>5)t.since=now; // when the feed last had it somewhere else
     Object.assign(t,{line:r.line,path,d,dir:way,dest,destName:dest?.name||r.destName||'',cars:r.cars,desc:r.desc||'',seen:now});
     if(!t.hist.length||t.hist.at(-1)[1]!==d){t.hist.length===1&&t.fresh?(t.hist=[[now,d]],t.fresh=false):t.hist.push([now,d]);movedAt=now}
     while(t.hist.length>2&&now-t.hist[1][0]>60000)t.hist.shift();
@@ -274,8 +275,14 @@ function speedOf(t){ // the speed right now: how far it has come in the last 15 
   const mph=Math.round(Math.abs(last[1]-first[1])/secs*2.237);
   return mph>75?'Measuring':mph<3?'Stopped':mph+' mph'; // 75 is Metro's top speed, so anything above it is a jump in the feed
 }
-// doors open at a platform, on a feed that is still moving, and the drawing has arrived too
-const atStation=t=>/doors open/i.test(t.desc)&&Date.now()-movedAt<120000&&Math.abs(t.shown-t.d)<150&&t.path.stops.some(s=>Math.abs(s.d-t.d)<150);
+// Standing at a platform or held on the line, on a feed that is still moving. The feed says "doors open" for only the
+// middle of a stop, so a train that hasn't moved for a few seconds beside a platform counts as stopped there too.
+// Between stations the feed often goes quiet for 10 or 15 seconds under a moving train, so that takes longer to believe.
+const atPlatform=t=>t.path.stops.some(s=>Math.abs(s.d-t.d)<60); // the feed puts a train with its doors open within about 12 m
+function standing(t){
+  const now=Date.now();if(now-movedAt>120000||Math.abs(t.shown-t.d)>150)return false;
+  return atPlatform(t)?/doors open/i.test(t.desc)||now-t.since>6000:now-t.since>20000;
+}
 function whereIs(t){
   const near=t.path.stops.find(s=>Math.abs(s.d-t.d)<110);
   if(near)return`At ${near.st.name}${/doors open/i.test(t.desc)?', Doors Open':''}`;
@@ -312,11 +319,11 @@ function moveTrains(force){ // a steady run to the latest reported spot, never p
     t.show=ease(t.show||0,visible[t.line]?1:0,s/.7);
     if(!t.marker||!visible[t.line])continue;
     let gap=t.d-t.shown;
-    // Everything a train does eases in and out of these: how far its doors are open or its steam is up, how hard
-    // it is running, and how brightly it is lit for an alert. It opens up once it has rolled to a stop,
+    // Everything a train does eases in and out of these: how far its steam is up (halt) and, at a platform, its doors
+    // are open (open), how hard it is running, and how brightly it is lit for an alert. It opens up once it has rolled to a stop,
     // and shuts its doors before it pulls away.
-    const at=atStation(t)&&(Math.abs(gap)<4||gap*(t.dir?1:-1)<0||t.halt>0),lit=alerts[t.id]?.cls;
-    t.halt=ease(t.halt||0,at?1:0,s/1.2);t.run=ease(t.run||0,t.moving?1:0,s/1.1);
+    const at=standing(t)&&(Math.abs(gap)<4||gap*(t.dir?1:-1)<0||t.halt>0),lit=alerts[t.id]?.cls;
+    t.halt=ease(t.halt||0,at?1:0,s/1.2);t.open=ease(t.open||0,at&&atPlatform(t)?1:0,s/1.2);t.run=ease(t.run||0,t.moving?1:0,s/1.1);
     if(lit)t.lit=lit;t.glow=ease(t.glow||0,lit?1:0,s/.8);
     if((at||t.halt>.04)&&Math.abs(gap)<600){t.sp=0;t.moving=false;if(force)place(t);continue}
     if(Math.abs(gap)<1){t.sp=0;t.moving=false;if(!force)continue}

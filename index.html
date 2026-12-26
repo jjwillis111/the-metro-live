@@ -726,6 +726,7 @@ h1 .t{color:var(--accent);}
 /* Stations */
 .stop-hit{width:20px;height:20px;display:flex;align-items:center;justify-content:center;cursor:pointer;}
 .stop-hit.at-landmark .stop-dot{display:none;}
+.stop-hit.under-landmark{position:relative;}.stop-hit.under-landmark .stop-dot{position:absolute;left:50%;bottom:0;translate:-50% 50%;}
 .stop-dot{width:9px;height:9px;border-radius:50%;background:#000;border:2px solid #f5ecd7;transition:transform .15s;}
 .stop-dot.xfer{width:14px;height:14px;border-width:3px;border-color:#fff;}
 .stop-hit:hover .stop-dot{transform:scale(1.6);border-color:#fff;}
@@ -1387,7 +1388,7 @@ function steam(each,l,w,color,ring,beat,z,t){
       tx.beginPath();tx.moveTo(l*.47,w*.15);tx.lineTo(l*.58,w*.15);tx.stroke();
     }
   }));
-  each(c=>{if(!c.nose)return; // standing at the platform: steam rises from the stack and hisses out by the wheels
+  each(c=>{if(!c.nose)return; // standing still: steam rises from the stack and hisses out by the wheels
     const blow=(x,y,r,a)=>puff(x,y,r,a,NIGHT?'rgba(215,205,185,.7)':'rgb(255,252,242)','rgba(51,36,26,.55)');
     for(let i=0;i<3;i++){const[f,a]=puffOf(t,'blow',i,3,.5,soft(t.halt||0)),k=a*Math.min(1,f*7)*(1-f*f);
       blow(l*.27+Math.sin(i*2.1)*w*.12*f,-w*.8-f*w*.85,w*(.15+f*.3),k);
@@ -1411,7 +1412,7 @@ function streamliner(each,l,w,color,ring,beat,z,t){
     tx.fillStyle=t.line==='SV'&&!t.dir?'#ffe9a8':'#2b343c';const a=-l/2+(c.tail?w*.5:w*.12),b=l/2-(c.nose?w*.85:w*.12);tx.beginPath();tx.roundRect(a,-w*.31,b-a,w*.19,w*.09);tx.fill();
     if(c.nose){tx.fillStyle='#d8f2ff';tx.beginPath();tx.moveTo(l/2-w*.68,-w*.3);tx.lineTo(l/2-w*.36,-w*.24);tx.lineTo(l/2-w*.2,-w*.08);tx.lineTo(l/2-w*.68,-w*.08);tx.fill();tx.fillStyle='#ffe58a';tx.beginPath();tx.arc(l/2+w*.02,w*.08,w*.1,0,7);tx.fill()}
   });
-    if(t.halt>0)doors(l,w,-w*.34,w*.28,t.halt);
+    if(t.open>0)doors(l,w,-w*.34,w*.28,t.open);
   });
 }
 
@@ -1662,6 +1663,7 @@ function take(list){ // list: {id,line,ll|(path,d),trip,destCode,destName,cars,d
     }
     // which way it is really going beats what the destination sign suggests
     const then=t.path===path&&t.hist[0],gone=then?d-then[1]:0,way=Math.abs(gone)>400&&Math.abs(gone)<3000?(gone>0?1:0):dir;
+    if(!t.since||Math.abs(t.d-d)>5)t.since=now; // when the feed last had it somewhere else
     Object.assign(t,{line:r.line,path,d,dir:way,dest,destName:dest?.name||r.destName||'',cars:r.cars,desc:r.desc||'',seen:now});
     if(!t.hist.length||t.hist.at(-1)[1]!==d){t.hist.length===1&&t.fresh?(t.hist=[[now,d]],t.fresh=false):t.hist.push([now,d]);movedAt=now}
     while(t.hist.length>2&&now-t.hist[1][0]>60000)t.hist.shift();
@@ -1678,8 +1680,14 @@ function speedOf(t){ // the speed right now: how far it has come in the last 15 
   const mph=Math.round(Math.abs(last[1]-first[1])/secs*2.237);
   return mph>75?'Measuring':mph<3?'Stopped':mph+' mph'; // 75 is Metro's top speed, so anything above it is a jump in the feed
 }
-// doors open at a platform, on a feed that is still moving, and the drawing has arrived too
-const atStation=t=>/doors open/i.test(t.desc)&&Date.now()-movedAt<120000&&Math.abs(t.shown-t.d)<150&&t.path.stops.some(s=>Math.abs(s.d-t.d)<150);
+// Standing at a platform or held on the line, on a feed that is still moving. The feed says "doors open" for only the
+// middle of a stop, so a train that hasn't moved for a few seconds beside a platform counts as stopped there too.
+// Between stations the feed often goes quiet for 10 or 15 seconds under a moving train, so that takes longer to believe.
+const atPlatform=t=>t.path.stops.some(s=>Math.abs(s.d-t.d)<60); // the feed puts a train with its doors open within about 12 m
+function standing(t){
+  const now=Date.now();if(now-movedAt>120000||Math.abs(t.shown-t.d)>150)return false;
+  return atPlatform(t)?/doors open/i.test(t.desc)||now-t.since>6000:now-t.since>20000;
+}
 function whereIs(t){
   const near=t.path.stops.find(s=>Math.abs(s.d-t.d)<110);
   if(near)return`At ${near.st.name}${/doors open/i.test(t.desc)?', Doors Open':''}`;
@@ -1716,11 +1724,11 @@ function moveTrains(force){ // a steady run to the latest reported spot, never p
     t.show=ease(t.show||0,visible[t.line]?1:0,s/.7);
     if(!t.marker||!visible[t.line])continue;
     let gap=t.d-t.shown;
-    // Everything a train does eases in and out of these: how far its doors are open or its steam is up, how hard
-    // it is running, and how brightly it is lit for an alert. It opens up once it has rolled to a stop,
+    // Everything a train does eases in and out of these: how far its steam is up (halt) and, at a platform, its doors
+    // are open (open), how hard it is running, and how brightly it is lit for an alert. It opens up once it has rolled to a stop,
     // and shuts its doors before it pulls away.
-    const at=atStation(t)&&(Math.abs(gap)<4||gap*(t.dir?1:-1)<0||t.halt>0),lit=alerts[t.id]?.cls;
-    t.halt=ease(t.halt||0,at?1:0,s/1.2);t.run=ease(t.run||0,t.moving?1:0,s/1.1);
+    const at=standing(t)&&(Math.abs(gap)<4||gap*(t.dir?1:-1)<0||t.halt>0),lit=alerts[t.id]?.cls;
+    t.halt=ease(t.halt||0,at?1:0,s/1.2);t.open=ease(t.open||0,at&&atPlatform(t)?1:0,s/1.2);t.run=ease(t.run||0,t.moving?1:0,s/1.1);
     if(lit)t.lit=lit;t.glow=ease(t.glow||0,lit?1:0,s/.8);
     if((at||t.halt>.04)&&Math.abs(gap)<600){t.sp=0;t.moving=false;if(force)place(t);continue}
     if(Math.abs(gap)<1){t.sp=0;t.moving=false;if(!force)continue}
@@ -2293,8 +2301,8 @@ function drawTrains(){
       const long=Math.hypot(p[0]-q[0],p[1]-q[1]),sprite=shade(dark?color:null,Math.round(long),w),pad=w*1.5;
       tx.save();tx.translate(q[0]+(dark?0:w*.12),q[1]+(dark?0:w*.24));tx.rotate(Math.atan2(p[1]-q[1],p[0]-q[0]));
       tx.drawImage(sprite,-pad,-pad,Math.round(long)+pad*2,pad*2);
-      if(t.halt>0&&!puffs){ // light from the open doors falls on the platform, warming and dimming slowly
-        tx.globalAlpha=seen*soft(t.halt)*(calm?.85:.8+.2*Math.sin(performance.now()/900));
+      if(t.open>0&&!puffs){ // light from the open doors falls on the platform, warming and dimming slowly
+        tx.globalAlpha=seen*soft(t.open)*(calm?.85:.8+.2*Math.sin(performance.now()/900));
         tx.drawImage(shade(dark||LOOK==='modern'?'#ffd27a':'#f7a21b',Math.round(long),w),-pad,-pad,Math.round(long)+pad*2,pad*2);
       }
       tx.restore();
@@ -2314,7 +2322,7 @@ function drawTrains(){
         tx.fillStyle='#fffbe0';tx.beginPath();tx.arc(l/2-w*.09,w*.17,w*.11,0,7);tx.fill()}
       if(c.tail){tx.fillStyle='#ff4d4d';tx.beginPath();tx.arc(-l/2+w*.08,w*.17,w*.09,0,7);tx.fill()}
     });
-      if(t.halt>0)doors(l,w,-w*.36,w*.3,t.halt);
+      if(t.open>0)doors(l,w,-w*.36,w*.3,t.open);
     });
   }
   // line letters, so nobody has to tell the lines apart by color alone
@@ -2797,13 +2805,14 @@ function drawLabels(){
   step();
 }
 let placed={};
-// Where the Union Station building is drawn it is the stop: no dot, and tapping anywhere on it gives the times
-let unionSize=0,unionShown=0;
+// Close up, the Union Station building is the stop: no dot. Further out it stands just above its dot, like any other
+// stop on the line. Either way, tapping anywhere on the building gives the times.
+let unionSize=0,unionOver=false,unionShown='';
 function fitUnion(){
-  if(unionSize===unionShown)return;unionShown=unionSize;
+  const now=unionSize+','+unionOver;if(now===unionShown)return;unionShown=now;
   const s=stations.find(s=>s.name==='Union Station'),w=Math.round(unionSize)||20,h=Math.round(unionSize*.82)||20;
-  s.marker.setIcon(L.divIcon({className:'',iconSize:[w,h],iconAnchor:[w/2,unionSize?Math.round(h/2+unionSize*.11):h/2],
-    html:`<div class="stop-hit${unionSize?' at-landmark':''}" style="width:${w}px;height:${h}px"><div class="stop-dot"></div></div>`}));
+  s.marker.setIcon(L.divIcon({className:'',iconSize:[w,h],iconAnchor:[w/2,unionOver?h:unionSize?Math.round(h/2+unionSize*.11):h/2],
+    html:`<div class="stop-hit${unionOver?' under-landmark':unionSize?' at-landmark':''}" style="width:${w}px;height:${h}px"><div class="stop-dot"></div></div>`}));
   markWatched();
 }
 var edgesReady; // set once everything the labels draw from has loaded; a remembered view can ask sooner
@@ -2812,7 +2821,7 @@ function* labelling(){
   if(!edgesReady)return;
   const size=map.getSize(),z=map.getZoom(),px=Math.round(size.x*.35),py=Math.round(size.y*.35),W=size.x+2*px,H=size.y+2*py,dpr=Math.min(devicePixelRatio||1,Math.max(2,Math.min(3,Math.sqrt(8000000/(W*H)))));
   if(!size.x)return;
-  unionSize=0;
+  unionSize=0;unionOver=false;
   spare.width=W*dpr;spare.height=H*dpr;
   const o=map.containerPointToLayerPoint([-px,-py]),corner=map.containerPointToLatLng([-px,-py]);
   lx.setTransform(dpr,0,0,dpr,0,0);lx.textBaseline='middle';lx.lineJoin='round';
@@ -2868,7 +2877,7 @@ function* labelling(){
       ls.forEach((t,i)=>say(t,x-lx.measureText(t).width/2,top+fs*1.08*(i+.5),T.sight.color,T.ribbon?0:3.5));mark(x-w/2,top,x+w/2,top+h,2)}
     else if(!beside(o.s[0],x,y,r+(near?1:T.ribbon?9:5),fs,T.sight.color,o.held?1e6:26,T.ribbon,o.pinned||o.held&&o.s[0]==='Washington Monument',near)&&!o.held)return;
     mark(x-r,y-r,x+r,y+r,2);placed.sights++;
-    if(o.pinned)unionSize=icon;
+    if(o.pinned){unionSize=icon;unionOver=!near}
     BIG[o.s[1]]&&(icon>=30||!ART[o.s[1]])?paintBig(lx,o.s[1],x,y,icon):paint(lx,ART[o.s[1]]?o.s[1]:'museum',x,y,icon);
   };
   // the best-known sights hold their spot before any station name is placed
@@ -2882,8 +2891,10 @@ function* labelling(){
   const hold=()=>{for(const o of sights)if(o.clear){const r=big(o)/2;mark(o.p[0]-r*.92,o.p[1]-r*.92,o.p[0]+r*.92,o.p[1]+r*.92,2);o.held=true
       if(o.fit){const f=T.sight.size(z)*big$;mark(o.p[0]-f*2.8,o.p[1]+r-1,o.p[0]+f*2.8,o.p[1]+r+f*2.3,2)}} // and keep its name's place
     else if(near?TOP.has(o.s[0]):T.sightZoom(o.s)<=12){const r=big(o)/2; // further out they may step aside to stay on the map
-    // Union Station never steps aside: it stands over its Metro stop, so the Red Line runs behind it to the doors
-    const pinned=o.pinned=o.s[0]==='Union Station'&&z>=13; // further out the stop keeps its dot and the building stands beside itif(pinned){const p=at(38.89772,-77.00674);o.p=[p[0],p[1]-r*.3]}
+    // Union Station never steps aside: it stands over its Metro stop, so the Red Line runs behind it to the doors.
+    // Before the close-up it stands on top of the stop's dot, and further out still it may step aside.
+    const pinned=o.pinned=o.s[0]==='Union Station'&&z>=13;
+    if(pinned){const p=at(38.89772,-77.00674);o.p=[p[0],p[1]-(near?r*.3:r*.72+8)]}
     if(pinned||settle(o,r*.92)){mark(o.p[0]-r*.92,o.p[1]-r*.92,o.p[0]+r*.92,o.p[1]+r*.92,2);o.held=true}}};
   const named=[];
   if(T.waters&&z>=14){const[x,y]=at(38.8848,-77.0385);mark(x-60,y-11,x+60,y+11,2)}
