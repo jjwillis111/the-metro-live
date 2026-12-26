@@ -2166,9 +2166,9 @@ const WK_PACE=80,WK_IN=2,WK_OUT=1; // metres a minute (3 mph); minutes from a st
 const wkKey=p=>Math.round((p[0]-39)*1e5)*1e6+Math.round((p[1]+77)*1e5);
 function wkAdd(k,parts){
   const list=[];wkEdges.set(k,list);
-  parts.forEach((str,steps)=>{for(const s of str?str.split(' '):[]){
+  parts.forEach((str,kind)=>{for(const s of str?str.split(' '):[]){
     const pts=unpackLine(s,GEO.WALK.q);let len=0;for(let i=1;i<pts.length;i++)len+=metres(pts[i-1],pts[i]);
-    const e={a:wkKey(pts[0]),b:wkKey(pts.at(-1)),pts,len,cost:len*(steps?1.5:1),box:span(pts)};list.push(e);
+    const e={a:wkKey(pts[0]),b:wkKey(pts.at(-1)),pts,len,back:kind===2,cost:len*[1,1.5,1.4][kind],box:span(pts)};list.push(e);
     for(const[n,p]of[[e.a,pts[0]],[e.b,pts.at(-1)]]){wkAt.set(n,p);(wkAdj.get(n)||wkAdj.set(n,[]).get(n)).push(e)}
   }});
 }
@@ -2182,7 +2182,9 @@ function wkLoad(points){ // every square around and between these points
   }
   return Promise.all(ask);
 }
-// the nearest few places to step onto the network from a point
+// Where to step onto the paths from a point: the nearest way, and any other hardly farther (a pavement beside its
+// street). Never a way farther off, or the walk would cut across whatever lies between, yards and houses included.
+// An alley or parking aisle counts as twice as far as it is, so a walk starts from the street where there is one.
 function wkSnap(p){
   const kx=86640,ky=110990,hits=[],[ci,cj]=wkCell(...p);
   for(let i=ci-1;i<=ci+1;i++)for(let j=cj-1;j<=cj+1;j++)for(const e of wkEdges.get(i+'_'+j)||[]){
@@ -2196,7 +2198,9 @@ function wkSnap(p){
     }
     if(best&&best.d<250)hits.push(best);
   }
-  return hits.sort((a,b)=>a.d-b.d).slice(0,4);
+  const far=h=>h.d*(h.e.back?2:1)+(h.e.back?4:0);
+  hits.sort((a,b)=>far(a)-far(b));
+  return hits.filter(h=>far(h)<=far(hits[0])+10).slice(0,4);
 }
 // shortest walk from one point to each of several places, each with one or more doors: [{m, path}] or null
 function wkRoute(from,places){
@@ -2214,6 +2218,7 @@ function wkRoute(from,places){
     for(const e of wkAdj.get(n)||[])push(e.a===n?e.b:e.a,d+e.cost,{e,n});
   }
   const lead=(h,end)=>end===h.e.b?[h.at,...h.e.pts.slice(h.n)]:[h.at,...h.e.pts.slice(0,h.n).reverse()]; // from the snapped spot to that end of its edge
+  const long=p=>p.reduce((s,q,i)=>i?s+metres(p[i-1],q):0,0),out=(path)=>({m:long(path),path});
   return places.map((doors,i)=>{
     let best=null;
     for(const g of goals[i]){
@@ -2221,10 +2226,10 @@ function wkRoute(from,places){
       for(const s of starts)if(s.e===g.h.e){const m=(s.d+g.h.d)*1.2+Math.abs(s.from-g.h.from);if(!best||m<best.m)best={m,g,same:s}}
     }
     if(!best)return null;
-    if(best.same)return{m:best.m,path:[from,best.same.at,best.g.h.at,best.g.door]};
+    if(best.same)return out([from,best.same.at,best.g.h.at,best.g.door]);
     let n=best.n,via=prev.get(n);const mid=[];
     while(via.e){mid.unshift(...(via.e.a===via.n?via.e.pts:[...via.e.pts].reverse()));n=via.n;via=prev.get(n)}
-    return{m:best.m,path:[from,...lead(via.h,n),...mid,...lead(best.g.h,best.n).reverse(),best.g.door]};
+    return out([from,...lead(via.h,n),...mid,...lead(best.g.h,best.n).reverse(),best.g.door]);
   });
 }
 // Walks from a point: to the nearer stations' doors, and to another point. Answers at once with what is known;

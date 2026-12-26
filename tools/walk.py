@@ -13,7 +13,7 @@ def get():
     s3=fs.S3FileSystem(anonymous=True,region='us-west-2',proxy_options=os.environ.get('HTTPS_PROXY'),tls_ca_file_path=os.path.expanduser('~/.ccr/ca-bundle.crt'))
     f=(pc.field('bbox','xmin')<E)&(pc.field('bbox','xmax')>W)&(pc.field('bbox','ymin')<N)&(pc.field('bbox','ymax')>S)&(pc.field('subtype')=='road')
     d=ds.dataset('overturemaps-us-west-2/release/2026-12-16.0/theme=transportation/type=segment/',filesystem=s3,format='parquet')
-    pq.write_table(d.to_table(columns=['geometry','class','access_restrictions','connectors'],filter=f),SEG)
+    pq.write_table(d.to_table(columns=['geometry','class','subclass','access_restrictions','connectors'],filter=f),SEG)
     urllib.request.urlretrieve('https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Transportation_Rail_Bus_WebMercator/MapServer/111/query?where=1%3D1&outFields=NAME&outSR=4326&f=geojson',ENT)
 if sys.argv[1:]==['get']:get();sys.exit()
 Q=1e-5;DS,DW=.01,.013
@@ -55,7 +55,8 @@ def barred(rules):
         if modes and 'foot' in modes and r['access_type'] in('allowed','designated'):return False
         if r['access_type']=='denied' and not any(w.get(k) for k in w if k!='mode') and (not modes or 'foot' in modes):shut=True
     return shut
-tiles=collections.defaultdict(lambda:[[],[]]);n=0;edges=[]
+BACK={'alley','parking_aisle','driveway','drive_through'} # ways behind and between buildings: used, but not as short cuts
+tiles=collections.defaultdict(lambda:[[],[],[]]);n=0;edges=[]
 t=pq.read_table(SEG)
 for batch in t.to_batches(20000):
     for r in batch.to_pylist():
@@ -76,7 +77,7 @@ for batch in t.to_batches(20000):
             if pts[0]==pts[-1] and len(pts)<3:continue
             k=cell(39+pts[0][0]*Q,-77+pts[0][1]*Q)
             if k not in near:continue
-            edges.append((k,r['class']=='steps',pts))
+            edges.append((k,1 if r['class']=='steps' else 2 if r['subclass'] in BACK else 0,pts))
 # drop scraps that join nothing (a path round a courtyard), so a walk never starts out stranded on one
 up={}
 def top(x):
@@ -89,6 +90,6 @@ for k,st,pts in edges:
 big=size.most_common(5);print('largest joined pieces',[c for _,c in big],'of',len(edges),'edges')
 shutil.rmtree('walk',ignore_errors=True);os.mkdir('walk')
 for (i,j),v in tiles.items():
-    json.dump([' '.join(v[0]),' '.join(v[1])],open(f'walk/{i}_{j}.json','w'),separators=(',',':'))
+    json.dump([' '.join(x) for x in v],open(f'walk/{i}_{j}.json','w'),separators=(',',':'))
 json.dump({'s':S,'w':W,'ds':DS,'dw':DW,'q':Q,'keys':sorted(f'{i}_{j}' for i,j in tiles)},open('data/walk.json','w'),separators=(',',':'))
 print(n,'edges in',len(tiles),'squares')
