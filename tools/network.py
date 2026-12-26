@@ -152,3 +152,33 @@ for l in sorted(parts(linemerge(unary_union(decks))),key=lambda l:-l.length):
     metro.append(s);print('metro bridge',round(s.length),'m, over water',round(sum(p.length for p in wet)),[round(v,4) for v in(s.centroid.y/KY+38.9,s.centroid.x/KX-77)])
 json.dump({'q':Q,'metro':[enc([grid(c) for c in s.simplify(1).coords]) for s in metro],'net':out},open('data/network.json','w'),separators=(',',':'))
 print(len(out),os.path.getsize('data/network.json'),sorted(stat.items()))
+# ── side streets: every other street, in squares that the modern map fetches only up close (streets/) ──
+TS,TW=.04,.05 # one square, in degrees of latitude and longitude
+side=collections.defaultdict(list)
+for r in pq.read_table(SEG,filters=[('subtype','=','road'),('class','in',['motorway','trunk','primary','secondary','tertiary','residential','unclassified','living_street'])]).to_pylist():
+    if r['subclass']=='link':continue
+    g=shapely.from_wkb(r['geometry']);g=LineString([xy(y,x) for x,y in g.coords])
+    if not g.intersects(BOX):continue
+    n=called(r)
+    if r['class'] not in('residential','unclassified','living_street') and rank(r,n,g) is not None:continue # already a large street
+    tier=int(r['class'] not in('residential','living_street')) # 1: a street that leads somewhere, drawn a little wider
+    for s,kind,z in cuts(r,g):
+        if kind!=2:side[(n,tier)].append(s)
+tiles=collections.defaultdict(lambda:collections.defaultdict(list))
+for (n,tier),ss in sorted(side.items()):
+    m=linemerge(ss) if len(ss)>1 else ss[0]
+    for l in parts(m):
+        for p in parts(l.intersection(BOX)):
+            p=p.simplify(1 if p.intersects(CORE) else 2)
+            a,b,c,d=p.bounds;a,c=a/KX-77,c/KX-77;b,d=b/KY+38.9,d/KY+38.9
+            for i in range(int((b-S)//TS),int((d-S)//TS)+1):
+                for j in range(int((a-W)//TW),int((c-W)//TW)+1):
+                    for q in parts(p.intersection(box(*xy(S+i*TS,W+j*TW),*xy(S+(i+1)*TS,W+(j+1)*TW)))):
+                        q=[grid(c) for c in q.coords];q=[c for k,c in enumerate(q) if not k or c!=q[k-1]]
+                        if len(q)>1:tiles[(i,j)][(n,tier)].append(enc(q))
+os.makedirs('streets',exist_ok=True)
+for old in os.listdir('streets'):os.remove('streets/'+old)
+for (i,j),t in tiles.items():
+    json.dump([[n,tier,ls] for (n,tier),ls in t.items()],open(f'streets/{i}_{j}.json','w'),separators=(',',':'))
+json.dump({'s':S,'w':W,'ds':TS,'dw':TW,'keys':sorted(f'{i}_{j}' for i,j in tiles)},open('data/sides.json','w'),separators=(',',':'))
+print('side streets:',len(tiles),'squares',sum(os.path.getsize('streets/'+f) for f in os.listdir('streets')),'bytes')

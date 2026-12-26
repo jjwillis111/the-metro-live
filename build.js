@@ -4,6 +4,7 @@ const geo=JSON.parse(r('data/geo.json'));
 const NM={"U Street/African-Amer Civil War Memorial/Cardozo":"U Street","Ronald Reagan Washington National Airport":"National Airport (DCA)","Washington Dulles International Airport":"Dulles Airport (IAD)","Mt Vernon Sq 7th St-Convention Center":"Mt Vernon Square","Archives-Navy Memorial-Penn Quarter":"Archives","Woodley Park-Zoo/Adams Morgan":"Woodley Park","Grosvenor-Strathmore":"Grosvenor"};
 geo.ST.forEach(s=>{s.n=NM[s.n]||s.n;delete s.p});
 geo.NET=JSON.parse(r('data/network.json')); // every large street, cut where its bridges and tunnels begin, and Metro's own bridges (tools/network.py)
+geo.SIDES=JSON.parse(r('data/sides.json')); // which squares of side streets exist in streets/
 geo.PARKS=JSON.parse(r('data/parks.json'));
 const css=r('node_modules/leaflet/dist/leaflet.css').replace(/url\(images\/[^)]*\)/g,'none');
 const js='/* Leaflet 1.9.4, (c) 2010-2023 Vladimir Agafonkin, (c) 2010-2011 CloudMade, BSD-2-Clause, https://leafletjs.com */\n'+r('node_modules/leaflet/dist/leaflet.js').replace(/\/\/# sourceMappingURL.*/,'');
@@ -14,6 +15,6 @@ const wtr=JSON.parse(r('data/water.json'));geo.WATER=wtr.water;geo.STREAMS=wtr.s
 geo.RIVERS=JSON.parse(r('data/rivers.json')); // middle lines the river names follow (tools/rivers.js)
 geo.BLOCKS=JSON.parse(r('data/blocks.json'));
 geo.AIR=JSON.parse(r('data/airport.json')); // Reagan National (tools/airport.py)
-const app=[['/*THEME*/','looks.js'],['/*ART*/','art.js'],['/*LANDMARKS*/','landmarks.js'],['/*BARS*/','bars.js'],['/*VEHICLES*/','vehicles.js'],['/*BOATS*/','boats.js'],['/*LABELS*/','labels.js'],['/*BASE*/','base.js'],['/*LEAVE*/','leave.js'],['/*PLANES*/','planes.js'],['/*BOATLIVE*/','boatlive.js'],['/*BEASTS*/','beasts.js'],['/*EXTRAS*/','extras.js'],['/*CLOSURES*/','closures.js']].reduce((h,[k,f])=>put(h,k,S(f)),S('app.js').trim());
+const app=[['/*THEME*/','looks.js'],['/*ART*/','art.js'],['/*LANDMARKS*/','landmarks.js'],['/*BARS*/','bars.js'],['/*VEHICLES*/','vehicles.js'],['/*BOATS*/','boats.js'],['/*LABELS*/','labels.js'],['/*SIDES*/','sides.js'],['/*BASE*/','base.js'],['/*LEAVE*/','leave.js'],['/*PLANES*/','planes.js'],['/*BOATLIVE*/','boatlive.js'],['/*BEASTS*/','beasts.js'],['/*EXTRAS*/','extras.js'],['/*CLOSURES*/','closures.js']].reduce((h,[k,f])=>put(h,k,S(f)),S('app.js').trim());
 const h=[['/*LEAFLET_CSS*/',css],['/*PAPER_CSS*/',S('paper.css')],['<!--TITLES-->',S('titles.html')],['/*LEAFLET_JS*/',js],['/*GEO*/',JSON.stringify(geo)],['/*APP*/',app]].reduce((h,[k,v])=>put(h,k,v),S('page.html'));
 fs.writeFileSync('index.html',h);console.log(h.length);

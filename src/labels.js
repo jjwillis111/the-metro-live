@@ -7,6 +7,7 @@ const SIGHTS=[['White House','house',38.8977,-77.0365,12],['US Capitol','dome',3
  ['Air and Space Museum','rocket',38.8882,-77.0199,13],['Natural History Museum','natural',38.8913,-77.0261,14],['African American History Museum','african',38.8911,-77.0326,14],['National Gallery of Art','frame',38.8913,-77.0200,14],['American History Museum','american',38.8912,-77.0300,15],['Holocaust Museum','holocaust',38.8867,-77.0326,14],['Spy Museum','hat',38.8840,-77.0254,14],['MLK Memorial','mlk',38.8862,-77.0442,14],['WWII Memorial','wwii',38.8894,-77.0405,14],['Vietnam Veterans Memorial','wall',38.8911,-77.0477,14],['Library of Congress','library',38.8887,-77.0047,14],['Supreme Court','court',38.8906,-77.0044,14],['Botanic Garden','conservatory',38.8881,-77.0129,15],["Ford's Theatre",'fords',38.8967,-77.0257,15],['Convention Center','star',38.9049,-77.0230,14],['Georgetown University','healy',38.9076,-77.0723,13],['Howard University','founders',38.9227,-77.0194,14],['George Washington University','hippo',38.8995,-77.0468,14],['American University','flame',38.9386,-77.0884,13],['University of Maryland','testudo',38.9860,-76.9445,13],['Catholic University','cardinal',38.9360,-76.9985,14],['George Mason University','clock',38.8314,-77.3066,12],['Gallaudet University','chapelhall',38.9057,-76.9950,14],['Basilica','basilica',38.9333,-77.0007,14],['Iwo Jima Memorial','flag',38.8904,-77.0697,14],['Roosevelt Island','roosevelt',38.8965,-77.0640,14],['Hains Point','cycle',38.8580,-77.0228,13],['Frederick Douglass House','home',38.8633,-76.9852,14],['Kenilworth Aquatic Gardens','lily',38.9126,-76.9419,13],['Capital Wheel','wheel',38.7868,-77.0178,12],['Union Station','station',38.8973,-77.0064,12],['Smithsonian Castle','castle',38.8888,-77.0260,15],['Tidal Basin Blossoms','blossom',38.8862,-77.0395,14],['Northwest Stadium','football',38.9077,-76.8645,12],['Tysons Corner Center','bag',38.9175,-77.2225,13],['Wolf Trap','note',38.9378,-77.2650,12],['Udvar-Hazy Air Museum','plane',38.9109,-77.4441,11]];
 // ── Base map: parks, water and large streets, drawn from data in this file ──
 const labelsOn=Object.assign({stations:true,streets:true,areas:true,sights:true,letters:true,bars:true,large:false},store.get('labels',{}));
+/*SIDES*/
 /*BASE*/
 
 // ── Up close, landmarks grow and the best known grow most ──
@@ -109,6 +110,7 @@ function fitUnion(){
   markWatched();
 }
 var edgesReady; // set once everything the labels draw from has loaded; a remembered view can ask sooner
+let sideShown=false;
 let drawnView=null; // the view the labels and background were last drawn for
 function* labelling(){
   if(!edgesReady)return;
@@ -124,7 +126,11 @@ function* labelling(){
   // the streets, shores and bridges keep their fractions: rounded to whole pixels, a straight line wavers
   const fine=(a,b)=>{const s=Math.sin(a*Math.PI/180);return[(b+180)/360*world+ox,(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*world+oy]};
   drawnView={z,w:size.x,h:size.y,at:map.project(map.getCenter(),z)};
-  yield*drawDecor(W,H,dpr,fine);yield;chart(W,H,fine,z,'line');baseInk.end(W,H,dpr,corner);yield;
+  // side streets in hand under this drawing; their coming and going is eased
+  let sides=[];
+  if(sidesOn(z)){const a=map.containerPointToLatLng([-px,size.y+py]),b=map.containerPointToLatLng([size.x+px,-py]);sides=sidesUnder(a.lat,a.lng,b.lat,b.lng)}
+  const ease=sidesFresh||sideShown!==sides.length>0;sidesFresh=false;sideShown=sides.length>0;
+  yield*drawDecor(W,H,dpr,fine,sides);yield;chart(W,H,fine,z,'line');baseInk.end(W,H,dpr,corner,ease);yield;
   // occupancy grid: 1 = a Metro line runs here, 2 = taken
   const C=4,gw=Math.ceil(W/C),gh=Math.ceil(H/C),G=new Uint8Array(gw*gh);
   const mark=(x0,y0,x1,y1,v)=>{for(let y=Math.max(0,y0/C|0);y<=Math.min(gh-1,y1/C|0);y++)for(let x=Math.max(0,x0/C|0);x<=Math.min(gw-1,x1/C|0);x++)if(G[y*gw+x]<v)G[y*gw+x]=v};
@@ -237,7 +243,10 @@ function* labelling(){
   if(labelsOn.streets&&z>=11){
     const fs=(z>=14?14:11.5)*big$,cx=W/2,cy=H/2;lx.font=T.street.font(fs);
     const roads=STREETS.filter(r=>T.showRoad(r,z)).sort((a,b)=>a.rank-b.rank).map(r=>[r.name,r.rank?0:1,r.lines]);
-    for(const[n,hw,ls]of[...roads.filter(r=>r[1]),...roads.filter(r=>!r[1])]){
+    const small=z>=SIDE_NAMES?sideNames(sides):[];
+    const written={}; // where each name is already lettered: a street is part large and part side street
+    for(const[n,hw,ls,minor]of[...roads.filter(r=>r[1]),...roads.filter(r=>!r[1]),...small]){
+      if(minor&&!ls.some(l=>l.some(c=>{const p=at(...c);return inside(...p)})))continue;
       const w=lx.measureText(n).width+4,spots=[];
       for(const l of ls){
         const q=l.map(c=>at(...c)),D=[0];for(let i=1;i<q.length;i++)D.push(D[i-1]+Math.hypot(q[i][0]-q[i-1][0],q[i][1]-q[i-1][1]));
@@ -249,16 +258,17 @@ function* labelling(){
           spots.push({a,b,x:(mx+m[0])/2,y:(my+m[1])/2,far:Math.hypot(mx-cx,my-cy)});
         }
       }
-      spots.sort((a,b)=>a.far-b.far);let used=null;
+      spots.sort((a,b)=>a.far-b.far);let used=null,times=0;
       for(const s of spots){
-        if(used&&Math.hypot(s.x-used.x,s.y-used.y)<520)continue;
+        if(used&&Math.hypot(s.x-used.x,s.y-used.y)<(minor?420:520))continue;
+        if(minor&&written[n]?.some(p=>Math.hypot(s.x-p[0],s.y-p[1])<420))continue;
         const steps=Math.ceil(w/6);let ok=true;
         for(let i=0;i<=steps&&ok;i++){const x=s.a[0]+(s.b[0]-s.a[0])*i/steps,y=s.a[1]+(s.b[1]-s.a[1])*i/steps;if(test(x-fs/2,y-fs/2,x+fs/2,y+fs/2)>1)ok=false}
         if(!ok)continue;
         for(let i=0;i<=steps;i++){const x=s.a[0]+(s.b[0]-s.a[0])*i/steps,y=s.a[1]+(s.b[1]-s.a[1])*i/steps;mark(x-fs/2-1,y-fs/2-1,x+fs/2+1,y+fs/2+1,2)}
         let g=Math.atan2(s.b[1]-s.a[1],s.b[0]-s.a[0]);if(g>Math.PI/2)g-=Math.PI;if(g<=-Math.PI/2)g+=Math.PI;
         lx.save();lx.translate(s.x,s.y);lx.rotate(g);say(n,-w/2+2,0,T.street.color(hw),3);lx.restore();
-        placed.streets++;if(used||z<14)break;used=s;
+        (written[n]??=[]).push([s.x,s.y]);placed.streets++;if(z<14||(minor?++times>3:used))break;used=s;
       }
       yield;
     }
@@ -277,7 +287,7 @@ map.on('moveend resize',e=>{if(!edgesReady||e.type==='moveend'&&nudged())return;
   due=requestAnimationFrame(()=>due=requestAnimationFrame(()=>{drawLabels();dc.style.opacity=1;due=requestAnimationFrame(trainStage)}))});
 // the canvas can't ask for a web font until its style sheet is in, so fetch them once the page has loaded, then redraw
 addEventListener('load',()=>Promise.allSettled([T.station.font(14,true),T.station.font(14,false),T.sight.font(13),T.area.font(14),T.water.at(16),T.street.font(12)].map(f=>document.fonts.load(f))).then(()=>drawLabels()));
-for(const[k,name]of[['stations','Station Names'],['areas','Neighborhoods'],['sights','Attractions'],['streets','Large Streets'],['bars','Bar Districts'],['letters','Line Letters on Trains'],['large','Larger Text']]){
+for(const[k,name]of[['stations','Station Names'],['areas','Neighborhoods'],['sights','Attractions'],['streets','Streets'],['bars','Bar Districts'],['letters','Line Letters on Trains'],['large','Larger Text']]){
   const b=document.createElement('button');b.className='line-row';b.setAttribute('aria-pressed',labelsOn[k]);
   b.innerHTML=`<span class="line-lbl">${name}</span><span class="tog"></span>`;
   b.onclick=()=>{labelsOn[k]=!labelsOn[k];b.setAttribute('aria-pressed',labelsOn[k]);store.set('labels',labelsOn);styleRoads();drawLabels()};

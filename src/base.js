@@ -21,15 +21,18 @@ const GROUND=0,OVERPASS=1,BRIDGE=2,TUNNEL=3;
 const ROADS=GEO.NET.net.map(([rank,name,kind,level,one,ls])=>({rank,name,kind,level,one,lines:ls.map(t=>{const pts=unpackLine(t,GEO.NET.q);return{pts,box:span(pts)}})}));
 // 0 freeways and parkways, 1 the grand avenues, 2 main roads, 3 other through streets, 4 freeway ramps, 5 other ramps
 const roadFrom=[0,11.5,11.5,13.5,13.5,13.5];
-const STREETS=(()=>{const by={};for(const r of ROADS)if(r.name&&r.kind!==TUNNEL)(by[r.name+(r.rank?'|':'|0')]??={name:r.name,rank:r.rank,lines:[]}).lines.push(...r.lines.map(l=>l.pts)),by[r.name+(r.rank?'|':'|0')].rank=Math.min(r.rank,by[r.name+(r.rank?'|':'|0')].rank);
+// pieces that meet end to start, made into single lines
+function joinRuns(lines){
   const id=p=>p[0].toFixed(5)+','+p[1].toFixed(5);
-  for(const s of Object.values(by)){ // a street cut at its bridges is one street to letter
-    const heads=new Map(),left=new Set(s.lines),out=[];for(const l of left){const k=id(l[0]);heads.has(k)||heads.set(k,[]);heads.get(k).push(l)}
-    const tails=new Set(s.lines.map(l=>id(l.at(-1))));
-    const run=l=>{left.delete(l);const q=[...l];for(let n;n=heads.get(id(q.at(-1)))?.find(m=>left.has(m));){left.delete(n);q.push(...n.slice(1))}out.push(q)};
-    for(const l of s.lines)if(left.has(l)&&!tails.has(id(l[0])))run(l);
-    for(const l of s.lines)if(left.has(l))run(l);
-    s.lines=out}
+  const heads=new Map(),left=new Set(lines),out=[];for(const l of left){const k=id(l[0]);heads.has(k)||heads.set(k,[]);heads.get(k).push(l)}
+  const tails=new Set(lines.map(l=>id(l.at(-1))));
+  const run=l=>{left.delete(l);const q=[...l];for(let n;n=heads.get(id(q.at(-1)))?.find(m=>left.has(m));){left.delete(n);q.push(...n.slice(1))}out.push(q)};
+  for(const l of lines)if(left.has(l)&&!tails.has(id(l[0])))run(l);
+  for(const l of lines)if(left.has(l))run(l);
+  return out;
+}
+const STREETS=(()=>{const by={};for(const r of ROADS)if(r.name&&r.kind!==TUNNEL)(by[r.name+(r.rank?'|':'|0')]??={name:r.name,rank:r.rank,lines:[]}).lines.push(...r.lines.map(l=>l.pts)),by[r.name+(r.rank?'|':'|0')].rank=Math.min(r.rank,by[r.name+(r.rank?'|':'|0')].rank);
+  for(const s of Object.values(by))s.lines=joinRuns(s.lines); // a street cut at its bridges is one street to letter
   return Object.values(by)})();
 // how wide a carriageway is on screen: its real width up close, and never too thin to follow further out
 const REAL=[[17,11.5],[17,11],[14,10],[10.5,8.5],[6.5,6.5],[6.5,6.5]];
@@ -151,6 +154,9 @@ function inker(canvas){
   map.on('zoomanim',e=>{if(drawn)L.DomUtil.setTransform(canvas,map._latLngToNewLayerPoint(drawn.nw,e.zoom,e.center),map.getZoomScale(e.zoom,drawn.z))});
   canvas.classList.add('leaflet-zoom-animated');
   const show=(picture,job)=>{
+    if(job.ease&&drawn){ // the last picture stays on top for a moment and fades away
+      const old=canvas.cloneNode();old.getContext('2d').drawImage(canvas,0,0);canvas.after(old);
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{old.style.transition='opacity .5s ease';old.style.opacity=0}));setTimeout(()=>old.remove(),700)}
     canvas.width=picture.width;canvas.height=picture.height;canvas.style.width=job.W+'px';canvas.style.height=job.H+'px';
     canvas.getContext('2d').drawImage(picture,0,0);picture.close?.();drawn=job.at;place();canvas.dataset.inked=1;
   };
@@ -173,7 +179,7 @@ function inker(canvas){
     worker.onerror=()=>{const job=next||busy;worker=null;busy=next=null;if(job)here(job)}; // draw on the page instead
   }catch{worker=null}
   // the strokes are all noted: draw them. Only the newest waits if the worker is still on the last one.
-  pen.end=(W,H,dpr,nw)=>{const job={W,H,dpr,ops,paths,at:{nw,z:map.getZoom()}};busy?next=job:send(job)};
+  pen.end=(W,H,dpr,nw,ease)=>{const job={ease,W,H,dpr,ops,paths,at:{nw,z:map.getZoom()}};if(busy){job.ease||=next?.ease;next=job}else send(job)};
   return pen;
 }
 
@@ -182,7 +188,7 @@ function blackBase(){
 // These are inked in the worker with everything else in the background: as map layers of their own they
 // were redrawn on the page at every zoom, which held it still for up to two seconds.
 function styleRoads(){} // drawn afresh with the rest each time
-function* ground(g,z,W,H,at){
+function* ground(g,z,W,H,at,sides){
   const trace=(rings,shut)=>{const t=new Trace();for(const r of rings){const q=r.map(c=>at(...c));let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const p of q){a=Math.min(a,p[0]);b=Math.min(b,p[1]);c=Math.max(c,p[0]);d=Math.max(d,p[1])}
     if(c<-20||d<-20||a>W+20||b>H+20)continue;q.forEach((p,i)=>i?t.lineTo(...p):t.moveTo(...p));if(shut)t.lineTo(...q[0])}return t};
   const fill=(rings,color,rule)=>{g.fillStyle=color;g.fill(trace(rings,true),rule||'nonzero')};
@@ -195,14 +201,15 @@ function* ground(g,z,W,H,at){
   yield;fill(GEO.WATER,MOD.water,'evenodd');yield;
   if(z>=14)fill([poolRing()],MOD.water);
   if(z>=13){g.strokeStyle=MOD.water;g.lineWidth=z<14?1:z<15?1.6:z<16?2.5:4;g.stroke(trace(GEO.STREAMS))}
+  if(sidesOn(z))yield*drawSides(g,z,at,W,H,sides,MOD.side);
   if(labelsOn.streets){yield*drawRoads(g,z,at,W,H,look,false);chart(W,H,at,z,'roads')}
   yield;
 }
 const dc=map.createPane('decor').appendChild(document.createElement('canvas')),dx=inker(dc);
 map.getPane('decor').style.cssText+='z-index:160;pointer-events:none';
-function* drawDecor(W,H,dpr,at){ // the airfield and the District line
+function* drawDecor(W,H,dpr,at,sides){ // the airfield and the District line
   dx.begin();dx.setTransform(dpr,0,0,dpr,0,0);
-  const z=map.getZoom();yield*ground(dx,z,W,H,at);
+  const z=map.getZoom();yield*ground(dx,z,W,H,at,sides);
   const s=NIGHT?{grass:'#10170d',apron:'#1c1c1c',edge:'#3a322c',lead:'#6d5a20',runway:'#3b3b3b',paint:'#cfc9c2',building:'#2e2823',wall:'#6b5a4d',text:'#d8cfc6',halo:'#000'}
     :{grass:'#1d4038',apron:'#2e3b58',edge:'#60709a',lead:'#b39a4c',runway:'#4d5976',paint:'#e8edf7',building:'#48577a',wall:'#93a2c6',text:'#fbf4e2',halo:'#121a2b'};
   if(z>=12){airPath(dx,at,[AIR.field],true);dx.globalAlpha=.5;dx.fillStyle=s.grass;dx.fill();dx.globalAlpha=1;drawAirfield(dx,z,at,{...s,font:'system-ui,sans-serif'})}
