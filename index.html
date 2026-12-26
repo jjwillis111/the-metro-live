@@ -5831,16 +5831,15 @@ shut.addTo(map);map.on('zoomend',drawClosed);setInterval(pollClosed,600000);show
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollClosed()});
 
 // ── Live traffic ─────────────────────────────────────────────────────
-// Drawn here from TomTom's vector flow tiles ("relative-delay": only the streets slower than usual, which keeps
-// the map calm), in plum, because green, orange and red would read as Metro lines. Their terms forbid repainting
-// their picture tiles, so we take the data.
+// Drawn here from TomTom's vector flow tiles ("relative": each street's speed against its usual), in the green,
+// orange, red and dark red people know from other maps. Kept solid and thinner than the Metro lines, under them,
+// so a closure (red and white barricade, with its sign) still reads differently.
 // Needs a free TomTom key, limited to this site's address (a key used by a web page is always visible).
 // Without one there is no traffic button or switch.
 const TOMTOM='PERZ1spCkkVJAjEs0xpx6oMVNzrnwoYy';
 if(TOMTOM){
-  const DARK=NIGHT||LOOK==='modern';
-  // slow, heavy, standing: darker by day and brighter on black, so the worst always stands out
-  const INK=DARK?['#b07abe','#dc7ce0','#ffaafa']:['#a76ea0','#863480','#540e5c'];
+  // clear, slow, heavy, standing
+  const INK=NIGHT||LOOK==='modern'?['#35b866','#f5a623','#ef4438','#b3261e']:['#2e9e4f','#ee9414','#d9302a','#8a1410'];
 
   // Just enough of the Mapbox vector tile format (protocol buffers) to read the lines and their tags
   function fields(u,each){
@@ -5872,21 +5871,21 @@ if(TOMTOM){
     });
     return out;
   }
-  const grade=l=>l<.25?2:l<.45?1:l<.65?0:-1; // under a quarter, 45% or 65% of the usual speed
+  const grade=l=>l<.25?3:l<.5?2:l<.75?1:0; // under a quarter, half or three quarters of the usual speed
   function draw(canvas,z,lines){
-    const g=canvas.getContext('2d'),dpr=canvas.width/512,wide=(z<=12?2:z<=14?2.6:3.8)*dpr;
+    const g=canvas.getContext('2d'),dpr=canvas.width/512,wide=(z<=12?1.6:z<=14?2.2:3.2)*dpr;
     g.clearRect(0,0,canvas.width,canvas.height);g.lineCap=g.lineJoin='round';
-    for(let k=0;k<3;k++){ // the worst last, on top
-      g.strokeStyle=INK[k];g.lineWidth=wide*(1+k*.15);g.beginPath();
+    for(let k=0;k<4;k++){ // the worst last, on top
+      g.strokeStyle=INK[k];g.lineWidth=wide*(1+k*.12);g.globalAlpha=k?1:.75; // clear roads sit backg.beginPath();
       for(const l of lines){if(l.shut||grade(l.level)!==k)continue;const s=canvas.width/l.extent; // closed streets have their own marks
         for(const p of l.paths)p.forEach(([x,y],i)=>i?g.lineTo(x*s,y*s):g.moveTo(x*s,y*s))}
       g.stroke();
     }
   }
   map.createPane('traffic').classList.add('traffic');map.getPane('traffic').style.zIndex=380;
-  // only the big roads from afar, so the map stays calm: 0 motorway to 3 secondary, then local ones close in
-  const roads=z=>z<14?'0,1,2,3':z<15?'0,1,2,3,4,5':'0,1,2,3,4,5,6';
-  const url=c=>`https://api.tomtom.com/traffic/map/4/tile/flow/relative-delay/${c.z-1}/${c.x}/${c.y}.pbf?key=${TOMTOM}&roadTypes=%5B${roads(c.z)}%5D`;
+  // only highways and main roads from afar, or green covers the map; 0 motorway to 6 local, more close in
+  const roads=z=>z<13?'0,1,2':z<15?'0,1,2,3':z<16?'0,1,2,3,4,5':'0,1,2,3,4,5,6';
+  const url=c=>`https://api.tomtom.com/traffic/map/4/tile/flow/relative/${c.z-1}/${c.x}/${c.y}.pbf?key=${TOMTOM}&roadTypes=%5B${roads(c.z)}%5D`;
   let on=store.get('traffic',false),trouble=false;
   async function paint(canvas,c,done){
     try{
@@ -5903,11 +5902,11 @@ if(TOMTOM){
   const tiles=new Flow({pane:'traffic',tileSize:512,minZoom:10,maxNativeZoom:16,maxZoom:22,keepBuffer:1,updateWhenZooming:false,updateWhenIdle:true,
     bounds:[[38.55,-77.6],[39.25,-76.75]],attribution:'Traffic © <a href="https://www.tomtom.com" target="_blank" rel="noopener">TomTom</a>'});
   const btn=L.DomUtil.create('button','lock-btn plane-btn'),Traffic=L.Control.extend({options:{position:'bottomright'},onAdd(){L.DomEvent.disableClickPropagation(btn);return btn}});map.addControl(new Traffic());
-  const sw=switchRow('Traffic','Streets Slower Than Usual',on,()=>setTraffic(!on));
+  const sw=switchRow('Traffic','Green Is Clear, Red Is Slow',on,()=>setTraffic(!on));
   $('roadRows').prepend(sw);
   function say(bad){if(bad===trouble)return;trouble=bad;show()}
   function show(){
-    const words=trouble?'Not Available Right Now':map.getZoom()<10?'Zoom In to See It':'Streets Slower Than Usual';
+    const words=trouble?'Not Available Right Now':map.getZoom()<10?'Zoom In to See It':'Green Is Clear, Red Is Slow';
     sw.querySelector('small').textContent=words;sw.setAttribute('aria-pressed',on);btn.setAttribute('aria-pressed',on);
     btn.title=btn.ariaLabel=on?`Hide Traffic (${words})`:'Show Traffic';
     const lit=on?'currentColor':'none';
