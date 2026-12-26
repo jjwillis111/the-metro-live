@@ -7,7 +7,7 @@ A live map of every Metrorail train in the Washington, DC area, drawn four ways:
 - **Survey:** in the style of an 1801 survey map
 - **Road map:** in the style of the 1950s
 
-The other three also have a night version on a black background. A panel in the top right corner tells you when to leave for the next train you can catch from your station.
+The other three also have a night version on a black background. A panel in the top right corner tells you when to leave: look up any place by name or address, or press and hold the map, and it works out the walk to the station, the train and the walk at the other end.
 
 Add `?map=modern`, `?map=pictorial`, `?map=survey` or `?map=fifties` to the address to open one directly.
 
@@ -22,6 +22,8 @@ To change the site, edit `src/`, then run `npm install` and `npm run build`.
 - Stations and track: WMATA GIS data, by way of [yanjz124/dc-metro-system](https://github.com/yanjz124/dc-metro-system)
 - Parks and city blocks: Open Data DC and MWCOG, by way of [benbalter/dc-maps](https://github.com/benbalter/dc-maps)
 - Streets, bridges, tunnels and water: [Overture Maps](https://overturemaps.org), from OpenStreetMap data (`tools/network.py`, `tools/water.py`)
+
+Walking routes are worked out in the browser over the paths in `walk/` (`tools/walk.py`: Overture, from OpenStreetMap data; station doors from DC GIS). Place names are searched in the browser too, from `places/` (`tools/places.py`: Overture places; `tools/known.py` for short names like SEC). Only a typed street address is sent out, to OpenStreetMap's Nominatim, when you press Find. Walks use 3 mph, plus 2 minutes from the station door to the platform and 1 to get out.
 
 Side streets (every map, close up) are not in the page: `streets/` holds them in squares that are fetched only when needed.
 - Map library: [Leaflet](https://leafletjs.com) 1.9.4, BSD 2-Clause

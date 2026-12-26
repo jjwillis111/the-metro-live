@@ -325,3 +325,23 @@ body.sheet-open :is(.title-block,.notice,.leaflet-bottom){opacity:0;}
 .plane .turn{transition:transform 1.2s ease-in-out;}
 }
 .plane .turn{transform-box:view-box;transform-origin:50px 50px;}
+
+/* Trips: cards that open, what was found, and the walk on the map */
+button.pl-head{width:100%;background:none;border:0;padding:2px 0;font:inherit;color:inherit;cursor:pointer;text-align:left;}
+html.pictorial button.pl-head,html.survey button.pl-head{text-align:center;justify-content:center;}
+.pl.shut .pl-head{flex-wrap:wrap;column-gap:8px;}
+html .leave .pl-head em.lv-go{font-style:normal;font-size:calc(14px*var(--fs));margin:0;padding:0;transform:none;background:none;box-shadow:none;-webkit-text-stroke:0;filter:none;text-shadow:none;}
+html .leave .f-hits .sopt{text-align:left;padding:5px 6px;border-radius:6px;line-height:1.25;color:var(--txt);}
+.f-hits .sopt span{min-width:0;}.f-hits .sopt small{display:block;color:var(--mut);font-size:calc(11px*var(--fs));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.f-addr input[type=search]{font-size:16px;}
+.lv-from{background:none;border:0;padding:2px 0;font:inherit;color:var(--mut);cursor:pointer;width:100%;}.lv-from u{color:var(--accent);text-underline-offset:3px;}
+.leave.empty .lv-out .pl-tools{margin:0;}.leave.empty .lv-add{margin:0;}
+.walk-edge{stroke:var(--walk-edge,#fff);stroke-opacity:.9;fill:none;}
+.walk-line{stroke:var(--walk,#1a62d6);stroke-dasharray:.1 7;stroke-linecap:round;fill:none;animation:walking 1s linear infinite;}
+@keyframes walking{to{stroke-dashoffset:-14.2}}
+html.night,html.modern{--walk-edge:#0b1320;--walk:#7fd0ff;}
+html.paper{--walk:#8c2414;--walk-edge:#fbf3df;}html.paper.night{--walk:#ffd479;--walk-edge:#000;}
+.walk-start i{display:block;width:14px;height:14px;box-sizing:border-box;border-radius:50%;background:var(--walk,#1a62d6);border:3px solid var(--walk-edge,#fff);}
+.walk-end path{fill:var(--walk,#1a62d6);stroke:var(--walk-edge,#fff);stroke-width:1.5;}.walk-end circle{fill:var(--walk-edge,#fff);}
+.spot-pop{display:flex;gap:8px;}.spot-pop button{border:1px solid var(--btn-b);border-radius:8px;background:var(--btn);color:var(--accent);cursor:pointer;padding:8px 12px;font:inherit;font-size:14px;white-space:nowrap;}
+@media(max-width:600px){.pl .lv-from{display:block;}.leave.picking .lv-top{display:flex;}}

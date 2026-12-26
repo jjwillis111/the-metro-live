@@ -691,6 +691,8 @@ $('sy').oninput=()=>{const y=+$('sy').value;timing={y,r:Math.min(timing.r,y-1)};
 $('sr').oninput=()=>{const r=+$('sr').value;timing={r,y:Math.max(timing.y,r+1)};retime()};
 function retime(){store.set('timing',timing);showTiming();refreshView()}
 
+/*WALK*/
+/*FIND*/
 /*LEAVE*/
 $('sec-key').hidden=PREVIEW;$('keyInput').value=key;
 $('keyForm').onsubmit=e=>{e.preventDefault();key=$('keyInput').value.trim();store.set('key',key);predictions=null;keyError='';circuits=null;refreshView();pollPredictions()};
