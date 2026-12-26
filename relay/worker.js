@@ -29,10 +29,43 @@ async function wmata(request, env, headers) {
   }));
   return new Response(JSON.stringify(out), { headers });
 }
+// Where one aircraft has been on its present flight, from FlyItalyADSB's daily track files (readsb
+// trace format: seconds after "timestamp", lat, lon, altitude or "ground", speed, heading, flags).
+async function track(request, env, url, headers) {
+  if (request.headers.get('origin') !== SITE) return new Response('{"error":"not for this caller"}', { status: 403, headers });
+  if (!env.FLYITALY_KEY) return new Response('{"error":"no flight key"}', { status: 503, headers });
+  const hex = url.searchParams.get('hex') || '';
+  if (!/^[0-9a-f]{6}$/.test(hex)) return new Response('{"error":"bad hex"}', { status: 400, headers });
+  const day = t => new Date(t).toISOString().slice(0, 10);
+  const get = async d => {
+    try {
+      const r = await fetch(`https://api.flyitalyadsb.com/v2/history/${hex}/${d}`, { headers: { 'X-Api-Key': env.FLYITALY_KEY, 'user-agent': 'metro-planes-relay' }, signal: AbortSignal.timeout(7000), cf: { cacheTtlByStatus: { '200-299': 60, '404': 60 }, cacheEverything: true } });
+      if (!r.ok) return [];
+      const j = await r.json();
+      return (j.trace || []).map(p => [Math.round(j.timestamp + p[0]), p[1], p[2], p[3], p[6]]);
+    } catch (e) { return []; }
+  };
+  let pts = await get(day(Date.now()));
+  // the files turn over at midnight UTC, so a flight under way then starts in yesterday's
+  if (!pts.length || pts[0][0] < Date.parse(day(Date.now())) / 1000 + 1800) pts = (await get(day(Date.now() - 864e5))).concat(pts);
+  // only the flight it is on now: after the last new-leg mark, long silence or long stop on the ground
+  let start = 0, down = null;
+  for (let i = 1; i < pts.length; i++) {
+    if (pts[i][4] & 2 || pts[i][0] - pts[i - 1][0] > 1200) { start = i; down = null; }
+    if (pts[i][3] === 'ground') down ??= pts[i][0];
+    else { if (down !== null && pts[i][0] - down > 240) start = i - 1; down = null; }
+  }
+  pts = pts.slice(start);
+  const step = Math.max(1, Math.ceil(pts.length / 400));
+  return new Response(JSON.stringify({ points: pts.filter((p, i) => i % step === 0 || i === pts.length - 1).map(p => p.slice(0, 4)) }), { headers });
+}
+
 export default {
   async fetch(request, env) {
     const headers = { 'access-control-allow-origin': SITE, 'content-type': 'application/json', 'cache-control': 'max-age=10' };
     if (new URL(request.url).pathname === '/wmata') return wmata(request, env, headers);
+    const url = new URL(request.url);
+    if (url.pathname === '/track') return track(request, env, url, headers);
     const tried = [];
     const ask = async (source, url, extra) => {
       try {

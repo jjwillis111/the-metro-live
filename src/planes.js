@@ -36,37 +36,94 @@ async function airport(code){
   const region=stateOf[code]||(f[5]&&f[5]!=='US'?country(f[5]):'');
   return{short:iata,name:HOME[code]||[f[4]||f[1],region].filter(Boolean).join(', '),ll:[+f[6],+f[7]]};
 }
-async function routeFor(flight,a){
+async function stopsFor(flight){
   const m=/^([A-Z]{3})0*(\d[0-9A-Z]*)$/.exec(flight);if(!m)return null;
   const row=(await table(`routes/schema-01/${m[1][0]}/${m[1]}-all.csv`)).get(m[1]+m[2]);if(!row)return null;
-  const stops=(await Promise.all(csv(row)[4].split('-').map(airport))),here=[a.lat,a.lon],low=grounded(a)||a.alt_baro<10000;
-  // take the leg the plane is actually on; if none fits where it is, the list is out of date, so say nothing
-  let best=null,least=Infinity;
+  return Promise.all(csv(row)[4].split('-').map(airport));
+}
+// Which leg of the listed route is this one? A flight number is often used both ways (DCA, Sarasota, DCA),
+// so the list alone can't say. In order: the airport its recorded track started from, then whether it is
+// climbing from or sinking toward one end, then which way it is heading. If none of those settles it, say so.
+function legOf(stops,a,origin){
+  const here=[a.lat,a.lon],low=grounded(a)||a.alt_baro<10000;
+  let legs=[];
   for(let i=1;i<stops.length;i++){
-    const from=stops[i-1],to=stops[i];if(!from||!to)continue;
+    const from=stops[i-1],to=stops[i];if(!from||!to||from.short===to.short)continue;
     const direct=metres(from.ll,to.ll),off=metres(from.ll,here)+metres(here,to.ll)-direct;
-    if(off<Math.max(120000,direct*.15)&&off<least&&(!low||metres(CORE,from.ll)<80000||metres(CORE,to.ll)<80000)){least=off;best={from,to}}
+    if(off<Math.max(120000,direct*.15)&&(!low||metres(CORE,from.ll)<80000||metres(CORE,to.ll)<80000))legs.push({from,to,off});
   }
-  return best;
+  if(!legs.length)return null; // the list is out of date for this flight
+  const least=Math.min(...legs.map(l=>l.off));legs=legs.filter(l=>l.off<least+15000);
+  const keep=f=>{const k=legs.filter(f);if(k.length)legs=k;return k.length};
+  let sure=false;
+  if(origin){if(keep(l=>metres(l.from.ll,origin)<8000))sure=true;else keep(l=>metres(l.to.ll,origin)>=8000)}
+  if(!sure&&legs.length>1&&a.alt_baro<12000&&Math.abs(a.baro_rate)>250){const end=a.baro_rate<0?'to':'from';keep(l=>metres(l[end].ll,here)<60000)}
+  if(!sure&&legs.length>1&&Number.isFinite(a.track)){
+    const turn=l=>{const b=Math.atan2((l.to.ll[1]-here[1])*Math.cos(here[0]*Math.PI/180),l.to.ll[0]-here[0])*180/Math.PI;return Math.abs(((b-a.track)%360+540)%360-180)};
+    if(legs.every(l=>metres(l.to.ll,here)>80000&&metres(l.from.ll,here)>80000))keep(l=>turn(l)<60);
+  }
+  const one=legs.every(l=>l.from.short===legs[0].from.short&&l.to.short===legs[0].to.short);
+  return one?legs[0]:{either:[legs[0].from,legs[0].to]};
+}
+function setRoute(p){
+  if(p.stops===undefined)return;
+  const route=p.stops&&legOf(p.stops,p.a,p.origin);
+  const tag=r=>r?.either?'':r?r.from.short+r.to.short:'';
+  const changed=tag(route)!==tag(p.route)||p.route===undefined;p.route=route;
+  if(changed){p.marker.setIcon(planeIcon(p));if(p.marker.isPopupOpen())p.marker.getPopup().update()}
 }
 function findRoute(p){
-  const flight=(p.a.flight||'').trim();if(flight===p.flight)return;
-  p.flight=flight;p.route=undefined;
-  routeFor(flight,p.a).then(route=>{
+  const flight=(p.a.flight||'').trim();if(flight===p.flight){setRoute(p);return}
+  p.flight=flight;p.route=undefined;p.stops=undefined;p.origin=null;p.asked=false;
+  stopsFor(flight).then(stops=>{
     if(p.flight!==flight||planes.get(p.a.hex)!==p)return;
-    p.route=route;p.marker.setIcon(planeIcon(p));if(p.marker.isPopupOpen())p.marker.getPopup().update();
+    p.stops=stops;setRoute(p);
   }).catch(()=>{if(p.flight===flight)p.flight=undefined}); // try again on the next update
 }
+
+// ── Where it has been ──
+// The relay passes on FlyItalyADSB's recorded track for the flight under way. It confirms where the flight
+// took off from, and draws the path when a plane is tapped. Without it, the path is what has been seen here.
+let trackOff=false;
+async function fetchTrack(p){
+  if(trackOff||Date.now()-(p.trackAt||0)<60000)return;p.trackAt=Date.now();p.asked=true;
+  try{
+    const r=await fetch(RELAY+'track?hex='+encodeURIComponent(p.a.hex),{signal:AbortSignal.timeout(9000)});
+    if(!r.ok){trackOff=r.status===503||r.status===403;return}
+    const j=await r.json();if(!Array.isArray(j.points)){trackOff=true;return} // a relay without this route
+    p.track=j.points;
+    const first=j.points[0]; // a track that begins on the ground or just above it began at an airport
+    if(first&&(first[3]==='ground'||first[3]<4000))p.origin=[first[1],first[2]];
+    if(planes.get(p.a.hex)===p){setRoute(p);if(p.marker.isPopupOpen()){p.marker.getPopup().update();drawPath()}}
+  }catch{}
+}
+// one unconfirmed flight every few seconds, so the free feed's limit is never near
+setInterval(()=>{if(!planesOn||document.hidden)return;const p=[...planes.values()].find(p=>!p.asked&&p.stops);if(p)fetchTrack(p)},5000);
+map.createPane('flown').style.zIndex=640;
+let flown=null,flownOf=null;
+function pathOf(p){
+  const seen=p.trail||[],last=p.track?.at(-1),after=last?seen.filter(q=>q[0]>last[0]):seen;
+  return[...(p.track||[]),...after].map(q=>[q[1],q[2]]);
+}
+function drawPath(){
+  if(!flownOf||!planes.has(flownOf.a.hex))return clearPath();
+  const line=[...pathOf(flownOf),planeAt(flownOf)];
+  if(!flown)flown=[L.polyline(line,{pane:'flown',weight:6,color:NIGHT||LOOK==='modern'?'#000':'#fff',opacity:.7,interactive:false}),L.polyline(line,{pane:'flown',weight:2.5,color:NIGHT||LOOK==='modern'?'#ffd479':'#8a1f5c',interactive:false})].map(l=>l.addTo(map));
+  else flown.forEach(l=>l.setLatLngs(line));
+}
+function clearPath(){flown?.forEach(l=>l.remove());flown=null;flownOf=null}
+map.on('popupopen',e=>{const p=[...planes.values()].find(p=>p.marker===e.popup._source);if(!p)return;clearPath();flownOf=p;fetchTrack(p);drawPath()});
+map.on('popupclose',e=>{if(flownOf&&e.popup._source===flownOf.marker)clearPath()});
 function planeIcon(p){
-  const s=Math.round(planeSize(p.a)),tag=p.route&&!grounded(p.a)&&map.getZoom()>=12?`<b>${esc(p.route.from.short)} › ${esc(p.route.to.short)}</b>`:'';
+  const s=Math.round(planeSize(p.a)),tag=p.route?.from&&!grounded(p.a)&&map.getZoom()>=12?`<b>${esc(p.route.from.short)} › ${esc(p.route.to.short)}</b>`:'';
   return L.divIcon({className:'plane',iconSize:[s,s],iconAnchor:[s/2,s/2],popupAnchor:[0,-s/2],
     html:planeSvg(p.a,s)+tag});
 }
 function planeHtml(p){
   const a=p.a;
   const row=(k,v)=>`<div class="popup-row"><span>${k}</span><span>${esc(String(v))}</span></div>`,climb=a.baro_rate>200?', Climbing':a.baro_rate<-200?', Descending':'';
-  return`<div class="popup-title">${esc((a.flight||'').trim()||a.r||'Aircraft')}</div>`+(p.route?row('From',p.route.from.name)+row('To',p.route.to.name):p.route===null?row('Route','Not in the Free List'):'')+(a.desc||a.t?row('Aircraft',a.desc||a.t):'')+(a.r?row('Tail Number',a.r):'')+
-    (grounded(a)?row('Altitude','On the Ground'):'')+(Number.isFinite(a.alt_baro)?row('Altitude',a.alt_baro.toLocaleString()+' ft'+climb):'')+(a.gs?row('Speed',Math.round(a.gs*1.15078)+' mph'):'')+
+  return`<div class="popup-title">${esc((a.flight||'').trim()||a.r||'Aircraft')}</div>`+(p.route?.either?row('Route',`${p.route.either[0].name} and ${p.route.either[1].name}, Direction Unknown`):p.route?row('From',p.route.from.name)+row('To',p.route.to.name):p.route===null?row('Route','Not in the Free List'):'')+(a.desc||a.t?row('Aircraft',a.desc||a.t):'')+(a.r?row('Tail Number',a.r):'')+
+    (grounded(a)?row('Altitude','On the Ground'):'')+(Number.isFinite(a.alt_baro)?row('Altitude',a.alt_baro.toLocaleString()+' ft'+climb):'')+(a.gs?row('Speed',Math.round(a.gs*1.15078)+' mph'):'')+(pathOf(p).length>1?row('Path',p.track?.length?'This Flight So Far':'Since You Opened the Site'):'')+
     // private and charter flights file plans that only the trackers publish
     (p.route===null&&(a.flight||a.r)?`<a class="popup-link" href="https://www.flightaware.com/live/flight/${encodeURIComponent((a.flight||a.r).trim())}" target="_blank" rel="noopener">Look It Up on FlightAware ›</a>`:'');
 }
@@ -80,11 +137,14 @@ function takePlanes(list){
     if(!a.hex||!Number.isFinite(a.lat)||!Number.isFinite(a.lon)||a.seen_pos>(grounded(a)?60:90)||/^C/.test(a.category||'')||!wanted(a))continue;
     seen.add(a.hex);let p=planes.get(a.hex);const fresh=!p;if(fresh)planes.set(a.hex,p={});
     p.a=a;p.heard=Date.now()-(a.seen_pos||0)*1000;
+    const trail=p.trail??=[],spot=[p.heard/1000,a.lat,a.lon];
+    if(trail.at(-1)?.[1]!==a.lat||trail.at(-1)?.[2]!==a.lon){trail.push(spot);if(trail.length>500)trail.shift()}
     if(fresh)p.marker=L.marker(planeAt(p),{pane:'planes',icon:planeIcon(p),alt:'Plane'}).bindPopup(()=>planeHtml(p),{autoPan:false}).addTo(map);
     else{p.marker.setLatLng(planeAt(p));p.marker.setIcon(planeIcon(p));if(p.marker.isPopupOpen())p.marker.getPopup().update()}
     findRoute(p);
   }
   for(const[k,p]of planes)if(!seen.has(k)){p.marker.remove();planes.delete(k)}
+  if(flownOf)drawPath();
 }
 function creditSky(source){
   if(skyCredit)map.attributionControl.removeAttribution(skyCredit);
