@@ -229,7 +229,9 @@ function take(list){ // list: {id,line,ll|(path,d),trip,destCode,destName,cars,d
       const back=(t.d-d)*(dir?1:-1);
       if(back>0&&back<600&&++t.held<3)d=t.d;else t.held=0;
     }
-    Object.assign(t,{line:r.line,path,d,dir,dest,destName:dest?.name||r.destName||'',cars:r.cars,desc:r.desc||'',seen:now});
+    // which way it is really going beats what the destination sign suggests
+    const then=t.path===path&&t.hist[0],gone=then?d-then[1]:0,way=Math.abs(gone)>400&&Math.abs(gone)<3000?(gone>0?1:0):dir;
+    Object.assign(t,{line:r.line,path,d,dir:way,dest,destName:dest?.name||r.destName||'',cars:r.cars,desc:r.desc||'',seen:now});
     if(!t.hist.length||t.hist.at(-1)[1]!==d){t.hist.length===1&&t.fresh?(t.hist=[[now,d]],t.fresh=false):t.hist.push([now,d]);movedAt=now}
     while(t.hist.length>2&&now-t.hist[1][0]>60000)t.hist.shift();
     t.recent.push([now,d]);while(now-t.recent[0][0]>17000)t.recent.shift(); // every look at the feed, for the speed right now
@@ -246,7 +248,7 @@ function speedOf(t){ // the speed right now: how far it has come in the last 15 
   return mph>75?'Measuring':mph<3?'Stopped':mph+' mph'; // 75 is Metro's top speed, so anything above it is a jump in the feed
 }
 // doors open at a platform, on a feed that is still moving, and the drawing has arrived too
-const atStation=t=>/doors open/i.test(t.desc)&&Date.now()-movedAt<120000&&Math.abs(t.shown-t.d)<60&&t.path.stops.some(s=>Math.abs(s.d-t.d)<150);
+const atStation=t=>/doors open/i.test(t.desc)&&Date.now()-movedAt<120000&&Math.abs(t.shown-t.d)<150&&t.path.stops.some(s=>Math.abs(s.d-t.d)<150);
 function whereIs(t){
   const near=t.path.stops.find(s=>Math.abs(s.d-t.d)<110);
   if(near)return`At ${near.st.name}${/doors open/i.test(t.desc)?', Doors Open':''}`;
@@ -273,15 +275,19 @@ function moveTrains(force){ // a steady run to the latest reported spot, never p
   const now=performance.now(),dt=(now-lastMove)/1000;if(!force&&dt<.04)return;lastMove=now;
   for(const t of trains.values()){
     if(!t.marker||!visible[t.line])continue;
-    let gap=t.d-t.shown;if(Math.abs(gap)<1){t.sp=0;if(!force)continue}
-    if(gap*(t.dir?1:-1)<0&&gap>-200&&gap<200&&!/doors open/i.test(t.desc))gap=0; // a small step back is feed noise: wait
-    if(Math.abs(gap)>2500)t.shown=t.d; // after a long silence, go straight there
+    let gap=t.d-t.shown;if(Math.abs(gap)<1){t.sp=0;t.moving=false;if(!force)continue}
+    // Trains are never drawn rolling backwards. A short step back is the feed's noise, so wait for it to catch
+    // up; a long one means the drawing was wrong, or the silence long, so go straight there.
+    const behind=gap*(t.dir?1:-1)<0;
+    if(behind&&Math.abs(gap)<600){gap=0;t.sp=0}
+    if(behind&&gap||Math.abs(gap)>2500)t.shown=t.d;
     else{
       if(t.aim!==t.d){t.aim=t.d;t.v=Math.min(45,Math.abs(gap)/9)} // paced to get there about when the next report does
       // pulls away and brakes rather than changing speed all at once
       const want=Math.min(Math.max(3,t.v),Math.max(2,Math.sqrt(6*Math.abs(gap)))),s=Math.min(dt,1);
       t.sp=(t.sp||0)+Math.max(-9*s,Math.min(5*s,want-(t.sp||0)));
-      t.shown+=Math.sign(gap)*Math.min(Math.abs(gap),t.sp*s);
+      const step=Math.min(Math.abs(gap),t.sp*s);t.shown+=Math.sign(gap)*step;
+      t.moving=step>.02;if(t.moving)t.turn=(t.turn||0)+s*2.2;
     }
     place(t);
   }

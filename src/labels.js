@@ -31,6 +31,7 @@ function fitUnion(){
   markWatched();
 }
 var edgesReady; // set once everything the labels draw from has loaded; a remembered view can ask sooner
+let drawnView=null; // the view the labels and background were last drawn for
 function drawLabels(){
   if(!edgesReady)return;
   const size=map.getSize(),z=map.getZoom(),px=Math.round(size.x*.35),py=Math.round(size.y*.35),W=size.x+2*px,H=size.y+2*py,dpr=Math.min(devicePixelRatio||1,Math.max(2,Math.min(3,Math.sqrt(8000000/(W*H)))));
@@ -39,7 +40,10 @@ function drawLabels(){
   lc.width=W*dpr;lc.height=H*dpr;lc.style.width=W+'px';lc.style.height=H+'px';
   const o=map.containerPointToLayerPoint([-px,-py]);L.DomUtil.setPosition(lc,o);
   lx.setTransform(dpr,0,0,dpr,0,0);lx.textBaseline='middle';lx.lineJoin='round';
-  const at=(a,b)=>{const p=map.latLngToContainerPoint([a,b]);return[p.x+px,p.y+py]};
+  // the map's own sum, written out: asking Leaflet for each of many thousands of points was a good part of the wait
+  const world=256*2**z,origin_=map.getPixelOrigin(),shift=map.layerPointToContainerPoint([0,0]),ox=shift.x-origin_.x+px,oy=shift.y-origin_.y+py;
+  const at=(a,b)=>{const s=Math.sin(a*Math.PI/180);return[Math.round((b+180)/360*world)+ox,Math.round((.5-Math.log((1+s)/(1-s))/(4*Math.PI))*world)+oy]};
+  drawnView={z,w:size.x,h:size.y,at:map.project(map.getCenter(),z)};
   drawDecor(W,H,dpr,at);chart(W,H,at,z);baseInk.end(W,H,dpr,map.containerPointToLatLng([-px,-py]));
   // occupancy grid: 1 = a Metro line runs here, 2 = taken
   const C=4,gw=Math.ceil(W/C),gh=Math.ceil(H/C),G=new Uint8Array(gw*gh);
@@ -177,7 +181,9 @@ function drawLabels(){
   fitUnion();
 }
 map.on('zoomend',styleRoads);
-map.on('moveend resize',()=>{if(!edgesReady)return;drawLabels();lc.style.opacity=dc.style.opacity=1;trainStage()});
+// A small nudge of the map is still well inside what's already drawn, so there is nothing to redraw
+const nudged=()=>{const v=drawnView,s=map.getSize(),z=map.getZoom();return!!v&&v.z===z&&v.w===s.x&&v.h===s.y&&map.project(map.getCenter(),z).distanceTo(v.at)<Math.min(s.x,s.y)*.12&&lc.style.opacity!=='0'};
+map.on('moveend resize',e=>{if(!edgesReady||e.type==='moveend'&&nudged())return;drawLabels();lc.style.opacity=dc.style.opacity=1;trainStage()});
 // the canvas can't ask for a web font until its style sheet is in, so fetch them once the page has loaded, then redraw
 addEventListener('load',()=>Promise.allSettled([T.station.font(14,true),T.station.font(14,false),T.sight.font(13),T.area.font(14),T.water.font,T.street.font(12)].map(f=>document.fonts.load(f))).then(()=>drawLabels()));
 for(const[k,name]of[['stations','Station Names'],['areas','Neighborhoods'],['sights','Attractions'],['streets','Large Streets'],['bars','Bar Districts'],['letters','Line Letters on Trains'],['large','Larger Text']]){

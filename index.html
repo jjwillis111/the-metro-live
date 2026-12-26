@@ -1331,10 +1331,10 @@ function doors(l,w,top,bottom){
 }
 
 // ── Trains: a small steam engine and its coaches, driving toward +x ──
-function steam(each,l,w,color,ring,beat,z,halt){
-  const ink=NIGHT?'#000':'#22160d',now=calm?0:performance.now()/1000,turn=now*2.2;
+function steam(each,l,w,color,ring,beat,z,halt,t){
+  const ink=NIGHT?'#000':'#22160d',now=calm?0:performance.now()/1000,turn=t.turn||0; // the wheels go round only as far as the train has gone
   if(ring)each(()=>{tx.fillStyle=`rgba(${ring},${.35+beat*.3})`;tx.beginPath();tx.roundRect(-l/2-4,-w*.62-2,l+8,w*1.2+4,6);tx.fill()});
-  if(!halt&&z>=12)each(c=>{if(!c.nose)return; // smoke, drifting back over the coaches
+  if(t.moving&&z>=12)each(c=>{if(!c.nose)return; // smoke, drifting back over the coaches
     for(let i=0;i<4;i++){const f=(now*.55+i/4)%1;tx.fillStyle=NIGHT?`rgba(190,170,140,${.5*(1-f)})`:`rgba(250,244,228,${.95*(1-f)})`;tx.beginPath();tx.arc(l*.27-f*l*.7,-w*.74-f*w*.45,w*(.13+f*.24),0,7);tx.fill();if(!NIGHT){tx.strokeStyle=`rgba(51,36,26,${.45*(1-f)})`;tx.lineWidth=.7;tx.stroke()}}});
   each(c=>{
     tx.strokeStyle=ink;tx.lineWidth=z>=14?1.3:1.1;tx.lineJoin='round';tx.fillStyle=color;
@@ -1365,12 +1365,12 @@ function steam(each,l,w,color,ring,beat,z,halt){
 }
 
 // a polished streamliner with a bullet nose and a speed stripe
-function streamliner(each,l,w,color,ring,beat,z,halt){
+function streamliner(each,l,w,color,ring,beat,z,halt,t){
   const ink=pick('#39414a','#000'),shape=c=>{const x=l/2,t=-w*.46,b=w*.32;tx.beginPath();
     if(c.tail){tx.moveTo(-x+w*.5,t);tx.quadraticCurveTo(-x,t,-x,b)}else{tx.moveTo(-x,t);tx.lineTo(-x,b)}
     if(c.nose){tx.lineTo(x+w*.12,b);tx.quadraticCurveTo(x+w*.2,b-w*.34,x-w*.3,t+w*.12);tx.quadraticCurveTo(x-w*.6,t,x-w*.95,t)}else{tx.lineTo(x,b);tx.lineTo(x,t)}tx.closePath()};
   tx.lineJoin='round';
-  if(z>=12)each(c=>{if(!c.nose)return;tx.strokeStyle=pick('rgba(57,65,74,.35)','rgba(255,240,200,.35)');tx.lineWidth=1.2;tx.beginPath();for(const y of[-.36,-.05,.24]){tx.moveTo(-l*.5-w*.2,w*y);tx.lineTo(-l*.5-w*.2,w*y)}tx.stroke();
+  if(z>=12)each(c=>{if(!c.nose)return;tx.strokeStyle=t.moving?pick('rgba(57,65,74,.35)','rgba(255,240,200,.35)'):'transparent';tx.lineWidth=1.2;tx.beginPath();for(const y of[-.36,-.05,.24]){tx.moveTo(-l*.5-w*.2,w*y);tx.lineTo(-l*.5-w*.2,w*y)}tx.stroke();
     const r=w*1.9,h=tx.createLinearGradient(l/2,0,l/2+r,0);h.addColorStop(0,'rgba(255,214,90,.75)');h.addColorStop(1,'rgba(255,214,90,0)');tx.fillStyle=h;tx.beginPath();tx.moveTo(l/2,-w*.05);tx.lineTo(l/2+r,-w*.5);tx.lineTo(l/2+r,w*.5);tx.lineTo(l/2,w*.15);tx.fill()});
   each(c=>{shape(c);if(ring){tx.strokeStyle=`rgba(${ring},.4)`;tx.lineWidth=8+beat*6;tx.stroke();tx.strokeStyle=`rgb(${ring})`;tx.lineWidth=5+beat;tx.stroke()}else{tx.strokeStyle=ink;tx.lineWidth=2.2;tx.stroke()}});
   each(c=>{
@@ -1601,7 +1601,9 @@ function take(list){ // list: {id,line,ll|(path,d),trip,destCode,destName,cars,d
       const back=(t.d-d)*(dir?1:-1);
       if(back>0&&back<600&&++t.held<3)d=t.d;else t.held=0;
     }
-    Object.assign(t,{line:r.line,path,d,dir,dest,destName:dest?.name||r.destName||'',cars:r.cars,desc:r.desc||'',seen:now});
+    // which way it is really going beats what the destination sign suggests
+    const then=t.path===path&&t.hist[0],gone=then?d-then[1]:0,way=Math.abs(gone)>400&&Math.abs(gone)<3000?(gone>0?1:0):dir;
+    Object.assign(t,{line:r.line,path,d,dir:way,dest,destName:dest?.name||r.destName||'',cars:r.cars,desc:r.desc||'',seen:now});
     if(!t.hist.length||t.hist.at(-1)[1]!==d){t.hist.length===1&&t.fresh?(t.hist=[[now,d]],t.fresh=false):t.hist.push([now,d]);movedAt=now}
     while(t.hist.length>2&&now-t.hist[1][0]>60000)t.hist.shift();
     t.recent.push([now,d]);while(now-t.recent[0][0]>17000)t.recent.shift(); // every look at the feed, for the speed right now
@@ -1618,7 +1620,7 @@ function speedOf(t){ // the speed right now: how far it has come in the last 15 
   return mph>75?'Measuring':mph<3?'Stopped':mph+' mph'; // 75 is Metro's top speed, so anything above it is a jump in the feed
 }
 // doors open at a platform, on a feed that is still moving, and the drawing has arrived too
-const atStation=t=>/doors open/i.test(t.desc)&&Date.now()-movedAt<120000&&Math.abs(t.shown-t.d)<60&&t.path.stops.some(s=>Math.abs(s.d-t.d)<150);
+const atStation=t=>/doors open/i.test(t.desc)&&Date.now()-movedAt<120000&&Math.abs(t.shown-t.d)<150&&t.path.stops.some(s=>Math.abs(s.d-t.d)<150);
 function whereIs(t){
   const near=t.path.stops.find(s=>Math.abs(s.d-t.d)<110);
   if(near)return`At ${near.st.name}${/doors open/i.test(t.desc)?', Doors Open':''}`;
@@ -1645,15 +1647,19 @@ function moveTrains(force){ // a steady run to the latest reported spot, never p
   const now=performance.now(),dt=(now-lastMove)/1000;if(!force&&dt<.04)return;lastMove=now;
   for(const t of trains.values()){
     if(!t.marker||!visible[t.line])continue;
-    let gap=t.d-t.shown;if(Math.abs(gap)<1){t.sp=0;if(!force)continue}
-    if(gap*(t.dir?1:-1)<0&&gap>-200&&gap<200&&!/doors open/i.test(t.desc))gap=0; // a small step back is feed noise: wait
-    if(Math.abs(gap)>2500)t.shown=t.d; // after a long silence, go straight there
+    let gap=t.d-t.shown;if(Math.abs(gap)<1){t.sp=0;t.moving=false;if(!force)continue}
+    // Trains are never drawn rolling backwards. A short step back is the feed's noise, so wait for it to catch
+    // up; a long one means the drawing was wrong, or the silence long, so go straight there.
+    const behind=gap*(t.dir?1:-1)<0;
+    if(behind&&Math.abs(gap)<600){gap=0;t.sp=0}
+    if(behind&&gap||Math.abs(gap)>2500)t.shown=t.d;
     else{
       if(t.aim!==t.d){t.aim=t.d;t.v=Math.min(45,Math.abs(gap)/9)} // paced to get there about when the next report does
       // pulls away and brakes rather than changing speed all at once
       const want=Math.min(Math.max(3,t.v),Math.max(2,Math.sqrt(6*Math.abs(gap)))),s=Math.min(dt,1);
       t.sp=(t.sp||0)+Math.max(-9*s,Math.min(5*s,want-(t.sp||0)));
-      t.shown+=Math.sign(gap)*Math.min(Math.abs(gap),t.sp*s);
+      const step=Math.min(Math.abs(gap),t.sp*s);t.shown+=Math.sign(gap)*step;
+      t.moving=step>.02;if(t.moving)t.turn=(t.turn||0)+s*2.2;
     }
     place(t);
   }
@@ -2125,6 +2131,17 @@ function carShape(l,w,nose,tail){ // side view, driving toward +x
   tx.closePath();
 }
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+// Each shadow is inked once and then stamped. Stroking four soft lines under every train on every frame
+// was what held the page below 80 frames a second.
+const shades=new Map();
+function shade(glow,long,w){
+  const key=[glow,long,w,tdpr].join();let c=shades.get(key);if(c)return c;
+  if(shades.size>300)shades.clear();
+  const pad=w*1.5;c=document.createElement('canvas');c.width=Math.ceil((long+pad*2)*tdpr);c.height=Math.ceil(pad*2*tdpr);
+  const g=c.getContext('2d');g.scale(tdpr,tdpr);g.lineCap='round';g.strokeStyle=glow||'#140c06';
+  for(const[grow,a]of[[1.1,.09],[.75,.13],[.45,.19],[.18,.27]]){g.globalAlpha=glow?a*1.25:a;g.lineWidth=w*(.85+grow);g.beginPath();g.moveTo(pad,pad);g.lineTo(pad+long,pad);g.stroke()}
+  shades.set(key,c);return c;
+}
 function drawTrains(){
   if(!origin)return;
   const W=tcv.width/tdpr,H=tcv.height/tdpr,l=carL,w=carW,step=(l+1.6)*mpp,z=map.getZoom(),beat=calm?.5:(Math.sin(performance.now()/190)+1)/2;
@@ -2143,13 +2160,14 @@ function drawTrains(){
     }
     if(z>=12.5&&labelsOn.letters)tags.push([t.line,cars[1],w,color]);
     { // a soft shadow under each train by day; on the printed maps at night, a glow in its line's colour
-      const dark=NIGHT&&LOOK!=='modern',pad=c=>{const d=l*.34;return[[c.x+Math.cos(c.g)*d,c.y+Math.sin(c.g)*d],[c.x-Math.cos(c.g)*d,c.y-Math.sin(c.g)*d]]},q=cars.flatMap(pad);
-      tx.save();tx.lineCap=tx.lineJoin='round';if(!dark)tx.translate(w*.12,w*.24);tx.beginPath();q.forEach((p,i)=>i?tx.lineTo(...p):tx.moveTo(...p));
-      tx.strokeStyle=dark?color:'#140c06';for(const[grow,a]of[[1.1,.09],[.75,.13],[.45,.19],[.18,.27]]){tx.globalAlpha=dark?a*1.25:a;tx.lineWidth=w*(.85+grow);tx.stroke()}tx.restore();
+      const dark=NIGHT&&LOOK!=='modern',d=l*.34,[p,q]=[cars[0],cars[1]].map((c,i)=>{const k=i?-d:d;return[c.x+Math.cos(c.g)*k,c.y+Math.sin(c.g)*k]});
+      const long=Math.hypot(p[0]-q[0],p[1]-q[1]),sprite=shade(dark?color:null,Math.round(long),w),pad=w*1.5;
+      tx.save();tx.translate(q[0]+(dark?0:w*.12),q[1]+(dark?0:w*.24));tx.rotate(Math.atan2(p[1]-q[1],p[0]-q[0]));
+      tx.drawImage(sprite,-pad,-pad,Math.round(long)+pad*2,pad*2);tx.restore();
     }
     const halt=atStation(t); // stopped with its doors open: each car's doors slide, a steam engine blows off
     const each=f=>{for(const c of cars){tx.save();tx.translate(c.x,c.y);tx.rotate(c.g);if(Math.cos(c.g)<-.01)tx.scale(1,-1);f(c);tx.restore()}};
-    if(T.car){T.car(each,l,w,color,ring,beat,z,halt);continue}
+    if(T.car){T.car(each,l,w,color,ring,beat,z,halt,t);continue}
     if(z>=14)each(c=>{if(!c.nose)return;const r=w*2.3,h=tx.createLinearGradient(l/2,0,l/2+r,0);h.addColorStop(0,'rgba(255,240,180,.6)');h.addColorStop(1,'rgba(255,240,180,0)');tx.fillStyle=h;tx.beginPath();tx.moveTo(l/2-1,w*.05);tx.lineTo(l/2+r,-w*.55);tx.lineTo(l/2+r,w*.75);tx.lineTo(l/2-1,w*.3);tx.fill()});
     each(c=>{carShape(l,w,c.nose,c.tail);tx.lineJoin='round';if(ring){tx.strokeStyle=`rgba(${ring},.35)`;tx.lineWidth=8+beat*6;tx.stroke();tx.strokeStyle=`rgb(${ring})`;tx.lineWidth=5+beat;tx.stroke()}else{tx.strokeStyle='#000';tx.lineWidth=3;tx.stroke()}});
     each(c=>{
@@ -2626,6 +2644,7 @@ function fitUnion(){
   markWatched();
 }
 var edgesReady; // set once everything the labels draw from has loaded; a remembered view can ask sooner
+let drawnView=null; // the view the labels and background were last drawn for
 function drawLabels(){
   if(!edgesReady)return;
   const size=map.getSize(),z=map.getZoom(),px=Math.round(size.x*.35),py=Math.round(size.y*.35),W=size.x+2*px,H=size.y+2*py,dpr=Math.min(devicePixelRatio||1,Math.max(2,Math.min(3,Math.sqrt(8000000/(W*H)))));
@@ -2634,7 +2653,10 @@ function drawLabels(){
   lc.width=W*dpr;lc.height=H*dpr;lc.style.width=W+'px';lc.style.height=H+'px';
   const o=map.containerPointToLayerPoint([-px,-py]);L.DomUtil.setPosition(lc,o);
   lx.setTransform(dpr,0,0,dpr,0,0);lx.textBaseline='middle';lx.lineJoin='round';
-  const at=(a,b)=>{const p=map.latLngToContainerPoint([a,b]);return[p.x+px,p.y+py]};
+  // the map's own sum, written out: asking Leaflet for each of many thousands of points was a good part of the wait
+  const world=256*2**z,origin_=map.getPixelOrigin(),shift=map.layerPointToContainerPoint([0,0]),ox=shift.x-origin_.x+px,oy=shift.y-origin_.y+py;
+  const at=(a,b)=>{const s=Math.sin(a*Math.PI/180);return[Math.round((b+180)/360*world)+ox,Math.round((.5-Math.log((1+s)/(1-s))/(4*Math.PI))*world)+oy]};
+  drawnView={z,w:size.x,h:size.y,at:map.project(map.getCenter(),z)};
   drawDecor(W,H,dpr,at);chart(W,H,at,z);baseInk.end(W,H,dpr,map.containerPointToLatLng([-px,-py]));
   // occupancy grid: 1 = a Metro line runs here, 2 = taken
   const C=4,gw=Math.ceil(W/C),gh=Math.ceil(H/C),G=new Uint8Array(gw*gh);
@@ -2772,7 +2794,9 @@ function drawLabels(){
   fitUnion();
 }
 map.on('zoomend',styleRoads);
-map.on('moveend resize',()=>{if(!edgesReady)return;drawLabels();lc.style.opacity=dc.style.opacity=1;trainStage()});
+// A small nudge of the map is still well inside what's already drawn, so there is nothing to redraw
+const nudged=()=>{const v=drawnView,s=map.getSize(),z=map.getZoom();return!!v&&v.z===z&&v.w===s.x&&v.h===s.y&&map.project(map.getCenter(),z).distanceTo(v.at)<Math.min(s.x,s.y)*.12&&lc.style.opacity!=='0'};
+map.on('moveend resize',e=>{if(!edgesReady||e.type==='moveend'&&nudged())return;drawLabels();lc.style.opacity=dc.style.opacity=1;trainStage()});
 // the canvas can't ask for a web font until its style sheet is in, so fetch them once the page has loaded, then redraw
 addEventListener('load',()=>Promise.allSettled([T.station.font(14,true),T.station.font(14,false),T.sight.font(13),T.area.font(14),T.water.font,T.street.font(12)].map(f=>document.fonts.load(f))).then(()=>drawLabels()));
 for(const[k,name]of[['stations','Station Names'],['areas','Neighborhoods'],['sights','Attractions'],['streets','Large Streets'],['bars','Bar Districts'],['letters','Line Letters on Trains'],['large','Larger Text']]){

@@ -68,6 +68,17 @@ function carShape(l,w,nose,tail){ // side view, driving toward +x
   tx.closePath();
 }
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+// Each shadow is inked once and then stamped. Stroking four soft lines under every train on every frame
+// was what held the page below 80 frames a second.
+const shades=new Map();
+function shade(glow,long,w){
+  const key=[glow,long,w,tdpr].join();let c=shades.get(key);if(c)return c;
+  if(shades.size>300)shades.clear();
+  const pad=w*1.5;c=document.createElement('canvas');c.width=Math.ceil((long+pad*2)*tdpr);c.height=Math.ceil(pad*2*tdpr);
+  const g=c.getContext('2d');g.scale(tdpr,tdpr);g.lineCap='round';g.strokeStyle=glow||'#140c06';
+  for(const[grow,a]of[[1.1,.09],[.75,.13],[.45,.19],[.18,.27]]){g.globalAlpha=glow?a*1.25:a;g.lineWidth=w*(.85+grow);g.beginPath();g.moveTo(pad,pad);g.lineTo(pad+long,pad);g.stroke()}
+  shades.set(key,c);return c;
+}
 function drawTrains(){
   if(!origin)return;
   const W=tcv.width/tdpr,H=tcv.height/tdpr,l=carL,w=carW,step=(l+1.6)*mpp,z=map.getZoom(),beat=calm?.5:(Math.sin(performance.now()/190)+1)/2;
@@ -86,13 +97,14 @@ function drawTrains(){
     }
     if(z>=12.5&&labelsOn.letters)tags.push([t.line,cars[1],w,color]);
     { // a soft shadow under each train by day; on the printed maps at night, a glow in its line's colour
-      const dark=NIGHT&&LOOK!=='modern',pad=c=>{const d=l*.34;return[[c.x+Math.cos(c.g)*d,c.y+Math.sin(c.g)*d],[c.x-Math.cos(c.g)*d,c.y-Math.sin(c.g)*d]]},q=cars.flatMap(pad);
-      tx.save();tx.lineCap=tx.lineJoin='round';if(!dark)tx.translate(w*.12,w*.24);tx.beginPath();q.forEach((p,i)=>i?tx.lineTo(...p):tx.moveTo(...p));
-      tx.strokeStyle=dark?color:'#140c06';for(const[grow,a]of[[1.1,.09],[.75,.13],[.45,.19],[.18,.27]]){tx.globalAlpha=dark?a*1.25:a;tx.lineWidth=w*(.85+grow);tx.stroke()}tx.restore();
+      const dark=NIGHT&&LOOK!=='modern',d=l*.34,[p,q]=[cars[0],cars[1]].map((c,i)=>{const k=i?-d:d;return[c.x+Math.cos(c.g)*k,c.y+Math.sin(c.g)*k]});
+      const long=Math.hypot(p[0]-q[0],p[1]-q[1]),sprite=shade(dark?color:null,Math.round(long),w),pad=w*1.5;
+      tx.save();tx.translate(q[0]+(dark?0:w*.12),q[1]+(dark?0:w*.24));tx.rotate(Math.atan2(p[1]-q[1],p[0]-q[0]));
+      tx.drawImage(sprite,-pad,-pad,Math.round(long)+pad*2,pad*2);tx.restore();
     }
     const halt=atStation(t); // stopped with its doors open: each car's doors slide, a steam engine blows off
     const each=f=>{for(const c of cars){tx.save();tx.translate(c.x,c.y);tx.rotate(c.g);if(Math.cos(c.g)<-.01)tx.scale(1,-1);f(c);tx.restore()}};
-    if(T.car){T.car(each,l,w,color,ring,beat,z,halt);continue}
+    if(T.car){T.car(each,l,w,color,ring,beat,z,halt,t);continue}
     if(z>=14)each(c=>{if(!c.nose)return;const r=w*2.3,h=tx.createLinearGradient(l/2,0,l/2+r,0);h.addColorStop(0,'rgba(255,240,180,.6)');h.addColorStop(1,'rgba(255,240,180,0)');tx.fillStyle=h;tx.beginPath();tx.moveTo(l/2-1,w*.05);tx.lineTo(l/2+r,-w*.55);tx.lineTo(l/2+r,w*.75);tx.lineTo(l/2-1,w*.3);tx.fill()});
     each(c=>{carShape(l,w,c.nose,c.tail);tx.lineJoin='round';if(ring){tx.strokeStyle=`rgba(${ring},.35)`;tx.lineWidth=8+beat*6;tx.stroke();tx.strokeStyle=`rgb(${ring})`;tx.lineWidth=5+beat;tx.stroke()}else{tx.strokeStyle='#000';tx.lineWidth=3;tx.stroke()}});
     each(c=>{
