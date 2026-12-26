@@ -735,6 +735,7 @@ countLive();
 /*BEASTS*/
 /*EXTRAS*/
 /*CLOSURES*/
+/*WEATHER*/
 
 // ── Start ─────────────────────────────────────────────────────────
 openPanel(false);
