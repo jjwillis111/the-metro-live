@@ -101,8 +101,8 @@ let rideTimer=0,rideDrift=0;
 function stopRide(){if(riding!==null&&rideDrift)map.fire('moveend');rideDrift=0;riding=null;clearInterval(rideTimer);rideBar.hidden=true}
 function rideStep(){
   const t=trains.get(riding);if(!t?.marker){rideText.textContent='That train has left the map.';clearInterval(rideTimer);return}
-  const[top,under]=rideText.children,w=whereIs(t).match(/^(At|Next:) (.*?)(, Doors Open)?$/);
-  const head=`${LINES[t.line].name}${t.destName?' to '+niceName(t.destName):''}`,where=w?`${w[1]==='At'?(w[3]?'Doors Open at':'At'):'Next:'} ${niceName(w[2]).replace(/ /g,'\u00a0')}`:whereIs(t);
+  const[top,under]=rideText.children,w=whereIs(t).match(/^(At|Arriving at|Next:) (.*?)(, Doors Open)?$/);
+  const head=`${LINES[t.line].name}${t.destName?' to '+niceName(t.destName):''}`,where=w?`${w[3]?'Doors Open at':w[1]} ${niceName(w[2]).replace(/ /g,'\u00a0')}`:whereIs(t);
   if(top.textContent!==head)top.textContent=head;
   if(under.textContent!==where)under.textContent=where;
 }
