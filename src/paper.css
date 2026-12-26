@@ -254,7 +254,6 @@ body.finding .alert-chip,body.panel-open .alert-chip,body.sheet-open .alert-chip
 .alert-chip:not([hidden])~.road-chip{top:calc(var(--hdr) + 48px);}
 .pa+.pa{margin-top:7px;}.pa span{display:block;}
 .road-chip{text-align:left;max-width:min(290px,calc(100vw - 150px));line-height:1.3;}.road-chip small{display:block;font-size:calc(12px*var(--fs));font-weight:400;}
-.no-entry b{position:absolute;left:calc(100% + 3px);top:50%;transform:translateY(-50%);width:max-content;max-width:130px;padding:3px 7px;font:600 12px/1.2 var(--f-body);color:var(--txt);background:var(--surf);border:1px solid #d8473b;border-radius:8px;}
 /* the alerts and road tags sit inside each map's frame */
 :root{--edge:10px;}html.pictorial{--edge:17px;}html.fifties{--edge:21px;}
 .alert-chip{left:var(--edge);top:calc(var(--hdr) + var(--edge));}

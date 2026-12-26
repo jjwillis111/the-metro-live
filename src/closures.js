@@ -26,7 +26,7 @@ function roadHtml(c){
     (c.src==='permit'?row('Hours','Not Listed'):'')+(c.url?`<a class="popup-link" href="${esc(c.url)}" target="_blank" rel="noopener">Read the Police Notice ›</a>`:'');
 }
 function drawClosed(){
-  shut.clearLayers();if(!roadsOn)return;
+  shut.clearLayers();closedSigns=[];if(!roadsOn)return;
   const z=map.getZoom(),w=z>=15?8:z>=14?6.5:z>=13?5:3.5,marked=new Set();
   for(const c of closed){
     const now=live(c);if(!c.line||!now&&!soon(c))continue;
@@ -37,12 +37,13 @@ function drawClosed(){
     shut.addLayer(L.polyline(c.line,{pane:'closed',weight:22,opacity:0}).bindPopup(()=>roadHtml(c),{autoPan:false}));
     // zoomed out, one sign speaks for the whole event
     const k=z>=15.5?c.street+c.line[0]:c.title+c.quad;if(z<12||marked.has(k))continue;marked.add(k);
-    const s=z>=14?20:16,label=z>=15&&!marked.has(c.title)?`<b>${esc(c.unnamed?'Special Event':c.title)}</b>`:'';marked.add(c.title); // each event is named once
-    L.marker(c.line[c.line.length>>1],{pane:'closedSigns',alt:`${c.street} ${stateOfRoad(c)}`,icon:L.divIcon({className:'no-entry',iconSize:[s,s],html:noEntry(s,!now)+label})}).bindPopup(()=>roadHtml(c),{autoPan:false}).addTo(shut);
+    const s=z>=14?20:16,pos=c.line[c.line.length>>1];
+    closedSigns.push({pos,size:s,name:z>=15&&!marked.has(c.title)?c.unnamed?'Special Event':c.title:''});marked.add(c.title); // each event is named once, lettered with the other labels
+    L.marker(pos,{pane:'closedSigns',alt:`${c.street} ${stateOfRoad(c)}`,icon:L.divIcon({className:'no-entry',iconSize:[s,s],html:noEntry(s,!now)})}).bindPopup(()=>roadHtml(c),{autoPan:false}).addTo(shut);
   }
 }
 
-const roadSw=switchRow('Road Closures','Events and Street Closings',roadsOn,()=>{roadsOn=!roadsOn;store.set('closures',roadsOn);roadSw.setAttribute('aria-pressed',roadsOn);showRoads()});
+const roadSw=switchRow('Road Closures','Events and Street Closings',roadsOn,()=>{roadsOn=!roadsOn;store.set('closures',roadsOn);roadSw.setAttribute('aria-pressed',roadsOn);showRoads();drawLabels()});
 $('roadRows').append(roadSw);
 const roadList=document.createElement('div');$('roadRows').append(roadList);
 const roadChip=document.createElement('button');roadChip.className='alert-chip road-chip';roadChip.hidden=true;document.body.append(roadChip);
@@ -81,7 +82,7 @@ async function pollClosed(){
     const d=await r.json(),seen=Date.parse(d.sources?.police?.checked);
     closed=d.closures.map(c=>({...c,t0:Date.parse(c.start),t1:Date.parse(c.end)})).filter(c=>c.t1>Date.now());closedAt=seen||0;
   }catch(e){console.warn('Closures:',e.message);closed=closed.filter(c=>c.t1>Date.now())}
-  showRoads();
+  showRoads();drawLabels();
 }
 shut.addTo(map);map.on('zoomend',drawClosed);setInterval(pollClosed,600000);showRoads();pollClosed();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollClosed()});
