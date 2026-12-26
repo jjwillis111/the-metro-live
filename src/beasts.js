@@ -31,9 +31,9 @@ const towns=[
  ['Manassas',38.751,-77.475],['Fairfax',38.846,-77.306],['Clifton',38.78,-77.387],
  ['Occoquan',38.683,-77.26],['Mount Vernon',38.708,-77.086],['Laurel',39.099,-76.849],
  ['Bowie',38.943,-76.73],['Upper Marlboro',38.815,-76.75],['Olney',39.153,-77.067],
- ['Damascus',39.288,-77.203],['Frederick',39.414,-77.41],
- ['Columbia',39.203,-76.862],['Ellicott City',39.267,-76.799],['Waldorf',38.625,-76.911],
- ['La Plata',38.529,-76.975],['Quantico',38.52,-77.29],['Germantown',39.17,-77.27],
+ ['Damascus',39.288,-77.203],['Frederick',39.4158,-77.4128],
+ ['Columbia',39.2156,-76.8582],['Ellicott City',39.267,-76.799],['Waldorf',38.625,-76.911],
+ ['La Plata',38.529,-76.975],['Quantico',38.52,-77.29],['Germantown',39.1813,-77.2666],
  ['Dumfries',38.567,-77.33],['Warrenton',38.714,-77.796],['Annapolis',38.978,-76.492],
  ['Chantilly',38.894,-77.431],['Fredericksburg',38.303,-77.46],['Port Tobacco',38.514,-77.02]
 ];
