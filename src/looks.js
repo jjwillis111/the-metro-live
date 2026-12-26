@@ -1,5 +1,5 @@
 // ── The four maps. LOOK and NIGHT are set in the page head, before anything is drawn. ──
-const FAMOUS=new Set(['White House','US Capitol','Washington Monument','Lincoln Memorial','National Zoo','Chinatown','National Cathedral','Arlington Cemetery','Union Station','Jefferson Memorial','The Wharf','Nationals Park','Union Market','Kennedy Center']);
+const FAMOUS=new Set(['White House','US Capitol','Washington Monument','Lincoln Memorial','National Zoo','Chinatown','National Cathedral','Arlington Cemetery','Union Station','Jefferson Memorial','The Wharf','Nationals Park','Kennedy Center']);
 const KNOWN=new Set(['Navy Yard','Georgetown','Dupont Circle','Adams Morgan','Capitol Hill','H Street','Anacostia','Petworth','Brookland','Arlington','Alexandria','Old Town']);
 const GRAND=/^(Connecticut|Massachusetts|Pennsylvania|Wisconsin|Georgia|New York|Rhode Island|Constitution) Ave$|^(16th|14th|K|North Capitol) St$/;
 const MALL=/^(Independence|Maryland|Virginia) Ave$|^(7th|17th|East Capitol) St$/; // the few extra streets worth drawing up close
