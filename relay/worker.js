@@ -1,9 +1,8 @@
 // Relay for the DC Metro map (flights; at /wmata arrival predictions, alerts and elevator outages; at /buses live buses), deployed as the Cloudflare Worker "metro-planes".
-// The flight feeds don't let a web page read them directly. On 2026-12-24 a FlyItalyADSB key (the
-// secret FLYITALY_KEY, never in this file) answered dependably but heard fewer aircraft around
-// Washington than adsb.lol, and adsb.lol answers from Cloudflare only while its daily quota lasts
-// (500 per address, shared with other Workers). So both are asked and their aircraft combined.
-// adsb.fi is the spare (it refused Cloudflare with a 403 that day).
+// The flight feeds don't let a web page read them directly. A FlyItalyADSB key (the secret
+// FLYITALY_KEY, never in this file) answers dependably but hears fewer aircraft around Washington
+// than adsb.lol, so both are asked and their aircraft combined. adsb.fi is the spare (it refused
+// Cloudflare with a 403 on 2026-12-24).
 const SITE = 'https://jjwillis111.github.io';
 
 // WMATA's key (the secret WMATA_KEY) stays here. Its terms allow sharing the data with this app's
@@ -83,6 +82,27 @@ async function buses(request, env, url, headers) {
   } catch (e) { return new Response('{"error":"WMATA did not answer"}', { status: 502, headers }); }
 }
 
+// adsb.lol allows 500 requests a day from one address without a key and 1,000 with its free key (the
+// secret ADSBLOL_KEY, never in this file), so it is asked only every 2 minutes (720 a day at most, in each
+// Cloudflare data center). It adds mainly planes parked at Reagan, which can wait that long. If
+// FlyItalyADSB is down it is all there is, and is asked every 10 seconds until FlyItaly is back.
+let lastLol; // the last good answer this copy of the Worker saw, to ride out one that fails
+
+// One feed's aircraft, or why there are none. Only status codes and error names go out, never a key.
+async function feed(url, headers, ttl) {
+  try {
+    const r = await fetch(url, { headers: { 'user-agent': 'metro-planes-relay', ...headers }, signal: AbortSignal.timeout(5000), cf: { cacheTtlByStatus: { '200-299': ttl, '300-599': ttl }, cacheEverything: true } });
+    const out = { status: r.status, age: Math.max(0, Math.round((Date.now() - (Date.parse(r.headers.get('date')) || Date.now())) / 1000)) };
+    const left = r.headers.get('x-ratelimit-remaining');
+    if (left !== null) out.left = +left;
+    if (r.ok) {
+      const { ac } = await r.json();
+      if (Array.isArray(ac)) out.ac = ac; else out.why = 'no aircraft list';
+    } else out.why = r.status === 429 ? 'over its request limit' : 'refused';
+    return out;
+  } catch (e) { return { why: e.name === 'TimeoutError' ? 'timed out' : 'failed' }; }
+}
+
 export default {
   async fetch(request, env) {
     const headers = { 'access-control-allow-origin': SITE, 'content-type': 'application/json', 'cache-control': 'max-age=10' };
@@ -90,29 +110,46 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === '/track') return track(request, env, url, headers);
     if (url.pathname === '/buses') return buses(request, env, url, headers);
-    const tried = [];
-    const ask = async (source, url, extra) => {
-      try {
-        const r = await fetch(url, { headers: { 'user-agent': 'metro-planes-relay', ...extra }, signal: AbortSignal.timeout(5000), cf: { cacheTtlByStatus: { '200-299': 10, '300-599': 0 }, cacheEverything: true } });
-        if (!r.ok) { tried.push(source + ' ' + r.status); return null; }
-        const { ac } = await r.json();
-        if (Array.isArray(ac)) return { source, ac };
-      } catch (e) { tried.push(source + ' failed'); }
-      return null;
-    };
     // FlyItalyADSB takes its radius in kilometres, the others in nautical miles
-    let got = (await Promise.all([
-      env.FLYITALY_KEY && ask('flyitalyadsb', 'https://api.flyitalyadsb.com/v2/lat/38.9/lon/-77.03/dist/75', { 'X-Api-Key': env.FLYITALY_KEY }),
-      ask('adsb.lol', 'https://api.adsb.lol/v2/point/38.9/-77.03/40'),
-    ])).filter(Boolean);
-    if (!got.length) got = [await ask('adsb.fi', 'https://opendata.adsb.fi/api/v3/lat/38.9/lon/-77.03/dist/40')].filter(Boolean);
-    if (!got.length) return new Response(JSON.stringify({ error: 'no flight data', tried }), { status: 502, headers });
-    // one record per aircraft, the most recently heard position
-    const best = new Map();
-    for (const { ac } of got) for (const a of ac) {
-      const b = best.get(a.hex);
-      if (!b || (a.seen_pos ?? 1e9) < (b.seen_pos ?? 1e9)) best.set(a.hex, a);
+    const fly = env.FLYITALY_KEY ? await feed('https://api.flyitalyadsb.com/v2/lat/38.9/lon/-77.03/dist/75', { 'X-Api-Key': env.FLYITALY_KEY }, 10) : { why: 'no key set' };
+    const slow = !!fly.ac;
+    let lol = await feed('https://api.adsb.lol/v2/point/38.9/-77.03/40' + (slow ? '' : '?live'), env.ADSBLOL_KEY ? { 'x-api-key': env.ADSBLOL_KEY } : {}, slow ? 120 : 10);
+    const feeds = { flyitalyadsb: fly, 'adsb.lol': lol };
+    lol.key = !!env.ADSBLOL_KEY;
+    if (lol.ac) lastLol = { at: Date.now() - lol.age * 1000, ac: lol.ac };
+    else if (lastLol && Date.now() - lastLol.at < 600000) {
+      lol.ac = lastLol.ac;
+      lol.age = Math.round((Date.now() - lastLol.at) / 1000);
     }
-    return new Response(JSON.stringify({ source: got.map(g => g.source).join('+'), ac: [...best.values()] }), { headers });
+
+    // one record per aircraft, the most recently heard position
+    const best = new Map(), heard = new Map(), used = [];
+    const take = (a, seen) => {
+      if (best.has(a.hex) && seen >= heard.get(a.hex)) return false;
+      best.set(a.hex, a); heard.set(a.hex, seen); return true;
+    };
+    if (fly.ac) {
+      used.push('flyitalyadsb');
+      for (const a of fly.ac) take(a, (a.seen_pos ?? 1e9) + fly.age);
+    }
+    if (lol.ac) {
+      let added = 0, left = 0;
+      for (const a of lol.ac) {
+        // From an older copy, only planes on the ground: one in the air would stand still, jump or blink.
+        // A parked plane keeps the "seen" it had when fetched, or the map would drop it between copies.
+        if (lol.age > 15 && a.alt_baro !== 'ground') { if (!best.has(a.hex)) left++; continue; }
+        if (take(a, (a.seen_pos ?? 1e9) + lol.age)) added++;
+      }
+      if (added) used.push('adsb.lol');
+      lol.added = added;
+      lol.airborneLeftOut = left;
+    }
+    if (!used.length) {
+      const fi = feeds['adsb.fi'] = await feed('https://opendata.adsb.fi/api/v3/lat/38.9/lon/-77.03/dist/40', {}, 10);
+      if (fi.ac) { used.push('adsb.fi'); for (const a of fi.ac) take(a, a.seen_pos ?? 1e9); }
+    }
+    for (const f of Object.values(feeds)) if (f.ac) { f.planes = f.ac.length; delete f.ac; }
+    if (!used.length) return new Response(JSON.stringify({ error: 'no flight data', feeds }), { status: 502, headers });
+    return new Response(JSON.stringify({ source: used.join('+'), feeds, ac: [...best.values()] }), { headers });
   },
 };
