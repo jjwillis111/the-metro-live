@@ -133,7 +133,7 @@ map.attributionControl.setPrefix(false); // Leaflet's licence notice travels wit
 // and tapping the line opens the rest. Feeds switched on later (boats, planes) are extras, part of "the rest".
 map.attributionControl._update=function(){
   const [base,...more]=Object.keys(this._attributions).filter(k=>this._attributions[k]);
-  this._container.innerHTML=(base||'')+more.map(m=>`<span class="cr-x">, ${m}</span>`).join('');
+  this._container.innerHTML=(base||'')+more.map(m=>m.includes('cr-keep')?`, ${m}`:`<span class="cr-x">, ${m}</span>`).join('');
 };
 map.attributionControl.addAttribution('Trains: WMATA<span class="cr-x">. Map: Open Data DC, MWCOG, US Census, Mapzen/USGS,</span><span class="cr-p"> ·</span><span class="cr-x"> Overture Maps,</span> © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a><span class="cr-x"> contributors. Not affiliated with WMATA</span>');
 function fitCredits(){
@@ -731,6 +731,7 @@ function setTrains(on){
 }
 trainBtn.onclick=()=>setTrains(!trainsOn);
 countLive();
+/*RAIL*/
 /*BEASTS*/
 /*EXTRAS*/
 /*CLOSURES*/

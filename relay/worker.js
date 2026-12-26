@@ -1,4 +1,4 @@
-// Relay for the DC Metro map (flights; at /wmata arrival predictions, alerts and elevator outages; at /buses live buses), deployed as the Cloudflare Worker "metro-planes".
+// Relay for the DC Metro map (flights; at /wmata arrival predictions, alerts and elevator outages; at /buses live buses; at /rail MARC and VRE trains), deployed as the Cloudflare Worker "metro-planes".
 // The flight feeds don't let a web page read them directly. A FlyItalyADSB key (the secret
 // FLYITALY_KEY, never in this file) answers dependably but hears fewer aircraft around Washington
 // than adsb.lol, so both are asked and their aircraft combined. adsb.fi is the spare (it refused
@@ -103,11 +103,66 @@ async function feed(url, headers, ttl) {
   } catch (e) { return { why: e.name === 'TimeoutError' ? 'timed out' : 'failed' }; }
 }
 
+// ── MARC and VRE trains ──
+// Both publish GTFS-realtime, which is protocol buffers, and neither lets a web page read it. No key is needed. VRE asks
+// not to be read more than about once a minute. (Amtrak's trains are read by the page itself, from Amtraker.)
+const RAIL = {
+  marc: ['https://mdotmta-gtfs-rt.s3.amazonaws.com/MARC+RT/marc-vp.pb', 'https://mdotmta-gtfs-rt.s3.amazonaws.com/MARC+RT/marc-tu.pb', 20],
+  vre: ['https://gtfs.vre.org/containercdngtfsupload/VehiclePositionFeed', 'https://gtfs.vre.org/containercdngtfsupload/TripUpdateFeed', 55],
+};
+// one protocol buffer message as { field number: [values] }: whole numbers as numbers, everything else as bytes
+function proto(b) {
+  const out = {};
+  let i = 0;
+  const varint = () => { let v = 0n, s = 0n, c; do { c = b[i++]; v |= BigInt(c & 127) << s; s += 7n; } while (c & 128); return Number(BigInt.asIntN(64, v)); };
+  while (i < b.length) {
+    const tag = varint(), type = tag & 7;
+    let v;
+    if (type === 0) v = varint();
+    else { const n = type === 2 ? varint() : type === 5 ? 4 : 8; v = b.subarray(i, i += n); }
+    (out[Math.floor(tag / 8)] ??= []).push(v);
+  }
+  return out;
+}
+const sub = (m, f) => m?.[f] ? proto(m[f][0]) : undefined;
+const text = (m, f) => m?.[f] ? new TextDecoder().decode(m[f][0]) : '';
+const float = (m, f) => m?.[f] ? new DataView(m[f][0].buffer, m[f][0].byteOffset, 4).getFloat32(0, true) : null;
+// [trip, route, lat, lng, bearing, metres a second, seconds since heard, seconds late, next stop, last stop, vehicle]
+async function line([positions, updates, ttl]) {
+  const read = async url => {
+    const r = await fetch(url, { signal: AbortSignal.timeout(7000), cf: { cacheTtlByStatus: { '200-299': ttl, '300-599': 0 }, cacheEverything: true } });
+    if (!r.ok) throw new Error(r.status);
+    return (proto(new Uint8Array(await r.arrayBuffer()))[2] || []).map(proto);
+  };
+  const [vp, tu] = await Promise.all([read(positions), read(updates).catch(() => [])]);
+  const now = Date.now() / 1000, trips = new Map();
+  for (const e of tu) {
+    const u = sub(e, 3);
+    if (u) trips.set(text(sub(u, 1), 1), (u[2] || []).map(proto));
+  }
+  return vp.flatMap(e => {
+    const v = sub(e, 4), p = sub(v, 2), t = sub(v, 1);
+    if (!p) return [];
+    const trip = text(t, 1), stops = trips.get(trip) || [];
+    const when = s => (sub(s, 3) || sub(s, 2))?.[2]?.[0];
+    const next = stops.find(s => when(s) > now);
+    const late = (sub(next, 2) || sub(next, 3))?.[1]?.[0] ?? (next ? 0 : null);
+    return [[trip, text(t, 5), float(p, 1), float(p, 2), float(p, 3), float(p, 5), v[5] ? Math.round(now - v[5][0]) : 0, late, text(next, 4), text(stops.at(-1), 4), text(sub(v, 8), 2) || text(sub(v, 8), 1)]];
+  });
+}
+async function rail(request, headers) {
+  if (request.headers.get('origin') !== SITE) return new Response('{"error":"not for this caller"}', { status: 403, headers });
+  const out = { at: Date.now() };
+  await Promise.all(Object.entries(RAIL).map(async ([name, feed]) => { try { out[name] = await line(feed); } catch (e) {} })); // one railroad's feed failing leaves the other
+  return new Response(JSON.stringify(out), { headers });
+}
+
 export default {
   async fetch(request, env) {
     const headers = { 'access-control-allow-origin': SITE, 'content-type': 'application/json', 'cache-control': 'max-age=10' };
     if (new URL(request.url).pathname === '/wmata') return wmata(request, env, headers);
     const url = new URL(request.url);
+    if (url.pathname === '/rail') return rail(request, headers);
     if (url.pathname === '/track') return track(request, env, url, headers);
     if (url.pathname === '/buses') return buses(request, env, url, headers);
     // FlyItalyADSB takes its radius in kilometres, the others in nautical miles

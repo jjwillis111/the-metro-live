@@ -1,0 +1,273 @@
+// ── Amtrak, MARC and VRE, off until switched on ───────────────────
+// Real reports only: Amtrak's trains from Amtraker (an unofficial copy of Amtrak's own tracker, a new position every few
+// minutes), MARC's and VRE's from their own feeds by way of relay/worker.js. A train runs along real track
+// (data/rail.json, tools/rail.py) from its last report to its newest and waits there; nothing is guessed ahead.
+let railOn=store.get('rail',false),railTimer=0,railBusy=false,railNote='',railCredit=false,railOpen=null,railTick=0,railDrawn=0;
+const RAIL_STOPS=GEO.RAIL.marc,trackLines={};
+for(const[k,v]of Object.entries(GEO.RAIL.lines))trackLines[k]=busLine(v); // metres along it from Union Station
+const riders=new Map(),ridersGone=new Set();
+const RAIL_HUE={amtrak:'#2463ad',marc:'#f28c1c',vre:'#c9303c'},RAIL_NAME={amtrak:'Amtrak',marc:'MARC',vre:'VRE'};
+const AMTRAKER='https://api.amtraker.com/v3/trains';
+map.createPane('rails').style.cssText+='z-index:384;pointer-events:none'; // the track, under Metro's lines
+map.createPane('railtrains').style.cssText+='z-index:630;pointer-events:none'; // the trains, under Metro's trains
+const trackCv=map.getPane('rails').appendChild(document.createElement('canvas')),trackInk=trackCv.getContext('2d');
+const railCv=map.getPane('railtrains').appendChild(document.createElement('canvas')),railInk=railCv.getContext('2d');
+let trackShow=0;
+
+// ── Their pictures: side on, driving toward +x, in a box 40 long ──
+// An engine and a coach for each map's own time. 'hue' is the railroad's colour.
+const RAIL_COLOR={
+  modern:pick({line:'#0b1120',body:'#e6ebf2',dark:'#3a4558',glass:'#22304c',wheel:'#0b1120',lamp:'#fff3bf'},{line:'#000',body:'#cfc8bf',dark:'#4a3f37',glass:'#1f1915',wheel:'#2c231d',lamp:'#fff3bf'}),
+  pictorial:pick({line:'#22160d',body:'#fbf0d2',dark:'#3b2c22',glass:'#f7e3a6',wheel:'#8a2f1f',lamp:'#f4cf5b'},{line:'#000',body:'#d9c9a4',dark:'#5a4636',glass:'#f7e3a6',wheel:'#8a4a34',lamp:'#f4cf5b'}),
+  survey:pick({line:'#2b1d14',body:'#e2c09a',dark:'#4a3222',glass:'#2b1d14',wheel:'#8a5a36',lamp:'#f0d8b4'},{line:'#000',body:'#c79f72',dark:'#5a4029',glass:'#1a1009',wheel:'#8a6841',lamp:'#ecd0ac'}),
+  fifties:pick({line:'#39414a',body:'#eef3f4',dark:'#66727c',glass:'#2b343c',wheel:'#39414a',lamp:'#ffe58a'},{line:'#000',body:'#c9d2d6',dark:'#4a555e',glass:'#ffe9a8',wheel:'#222a30',lamp:'#ffe58a'})}[LOOK];
+const wheels=(r,y,...xs)=>['wheel',xs.map(x=>disc(x,y,r)).join('')];
+const windows=(x,n,y,w,h,gap)=>['glass',Array.from({length:n},(_,i)=>`M${x+i*(w+gap)} ${y}h${w}v${h}h${-w}Z`).join('')];
+const RAIL_ART={
+  modern:{engine:[['body','M-20 -7H9Q17 -6 20 2V5H-20Z'],['hue','M-20 0H18.6L20 3H-20Z','flat'],['glass','M9 -5Q14 -4 16.5 -1H9Z'],['dark','M-13 -9.5H-1V-7H-13Z'],windows(-17,4,-4.5,3,2.6,2.2),wheels(2.7,6.6,-14,-8,8,14),['lamp',disc(18.6,3.6,1),'flat']],
+    coach:[['body','M-20 -7H20V5H-20Z'],['hue','M-20 1H20V3.6H-20Z','flat'],windows(-17,7,-4.5,3.6,4,1.7),wheels(2.7,6.6,-14,-8,8,14)]},
+  // 1926: a steam locomotive and a clerestory coach
+  pictorial:{engine:[['dark','M-6 -4H14Q17 -4 17 0V3H-6Z'],['dark','M10 -10H14V-4H10Z'],['dark','M1 -6.5Q3.5 -8 6 -6.5V-4H1Z'],['hue','M-19 -9H-6V4H-19Z'],['dark','M-20 -11H-5V-9H-20Z'],windows(-16.5,2,-7,3.6,4,1.8),['hue','M-6 2H18V4H-6Z','flat'],['dark','M16 4L21 8H15Z'],wheels(4,5.4,-12,-2,7),wheels(2.3,7,15),['lamp',disc(17.6,-1.6,1.4),'flat']],
+    coach:[['hue','M-19 -6H19V5H-19Z'],['dark','M-20 -7.5H20V-6H-20ZM-13 -10H13V-7.5H-13Z'],windows(-16.5,6,-3.8,3.6,4.6,2),wheels(2.8,6.8,-14,-8,8,14)]},
+  // 1801: the newest thing there was, a high-pressure engine with a great flywheel, drawing open carriages
+  survey:{engine:[['wood','M-15 1H15V4H-15Z'],['dark','M-10 -6H10Q13 -2.5 10 1H-10Z'],['dark','M6 -13H9V-6H6Z'],['hue','M-10 -4H-7V1H-10ZM1 -6H4V1H1Z','flat'],['','M-9 -6L-1 -10M-12 -2a7 7 0 1 0 .1 0M-12 -2V12M-19 5H-5M-17 0L-7 10M-7 0L-17 10'],wheels(4,6,2,12)],
+    coach:[['body','M-17 -4H17L15 3H-15Z'],['hue','M-18 -5.5H18V-3.5H-18Z'],['','M-12 -5.5V-10M12 -5.5V-10M-16 -10H16M-21 1H-16M16 1H21'],windows(-12,4,-2,4,3,2.7),wheels(3.8,6,-10,10)]},
+  // 1950s: a streamlined diesel and a fluted coach
+  fifties:{engine:[['body','M-20 -7H5Q17 -7 20 3Q20.5 5.5 17 5.5H-20Z'],['hue','M-20 -.5H8Q15 0 18 5.5H-20Z','flat'],['glass','M6 -5.5Q11 -5 13 -2.5H6Z'],['dark','M-20 -7H-4V-5.4H-20Z','flat'],windows(-16,3,-4.4,3.2,2.8,3),wheels(2.8,6.8,-14,-8,7,13),['lamp',disc(19,2,1.1),'flat']],
+    coach:[['body','M-19 -7Q0 -9 19 -7V5H-19Z'],['hue','M-19 1.2H19V5H-19Z','flat'],['','M-19 2.6H19'],windows(-16.5,6,-4.4,4,4,1.8),wheels(2.8,6.8,-13,-8,8,13)]}}[LOOK];
+const railPics=new Map();
+function railPic(sys,part,l,dpr){ // inked once at each size, then stamped
+  const key=[sys,part,l,dpr].join();let c=railPics.get(key);if(c)return c;
+  if(railPics.size>90)railPics.clear();
+  const ink={...RAIL_COLOR,hue:RAIL_HUE[sys],wood:NIGHT?'#6f4e2f':'#8a5a36'},art=RAIL_ART[part].map(([f,d,flat])=>[ink[f],new Path2D(d),flat]);
+  const k=l/40*dpr*1.5;c=document.createElement('canvas');c.width=Math.ceil(48*k);c.height=Math.ceil(32*k);
+  const g=c.getContext('2d');g.scale(k,k);g.translate(24,16);g.lineJoin=g.lineCap='round';g.strokeStyle=RAIL_COLOR.line;
+  g.lineWidth=3.2;for(const[f,p,flat]of art)if(!flat)g.stroke(p);
+  g.lineWidth=l<22?.8:1.1;for(const[f,p,flat]of art){if(f){g.fillStyle=f;g.fill(p)}if(!flat)g.stroke(p)}
+  railPics.set(key,c);return c;
+}
+
+// ── The track under them ──
+const TRACK_INK={modern:pick('#8f9bb3','#85766a'),pictorial:pick('#4a3426','#8a6c48'),survey:pick('#2b1d14','#8a6a48'),fifties:pick('#4f5a63','#66737c')}[LOOK];
+let trackAt=null;
+function drawTrack(){
+  const size=map.getSize();if(!size.x)return;
+  if(!trackShow){trackInk.setTransform(1,0,0,1,0,0);trackInk.clearRect(0,0,trackCv.width,trackCv.height);trackAt=null;return}
+  const room=lineRoom(),W=size.x+2*room.x,H=size.y+2*room.y,dpr=Math.min(devicePixelRatio||1,2),w=Math.round(W*dpr),h=Math.round(H*dpr),z=map.getZoom(),s=2**z;
+  if(trackCv.width!==w||trackCv.height!==h){trackCv.width=w;trackCv.height=h;trackCv.style.width=W+'px';trackCv.style.height=H+'px'}
+  trackAt=map.containerPointToLayerPoint([-room.x,-room.y]);L.DomUtil.setPosition(trackCv,trackAt);
+  const g=trackInk,o=map.getPixelOrigin().add(trackAt);g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+  const path=new Path2D();
+  for(const t of Object.values(trackLines))for(let i=0;i<t.n;i++){const x=t.x[i]*s-o.x,y=t.y[i]*s-o.y;i?path.lineTo(x,y):path.moveTo(x,y)}
+  g.strokeStyle=TRACK_INK;g.lineJoin='round';g.globalAlpha=soft(trackShow)*.75;
+  g.lineWidth=z<12?1:1.3;g.stroke(path);
+  g.lineWidth=z<12?3.6:z<14?5:7;g.setLineDash([1.4,z<12?4:6]);g.stroke(path);g.setLineDash([]); // ties, as a map marks a railroad
+}
+
+// ── Reports ──
+function snap(t,x,y){ // metres along a track, and how far off it
+  let best=1e9,at=0;
+  for(let i=1;i<t.n;i++){
+    const X=t.x[i]-t.x[i-1],Y=t.y[i]-t.y[i-1],s=X*X+Y*Y,f=s?Math.max(0,Math.min(1,((x-t.x[i-1])*X+(y-t.y[i-1])*Y)/s)):0,off=Math.hypot(x-t.x[i-1]-f*X,y-t.y[i-1]-f*Y);
+    if(off<best){best=off;at=t.d[i-1]+f*(t.d[i]-t.d[i-1])}
+  }
+  return{d:at,off:best*WORLD};
+}
+const HEADING={N:0,NE:45,E:90,SE:135,S:180,SW:225,W:270,NW:315};
+function setRider(r){ // a new report
+  const q=map.project(r.ll,0),now=performance.now(),mine=r.sys==='marc'?['penn','camden','brunswick']:r.sys==='vre'?['fred','manassas']:Object.keys(trackLines);
+  let key=null,at=null;
+  if(r.key&&mine.includes(r.key)){const s=snap(trackLines[r.key],q.x,q.y);if(s.off<60){key=r.key;at=s}} // stays on its line where lines share track
+  if(!key)for(const k of mine){const s=snap(trackLines[k],q.x,q.y);if(s.off<250&&(!at||s.off<at.off)){key=k;at=s}}
+  if(r.set)riderSpot(r);
+  const far=r.set?Math.hypot(q.x-r.x,q.y-r.y)*WORLD:0,since=r.set?Math.max(0,(r.heard-r.was)/1000):0;
+  const jump=far>Math.max(1500,since*70); // faster than any train here: somewhere else altogether
+  r.takes=r.set&&!jump?Math.max(8000,Math.min(240000,since*1000)):0;r.left=now;if(jump)r.show=0;
+  if(key){
+    const t=trackLines[key];let from=r.takes?r.d:at.d;
+    if(r.takes&&key!==r.key){const s=snap(t,r.x,r.y);if(s.off<250)from=s.d;else{r.takes=0;r.show=0;from=at.d}} // on to another line
+    if(r.takes&&Math.abs(at.d-from)<60)at.d=from; // a few metres either way is the noise in its position
+    if(r.takes&&at.d!==from)r.way=Math.sign(at.d-from);
+    else if(r.bearing!==null&&!r.still){const p=lineAt(t,Math.max(0,at.d-30)),n=lineAt(t,at.d+30),a=Math.atan2(n[0]-p[0],p[1]-n[1]);r.way=Math.cos(a-r.bearing*Math.PI/180)>=0?1:-1}
+    r.way??=r.inbound?-1:1;r.d0=from;r.d1=at.d;r.d=from;
+  }else{r.x0=r.takes?r.x:q.x;r.y0=r.takes?r.y:q.y;r.x1=q.x;r.y1=q.y}
+  r.key=key;if(!r.set){r.set=true;r.show=0}
+  riderSpot(r);
+}
+function riderSpot(r){ // where its engine is, in pixels of the whole world at zoom 0
+  const u=r.takes?Math.min(1,(performance.now()-r.left)/r.takes):1,f=.7*u+.3*soft(u);r.going=u<1&&(r.key?Math.abs(r.d1-r.d0)>5:Math.hypot(r.x1-r.x0,r.y1-r.y0)*WORLD>5);
+  if(r.key){r.d=r.d0+(r.d1-r.d0)*f;[r.x,r.y]=lineAt(trackLines[r.key],r.d)}
+  else{r.x=r.x0+(r.x1-r.x0)*f;r.y=r.y0+(r.y1-r.y0)*f}
+}
+const railLists={amtrak:[],marc:[],vre:[]},railGot={};
+const inBox=(a,o)=>a>38.47&&a<39.33&&o>-77.66&&o<-76.42;
+function fromAmtraker(j){
+  const out=[];
+  for(const list of Object.values(j))for(const t of list){
+    if(t.trainState!=='Active'||(t.provider&&t.provider!=='Amtrak')||!inBox(t.lat,t.lon))continue;
+    const i=(t.stations||[]).findIndex(s=>s.status==='Enroute'),next=t.stations?.[i],late=next&&next.arr&&next.schArr?Math.round((Date.parse(next.arr)-Date.parse(next.schArr))/60000):null;
+    out.push({id:'a'+t.trainID,sys:'amtrak',number:t.trainNum,name:t.routeName,ll:[t.lat,t.lon],heard:Date.parse(t.lastValTS||t.updatedAt),bearing:HEADING[t.heading]??null,
+      mph:Math.round(t.velocity||0),still:(t.velocity||0)<2,to:t.destName,next:next?.name||'',late,inbound:t.destCode==='WAS'});
+  }
+  return out;
+}
+function fromFeed(sys,rows,at){
+  return rows.filter(v=>inBox(v[2],v[3])).map(([trip,route,lat,lng,bearing,speed,age,late,next,last,car])=>{
+    const number=(trip.match(/\d+/)||[car])[0],inbound=sys==='vre'?number%2===0:last==='11958';
+    return{id:sys+trip,sys,number,name:sys==='vre'?(route==='4'?'Manassas Line':'Fredericksburg Line'):{11704:'Brunswick Line',11705:'Penn Line',11706:'Camden Line'}[route]||'',ll:[lat,lng],heard:at-age*1000,bearing:bearing===null?null:Math.round(bearing),
+      mph:speed===null?null:Math.round(speed*2.23694),still:speed!==null&&speed<1,to:sys==='vre'?(inbound?'Union Station':route==='4'?'Broad Run':'Spotsylvania'):RAIL_STOPS[last]||'',next:sys==='marc'?RAIL_STOPS[next]||'':'',late:late===null?null:Math.round(late/60),inbound};
+  });
+}
+function takeRail(){
+  const now=Date.now(),seen=new Set();
+  if(railOn)for(const sys in railLists)for(const n of railLists[sys]){
+    if(now-n.heard>720000)continue; // silent for 12 minutes: not shown as though it were there
+    seen.add(n.id);let r=riders.get(n.id);if(!r)riders.set(n.id,r={show:0,set:false});
+    const moved=!r.ll||r.ll[0]!==n.ll[0]||r.ll[1]!==n.ll[1],was=r.heard;
+    Object.assign(r,n);
+    if(moved){r.was=was;setRider(r)}
+  }
+  for(const[id,r]of riders)if(!seen.has(id)){riders.delete(id);if(r.show>0)ridersGone.add(r)}
+  countRail();
+}
+const riderPoint=r=>map.latLngToContainerPoint(map.unproject([r.x,r.y],0));
+let railSeen=0; // how many are on the screen, for the header's count of everything live
+function countRail(){
+  const s=map.getSize();railSeen=0;for(const r of riders.values()){if(!r.set)continue;const p=riderPoint(r);if(p.x>0&&p.y>0&&p.x<s.x&&p.y<s.y)railSeen++}
+  if(railOn)showRail(railNote||`${railSeen} ${railSeen===1?'Train':'Trains'}`);
+  countLive();
+}
+
+// ── Drawing ──
+let railAt=null;
+const railLong=z=>z<=10?12:z<=11?15:z<=12?19:z<=13?23:z<14?26:z<15?31:z<16?37:44; // one car, on screen
+function drawRail(){
+  const size=map.getSize();if(!size.x)return;railDrawn=performance.now();
+  const room=lineRoom(),W=size.x+2*room.x,H=size.y+2*room.y,dpr=Math.min(devicePixelRatio||1,2),w=Math.round(W*dpr),h=Math.round(H*dpr);
+  if(railCv.width!==w||railCv.height!==h){railCv.width=w;railCv.height=h;railCv.style.width=W+'px';railCv.style.height=H+'px'}
+  railAt=map.containerPointToLayerPoint([-room.x,-room.y]);L.DomUtil.setPosition(railCv,railAt);
+  const g=railInk,o=map.getPixelOrigin().add(railAt),z=map.getZoom(),s=2**z,l=railLong(z),gap=(l+1.2)/s,n=z<12?2:3,mpx=WORLD/s,tags=[];
+  g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+  const was=tx;tx=g; // the puffs are art.js's, inked on whatever sheet it is handed
+  for(const r of[...ridersGone,...riders.values()]){
+    if(!r.set||!r.show)continue;
+    const x=r.x*s-o.x,y=r.y*s-o.y;if(x<-120||y<-120||x>W+120||y>H+120)continue;
+    const cars=[];
+    for(let i=0;i<n;i++){ // the engine leads; its coaches follow along the same track
+      let at,a,b;
+      if(r.key){
+        const t=trackLines[r.key],end=t.d[t.n-1],half=(n-1)/2*gap*WORLD,mid=Math.max(half,Math.min(end-half,r.d)),d=mid+r.way*((n-1)/2-i)*gap*WORLD,reach=l*.42*mpx*r.way;
+        at=lineAt(t,d);a=lineAt(t,d+reach);b=lineAt(t,d-reach);
+      }else{const g0=(r.bearing??90)*Math.PI/180,k=((n-1)/2-i)*gap;at=[r.x+Math.sin(g0)*k,r.y-Math.cos(g0)*k];a=[at[0]+Math.sin(g0),at[1]-Math.cos(g0)];b=at}
+      cars.push({x:at[0]*s-o.x,y:at[1]*s-o.y,g:Math.atan2(a[1]-b[1],a[0]-b[0])});
+    }
+    const seen=soft(r.show);g.globalAlpha=seen;
+    const up=rollOf(r,cars[0].g);
+    for(let i=n-1;i>=0;i--){
+      const c=cars[i],pic=railPic(r.sys,i?'coach':'engine',l,dpr),pw=pic.width/dpr/1.5,ph=pic.height/dpr/1.5;
+      g.save();g.translate(c.x,c.y);g.rotate(c.g);g.scale(1,up);g.drawImage(pic,-pw/2,-ph/2,pw,ph);g.restore();
+    }
+    // smoke from the old engines while they run; steam, on every map, from one standing still
+    r.puffing=ease(r.puffing||0,r.going&&(LOOK==='pictorial'||LOOK==='survey')?1:0,.05);r.halted=ease(r.halted||0,r.still&&!r.going?1:0,.04);
+    const e=cars[0],plumes=Math.max(r.puffing,r.halted);
+    if(plumes>.02&&z>=11){
+      const k=l/40,stack=[e.x+Math.cos(e.g)*k*10,e.y+Math.sin(e.g)*k*10-k*11];
+      for(let i=0;i<4;i++){const[f,a]=puffOf(r,'fume',i,4,.6,plumes);puff(stack[0]-(r.going?Math.cos(e.g)*f*l*.7:0),stack[1]-f*l*.6-(r.going?Math.sin(e.g)*f*l*.7:0),k*(3+f*6),a*thin(f)*seen,NIGHT?'#b9b2a8':'#fffaf0',NIGHT?null:'rgba(60,45,35,.45)')}
+      g.globalAlpha=seen;
+    }
+    const top=cars.reduce((a,c)=>c.y<a.y?c:a);tags.push([r,top.x,top.y]); // the name sits over the highest car, clear of the rest
+  }
+  tx=was;
+  const t=Math.max(0,Math.min(1,(z-13)*2)),fs=z>=15?11.5:10.5,taken=[]; // names, once there is room for them
+  g.font=`700 ${fs}px ${F}`;g.textAlign='center';g.textBaseline='middle';g.lineWidth=1;
+  tags.sort((p,q)=>(q[0]===railOpen)-(p[0]===railOpen));
+  for(const[r,x,y]of tags){
+    const on=r===railOpen?1:t;if(!on)continue;
+    const word=`${RAIL_NAME[r.sys]} ${r.number}`,bw=g.measureText(word).width+9,bh=fs+4,cy=y-l*.45-bh/2-2;
+    if(taken.some(q=>Math.abs(q[0]-x)<(q[2]+bw)/2+1&&Math.abs(q[1]-cy)<bh+1))continue;taken.push([x,cy,bw]);
+    g.globalAlpha=soft(r.show)*on;g.beginPath();g.roundRect(x-bw/2,cy-bh/2,bw,bh,3);g.fillStyle=RAIL_HUE[r.sys];g.fill();g.strokeStyle=RAIL_COLOR.line;g.stroke();g.fillStyle=r.sys==='marc'?'#1a0f05':'#fff';g.fillText(word,x,cy+.5);
+  }
+  g.globalAlpha=1;
+}
+let railCardAt='',railLast=0;
+function runRail(now){
+  if(railOn||ridersGone.size||riders.size||trackShow)requestAnimationFrame(runRail);else{railTick=0;return}
+  if(zooming())return;
+  const dt=Math.min(250,now-railLast||16)/1000;
+  const trackWant=railOn?1:0;
+  if(trackShow!==trackWant){railLast=now;trackShow=ease(trackShow,trackWant,Math.min(250,now-(railDrawn||now)||16)/700);drawTrack()}
+  const z=map.getZoom();let quick=ridersGone.size>0||trackShow!==trackWant,busy=false;
+  for(const r of riders.values()){if(!r.set)continue;if(r.show<1)quick=true;if(r.going||r.still)busy=true}
+  // far out a train moves a pixel in a second or more, so it is redrawn only as often as shows; steam needs more
+  if(now-railDrawn<(quick?15:calm?1000:busy?Math.max(33,Math.min(250,WORLD/2**z/40*1000)):500))return;
+  railLast=now;
+  for(const r of ridersGone){r.show=ease(r.show,0,dt/.7);if(!r.show)ridersGone.delete(r)}
+  for(const r of riders.values()){if(!r.set)continue;riderSpot(r);r.show=ease(r.show,1,dt/.7)}
+  drawRail();
+  if(railOpen){if(riders.get(railOpen.id)!==railOpen)map.closePopup(railCard);else{const p=map.unproject([railOpen.x,railOpen.y],0),q=map.latLngToLayerPoint(p).round()+'';if(q!==railCardAt){railCardAt=q;railCard.setLatLng(p);replace()}}}
+}
+const startRail=()=>{if(!railTick)railTick=requestAnimationFrame(runRail)};
+map.on('zoom viewreset resize',()=>{if(railOn){drawTrack();drawRail()}});
+map.on('move',()=>{ // draw again before a drag brings a sheet's edge into view
+  if(!railOn||!railAt||zooming())return;const room=lineRoom(),at=map.containerPointToLayerPoint([-room.x,-room.y]);
+  if(Math.abs(at.x-railAt.x)>room.x*.9||Math.abs(at.y-railAt.y)>room.y*.9){drawTrack();drawRail()}
+});
+map.on('moveend',()=>{if(!railOn)return;drawTrack();drawRail();countRail()});
+
+// ── A train's card ──
+function railHtml(r){
+  const row=(k,v)=>`<div class="popup-row"><span>${k}</span><span>${esc(String(v))}</span></div>`;
+  return`<div class="popup-title">${RAIL_NAME[r.sys]} ${esc(r.number)}</div>`+(r.name?row(r.sys==='amtrak'?'Route':'Line',r.name):'')+(r.to?row('To',r.to):'')+(r.next?row('Next Stop',r.next):'')
+    +(r.late===null?'':row('Schedule',Math.abs(r.late)<2?'On Time':`${Math.abs(r.late)} min ${r.late>0?'Late':'Early'}`))+(r.mph===null?'':row('Speed',`${r.mph} mph`))
+    +row('Position As Of',new Date(r.heard).toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'}))+(r.sys==='amtrak'?row('Source','Amtraker'):'');
+}
+const railCard=L.popup({autoPan:false,offset:[0,-6]});
+map.on('popupclose',e=>{if(e.popup===railCard)railOpen=null});
+setInterval(()=>{if(railOpen&&!document.hidden){railCard.setContent(railHtml(railOpen));replace()}},1000);
+function railUnder(e){
+  if(!railOn)return null;let best=null,near=e.originalEvent?.pointerType==='mouse'||matchMedia('(hover:hover)').matches?16:24;
+  for(const r of riders.values()){if(!r.set||!r.show)continue;const p=riderPoint(r),d=Math.hypot(p.x-e.containerPoint.x,p.y-e.containerPoint.y);if(d<near){near=d;best=r}}
+  return best;
+}
+let railPicking=false;map.on('preclick',()=>railPicking=$('leave').classList.contains('picking'));
+map.on('click',e=>{const r=!railPicking&&railUnder(e);if(!r)return;railOpen=r;railCard.setLatLng(map.unproject([r.x,r.y],0)).setContent(railHtml(r)).openOn(map);railOpen=r});
+map.on('mousemove',e=>{if(railOn&&railUnder(e))map.getContainer().style.cursor='pointer'});
+
+// ── The feeds and the switch ──
+async function pollRail(){
+  clearTimeout(railTimer);if(!railOn)return;
+  if(!document.hidden&&!railBusy){
+    railBusy=true;
+    const read=async url=>{const r=await fetch(url,{signal:AbortSignal.timeout(12000)});if(!r.ok)throw new Error(r.status);return r.json()};
+    // Amtraker sends the whole country, about 110 KB, and hears from each train every few minutes: once a minute is plenty
+    const amtrak=Date.now()-(railGot.amtrak||0)<55000?null:read(AMTRAKER).then(j=>{railLists.amtrak=fromAmtraker(j);railGot.amtrak=Date.now()}).catch(()=>{});
+    const local=read(RELAY+'rail').then(j=>{for(const sys of['marc','vre'])if(Array.isArray(j[sys])){railLists[sys]=fromFeed(sys,j[sys],j.at);railGot[sys]=Date.now()}}).catch(()=>{});
+    await Promise.all([amtrak,local]);
+    railBusy=false;if(!railOn)return;
+    const late=sys=>Date.now()-(railGot[sys]||0)>180000,out=['amtrak','marc','vre'].filter(late);
+    railNote=out.length===3?'No Train Data':'';
+    takeRail();
+  }
+  clearTimeout(railTimer);railTimer=setTimeout(pollRail,30000);
+}
+const railBtn=L.DomUtil.create('button','lock-btn plane-btn');
+const Rail=L.Control.extend({options:{position:'bottomright'},onAdd(){L.DomEvent.disableClickPropagation(railBtn);return railBtn}});map.addControl(new Rail());
+const railSw=switchRow('Amtrak, MARC and VRE','Live Intercity and Commuter Trains',railOn,()=>setRail(!railOn));
+let railSaid='';
+function showRail(note){
+  const h=`<svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path d="M5 25V8Q5 5 8 5H18Q27 8 28 18V25Z" fill="${railOn?'currentColor':'none'}" stroke="currentColor" stroke-width="2.400" stroke-linejoin="round"/><path d="M9 10H18Q21.500 12 22.500 16H9Z" fill="${railOn?'var(--btn)':'none'}" stroke="${railOn?'none':'currentColor'}" stroke-width="2"/><path d="M3 29H29M8 25V29M14 25V29M20 25V29M26 25V29" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`+(railOn&&note?`<span>${note.replace(/ Trains?$/,'<em>$&</em>')}</span>`:'');
+  if(h===railSaid)return;railSaid=h;railBtn.innerHTML=h;
+  railBtn.title=railBtn.ariaLabel=railOn?'Hide Amtrak, MARC and VRE':'Show Amtrak, MARC and VRE';railBtn.setAttribute('aria-pressed',railOn);railSw.setAttribute('aria-pressed',railOn);
+}
+// Amtraker's licence (ODC-By) asks to be credited where it is seen, so this stays on the line even when it is shortened
+const RAIL_CREDIT='<span class="cr-keep">Amtrak: <a href="https://amtraker.com" target="_blank" rel="noopener">Amtraker</a></span><span class="cr-x">. MARC: MDOT MTA. VRE: Virginia Railway Express</span>';
+function setRail(on){
+  railOn=on;store.set('rail',on);
+  if(on!==railCredit){railCredit=on;map.attributionControl[on?'addAttribution':'removeAttribution'](RAIL_CREDIT)}
+  if(on){railNote='';showRail('Looking');startRail();pollRail()}
+  else{clearTimeout(railTimer);for(const k in railLists)railLists[k]=[];delete railGot.amtrak;if(railOpen)map.closePopup(railCard);takeRail();startRail();map.getContainer().style.cursor='';showRail()}
+}
+railBtn.onclick=()=>setRail(!railOn);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&railOn)pollRail()});
+setRail(railOn);
+liveLayers.push(()=>railOn?railSeen:0);
