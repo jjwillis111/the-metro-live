@@ -1495,7 +1495,8 @@ PATHS.forEach(p=>{
   if(visible[p.line])p.poly.addTo(map);
 });
 function layAll(){const z=map.getZoom();$('map').classList.toggle('far',z<11);document.body.classList.toggle('near',z>=14);PATHS.forEach(p=>{layPath(p);p.poly.getLayers().forEach((l,i)=>{l.setStyle({weight:T.stroke[i].weight*(z>=14?1.55:1)});l.setLatLngs(p.xy.slice(p.from))})});moveTrains(true)}
-map.on('zoomend',layAll);
+// a frame apart from the rest of what a zoom sets off (see the labels), so no one frame carries it all
+map.on('zoomend',()=>requestAnimationFrame(layAll));
 
 stations.forEach(s=>{
   s.marker=L.marker(s.pos,{zIndexOffset:-100,title:'',alt:s.name,icon:L.divIcon({className:'',html:`<div class="stop-hit"><div class="stop-dot${s.lines.length>1&&s.codes.length>1||s.name==='Rosslyn'?' xfer':''}"></div></div>`,iconSize:[20,20],iconAnchor:[10,10]})});
@@ -2841,7 +2842,10 @@ map.on('zoomstart',()=>{lettering++;midLetters=false}); // what was half lettere
 map.on('zoomend',styleRoads);
 // A small nudge of the map is still well inside what's already drawn, so there is nothing to redraw
 const nudged=()=>{const v=drawnView,s=map.getSize(),z=map.getZoom();return!midLetters&&!!v&&v.z===z&&v.w===s.x&&v.h===s.y&&map.project(map.getCenter(),z).distanceTo(v.at)<Math.min(s.x,s.y)*.12&&lc.style.opacity!=='0'};
-map.on('moveend resize',e=>{if(!edgesReady||e.type==='moveend'&&nudged())return;drawLabels();dc.style.opacity=1;trainStage()});
+// Each in a frame of its own: the lines are re-laid, then the labels begun, then the trains put back.
+let due=0;
+map.on('moveend resize',e=>{if(!edgesReady||e.type==='moveend'&&nudged())return;cancelAnimationFrame(due);
+  due=requestAnimationFrame(()=>due=requestAnimationFrame(()=>{drawLabels();dc.style.opacity=1;due=requestAnimationFrame(trainStage)}))});
 // the canvas can't ask for a web font until its style sheet is in, so fetch them once the page has loaded, then redraw
 addEventListener('load',()=>Promise.allSettled([T.station.font(14,true),T.station.font(14,false),T.sight.font(13),T.area.font(14),T.water.font,T.street.font(12)].map(f=>document.fonts.load(f))).then(()=>drawLabels()));
 for(const[k,name]of[['stations','Station Names'],['areas','Neighborhoods'],['sights','Attractions'],['streets','Large Streets'],['bars','Bar Districts'],['letters','Line Letters on Trains'],['large','Larger Text']]){

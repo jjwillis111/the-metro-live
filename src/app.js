@@ -121,7 +121,8 @@ PATHS.forEach(p=>{
   if(visible[p.line])p.poly.addTo(map);
 });
 function layAll(){const z=map.getZoom();$('map').classList.toggle('far',z<11);document.body.classList.toggle('near',z>=14);PATHS.forEach(p=>{layPath(p);p.poly.getLayers().forEach((l,i)=>{l.setStyle({weight:T.stroke[i].weight*(z>=14?1.55:1)});l.setLatLngs(p.xy.slice(p.from))})});moveTrains(true)}
-map.on('zoomend',layAll);
+// a frame apart from the rest of what a zoom sets off (see the labels), so no one frame carries it all
+map.on('zoomend',()=>requestAnimationFrame(layAll));
 
 stations.forEach(s=>{
   s.marker=L.marker(s.pos,{zIndexOffset:-100,title:'',alt:s.name,icon:L.divIcon({className:'',html:`<div class="stop-hit"><div class="stop-dot${s.lines.length>1&&s.codes.length>1||s.name==='Rosslyn'?' xfer':''}"></div></div>`,iconSize:[20,20],iconAnchor:[10,10]})});
