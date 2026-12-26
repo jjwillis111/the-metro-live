@@ -3,7 +3,7 @@
 // minutes), MARC's and VRE's from their own feeds by way of relay/worker.js. A train runs along real track
 // (data/rail.json, tools/rail.py) from its last report to its newest and waits there; nothing is guessed ahead.
 let railOn=store.get('rail',false),railTimer=0,railBusy=false,railNote='',railCredit=false,railOpen=null,railTick=0,railDrawn=0;
-const RAIL_STOPS=GEO.RAIL.marc,trackLines={};
+const TRIPS=GEO.TRIPS,trackLines={};
 // The track's own line, not the buses': theirs is eased onto the drawn streets, which a railroad must not be.
 function trackLine(pts){ // pixels of the whole world at zoom 0, and metres along it from Union Station
   const q=pts.map(p=>map.project(p,0)),n=q.length,x=Float64Array.from(q,p=>p.x),y=Float64Array.from(q,p=>p.y),d=new Float64Array(n);
@@ -72,6 +72,38 @@ function drawTrack(){
   g.strokeStyle=TRACK_INK;g.lineJoin='round';g.globalAlpha=soft(trackShow)*.75;
   g.lineWidth=z<12?1:1.3;g.stroke(path);
   g.lineWidth=z<12?3.6:z<14?5:7;g.setLineDash([1.4,z<12?4:6]);g.stroke(path);g.setLineDash([]); // ties, as a map marks a railroad
+  drawPathOf(g,o,s);
+}
+
+// ── Where a tapped train has come from and is going, along the track, as far as the map reaches ──
+function onTrack(key,ll){const q=map.project(ll,0),s=snap(trackLines[key],q.x,q.y);return s.off<600?s.d:null}
+function railPath(r){
+  if(!r.key)return null;const end=k=>trackLines[k].d[trackLines[k].n-1];
+  if(r.sys!=='amtrak'){ // one line, from its first call to its last
+    const place=c=>c?onTrack(r.key,TRIPS.places[c[0]]):null,a=place(r.calls[0]),b=place(r.calls.at(-1));
+    const from=a??(r.inbound?end(r.key):0),to=b??(r.inbound?0:end(r.key));
+    return{back:[[r.key,from,r.d]],ahead:[[r.key,r.d,to]]};
+  }
+  // Amtrak runs through Union Station: in along one line and out along another, told apart by the stations either side
+  const w=r.calls.findIndex(c=>c.code==='WAS');if(w<0)return null;
+  const lineOf=list=>list.map(c=>TRIPS.amtrak[c.code]?.[2]).find(Boolean),before=r.calls.slice(0,w).reverse(),after=r.calls.slice(w+1),inKey=lineOf(before),outKey=lineOf(after);
+  const reach=(k,code)=>{const p=TRIPS.amtrak[code]?.[1];return(p&&onTrack(k,p))??end(k)}; // to its first or last station, or the map's edge
+  const gone=r.calls[w].state==='Departed',k=gone?outKey:inKey;
+  if(!k)return null;
+  const d=k===r.key?r.d:onTrack(k,map.unproject([r.x,r.y],0));if(d===null)return null;
+  return gone?{back:[...(inKey?[[inKey,reach(inKey,r.from),0]]:[]),[k,0,d]],ahead:[[k,d,reach(k,r.dest)]]}
+    :{back:[[k,reach(k,r.from),d]],ahead:[[k,d,0],...(outKey?[[outKey,0,reach(outKey,r.dest)]]:[])]};
+}
+function drawPathOf(g,o,s){
+  const path=railOpen&&railPath(railOpen);if(!path)return;
+  const trace=parts=>{g.beginPath();for(const[k,a,b]of parts){
+    const t=trackLines[k],p=along(t,a),q=along(t,b),lo=Math.min(a,b),hi=Math.max(a,b),mid=[];
+    for(let i=0;i<t.n;i++)if(t.d[i]>lo&&t.d[i]<hi)mid.push([t.x[i],t.y[i]]);
+    if(a>b)mid.reverse();[p,...mid,q].forEach(([x,y],i)=>i?g.lineTo(x*s-o.x,y*s-o.y):g.moveTo(x*s-o.x,y*s-o.y));
+  }g.stroke()};
+  g.lineJoin=g.lineCap='round';g.strokeStyle=RAIL_HUE[railOpen.sys];
+  g.globalAlpha=.9;g.lineWidth=5;trace(path.back); // where it has been
+  g.lineWidth=3.5;g.setLineDash([2,9]);trace(path.ahead);g.setLineDash([]);g.globalAlpha=1; // where it is going
 }
 
 // ── Reports ──
@@ -117,15 +149,16 @@ function fromAmtraker(j){
     if(t.trainState!=='Active'||(t.provider&&t.provider!=='Amtrak')||!inBox(t.lat,t.lon))continue;
     const i=(t.stations||[]).findIndex(s=>s.status==='Enroute'),next=t.stations?.[i],late=next&&next.arr&&next.schArr?Math.round((Date.parse(next.arr)-Date.parse(next.schArr))/60000):null;
     out.push({id:'a'+t.trainID,sys:'amtrak',number:t.trainNum,name:t.routeName,ll:[t.lat,t.lon],heard:Date.parse(t.lastValTS||t.updatedAt),bearing:HEADING[t.heading]??null,
-      mph:Math.round(t.velocity||0),still:(t.velocity||0)<2,to:t.destName,next:next?.name||'',late,inbound:t.destCode==='WAS'});
+      mph:Math.round(t.velocity||0),still:(t.velocity||0)<2,late,inbound:t.destCode==='WAS',to:t.destName,from:t.origCode,dest:t.destCode,
+      calls:(t.stations||[]).map(s=>({code:s.code,name:s.name,state:s.status,arr:s.arr||s.schArr,dep:s.dep||s.schDep}))});
   }
   return out;
 }
 function fromFeed(sys,rows,at){
   return rows.filter(v=>inBox(v[2],v[3])).map(([trip,route,lat,lng,bearing,speed,age,late,next,last,car])=>{
-    const number=(trip.match(/\d+/)||[car])[0],inbound=sys==='vre'?number%2===0:last==='11958';
+    const number=(trip.match(/\d+/)||[car])[0],inbound=sys==='vre'?number%2===0:last==='11958',calls=TRIPS.trips[sys+trip]||[],upcoming=TRIPS.ids[sys+next];
     return{id:sys+trip,sys,number,name:sys==='vre'?(route==='4'?'Manassas Line':'Fredericksburg Line'):{11704:'Brunswick Line',11705:'Penn Line',11706:'Camden Line'}[route]||'',ll:[lat,lng],heard:at-age*1000,bearing:bearing===null?null:Math.round(bearing),
-      mph:speed===null?null:Math.round(speed*2.23694),still:speed!==null&&speed<1,to:sys==='vre'?(inbound?'Union Station':route==='4'?'Broad Run':'Spotsylvania'):RAIL_STOPS[last]||'',next:sys==='marc'?RAIL_STOPS[next]||'':'',late:late===null?null:Math.round(late/60),inbound};
+      mph:speed===null?null:Math.round(speed*2.23694),still:speed!==null&&speed<1,calls,upcoming,to:calls.length?calls.at(-1)[0]:sys==='vre'?(inbound?'Union Station':route==='4'?'Broad Run':'Spotsylvania'):TRIPS.ids[sys+last]||'',late:late===null?null:Math.round(late/60),inbound};
   });
 }
 function takeRail(){
@@ -185,6 +218,7 @@ function drawRail(){
       for(let i=0;i<4;i++){const[f,a]=puffOf(r,'fume',i,4,.6,plumes);puff(stack[0]-(r.going?Math.cos(e.g)*f*l*.7:0),stack[1]-f*l*.6-(r.going?Math.sin(e.g)*f*l*.7:0),k*(3+f*6),a*thin(f)*seen,NIGHT?'#b9b2a8':'#fffaf0',NIGHT?null:'rgba(60,45,35,.45)')}
       g.globalAlpha=seen;
     }
+    r.cars=cars.map(c=>[(c.x+o.x)/s,(c.y+o.y)/s,c.g]);r.tag=null; // where they are on the whole world, for taps
     const top=cars.reduce((a,c)=>c.y<a.y?c:a);tags.push([r,top.x,top.y]); // the name sits over the highest car, clear of the rest
   }
   tx=was;
@@ -194,7 +228,7 @@ function drawRail(){
   for(const[r,x,y]of tags){
     const on=r===railOpen?1:t;if(!on)continue;
     const word=`${RAIL_NAME[r.sys]} ${r.number}`,bw=g.measureText(word).width+9,bh=fs+4,cy=y-l*.45-bh/2-2;
-    if(taken.some(q=>Math.abs(q[0]-x)<(q[2]+bw)/2+1&&Math.abs(q[1]-cy)<bh+1))continue;taken.push([x,cy,bw]);
+    if(taken.some(q=>Math.abs(q[0]-x)<(q[2]+bw)/2+1&&Math.abs(q[1]-cy)<bh+1))continue;taken.push([x,cy,bw]);r.tag=[(x+o.x)/s,(cy+o.y)/s,bw,bh];
     g.globalAlpha=soft(r.show)*on;g.beginPath();g.roundRect(x-bw/2,cy-bh/2,bw,bh,3);g.fillStyle=RAIL_HUE[r.sys];g.fill();g.strokeStyle=RAIL_COLOR.line;g.stroke();g.fillStyle=r.sys==='marc'?'#1a0f05':'#fff';g.fillText(word,x,cy+.5);
   }
   g.globalAlpha=1;
@@ -225,23 +259,90 @@ map.on('move',()=>{ // draw again before a drag brings a sheet's edge into view
 map.on('moveend',()=>{if(!railOn)return;drawTrack();drawRail();countRail()});
 
 // ── A train's card ──
+const eastern12=t=>new Date(t).toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'});
+const timetable=m=>`${(Math.floor(m/60)+11)%12+1}:${String(((m%60)+60)%60).padStart(2,'0')} ${Math.floor(m/60)%24<12?'AM':'PM'}`;
+function fullStop(sys,n){ // the railroads' own stop names, with their town and state
+  if(!n)return'';
+  if(n==='Union Station')return'Washington Union Station, DC';
+  if(n==="L'Enfant")return"L'Enfant Plaza, DC";
+  if(n==='Penn Station')return'Baltimore Penn Station, MD';
+  if(n==='Camden Station'||n==='West Baltimore')return`${n}, Baltimore, MD`;
+  return`${n}, ${sys==='vre'?'VA':/^(Harpers Ferry|Duffields|Martinsburg)$/.test(n)?'WV':'MD'}`;
+}
+function journey(r){ // [label, place, when]
+  const out=[];
+  if(r.sys==='amtrak'){
+    const name=c=>TRIPS.amtrak[c.code]?.[0]||c.name,now=Date.now(),first=r.calls[0],final=r.calls.at(-1);
+    let i=r.calls.findIndex(c=>c.state!=='Departed');if(i<0)i=r.calls.length;
+    const here=r.calls[i]?.state==='Station'?r.calls[i]:null,last=r.calls[i-1],next=r.calls[here?i+1:i];
+    if(first)out.push(['Started',name(first),`Left ${eastern12(first.dep)}`]);
+    if(here)out.push(['Now At',name(here),Date.parse(here.dep)>now?`Due Out ${eastern12(here.dep)}`:'']);
+    else if(last&&last!==first)out.push(['Last Stop',name(last),`Left ${eastern12(last.dep)}`]);
+    if(next&&next!==final)out.push(['Next Stop',name(next),`Due ${eastern12(next.arr)}`]);
+    if(final)out.push(['Ends At',name(final),`Due ${eastern12(final.arr)}`]);
+  }else{
+    const c=r.calls,late=r.late||0,i=c.findIndex(x=>x[0]===r.upcoming),first=c[0],final=c.at(-1),full=n=>fullStop(r.sys,n);
+    if(first)out.push(['Started',full(first[0]),`Timetable ${timetable(first[1])}`]);
+    if(i>1)out.push(['Last Stop',full(c[i-1][0]),`Timetable ${timetable(c[i-1][1])}`]);
+    if(i>0&&i<c.length-1)out.push(['Next Stop',full(c[i][0]),`Due ${timetable(c[i][1]+late)}`]);
+    if(final)out.push(['Ends At',full(final[0]),`Due ${timetable(final[1]+late)}`]);else if(r.to)out.push(['Ends At',full(r.to),'']);
+  }
+  return out;
+}
 function railHtml(r){
-  const row=(k,v)=>`<div class="popup-row"><span>${k}</span><span>${esc(String(v))}</span></div>`;
-  return`<div class="popup-title">${RAIL_NAME[r.sys]} ${esc(r.number)}</div>`+(r.name?row(r.sys==='amtrak'?'Route':'Line',r.name):'')+(r.to?row('To',r.to):'')+(r.next?row('Next Stop',r.next):'')
+  const row=(k,v,sub)=>`<div class="popup-row"><span>${k}</span><span>${esc(String(v))}${sub?`<br><small>${esc(sub)}</small>`:''}</span></div>`;
+  return`<div class="popup-title">${RAIL_NAME[r.sys]} ${esc(r.number)}</div>`+(r.name?row(r.sys==='amtrak'?'Route':'Line',r.name):'')+journey(r).map(x=>row(...x)).join('')
     +(r.late===null?'':row('Schedule',Math.abs(r.late)<2?'On Time':`${Math.abs(r.late)} min ${r.late>0?'Late':'Early'}`))+(r.mph===null?'':row('Speed',`${r.mph} mph`))
-    +row('Position As Of',new Date(r.heard).toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'}))+(r.sys==='amtrak'?row('Source','Amtraker'):'');
+    +row('Position',`As of ${eastern12(r.heard)}`,r.sys==='amtrak'?'From Amtraker':'');
 }
-const railCard=L.popup({autoPan:false,offset:[0,-6]});
-map.on('popupclose',e=>{if(e.popup===railCard)railOpen=null});
-setInterval(()=>{if(railOpen&&!document.hidden){railCard.setContent(railHtml(railOpen));replace()}},1000);
-function railUnder(e){
-  if(!railOn)return null;let best=null,near=e.originalEvent?.pointerType==='mouse'||matchMedia('(hover:hover)').matches?16:24;
-  for(const r of riders.values()){if(!r.set||!r.show)continue;const p=riderPoint(r),d=Math.hypot(p.x-e.containerPoint.x,p.y-e.containerPoint.y);if(d<near){near=d;best=r}}
-  return best;
+// wide enough that a long station name keeps to two lines
+const railCard=L.popup({sheet:true,autoPan:false,offset:[0,-6],minWidth:Math.min(270,innerWidth-64)});
+function openRider(r){
+  stations.forEach(s=>s.marker.closeTooltip()); // a touch on a phone also counts as hovering the station beneath
+  railOpen=r;const at=map.unproject([r.x,r.y],0);
+  if(map.hasLayer(railCard))map.closePopup(railCard);
+  railOpen=r;railCard.setLatLng(at).setContent(railHtml(r)).openOn(map);railOpen=r;drawTrack();drawRail();
 }
-let railPicking=false;map.on('preclick',()=>railPicking=$('leave').classList.contains('picking'));
-map.on('click',e=>{const r=!railPicking&&railUnder(e);if(!r)return;railOpen=r;railCard.setLatLng(map.unproject([r.x,r.y],0)).setContent(railHtml(r)).openOn(map);railOpen=r});
-map.on('mousemove',e=>{if(railOn&&railUnder(e))map.getContainer().style.cursor='pointer'});
+map.on('popupclose',e=>{if(e.popup===railCard){railOpen=null;if(railOn)drawTrack()}});
+setInterval(()=>{if(railOpen&&!document.hidden){railCard.setContent(railHtml(railOpen));replace();drawTrack()}},1000);
+
+// ── Tapping ──
+// Union Station's building covers the tracks beside it and would take every tap, so a tap that lands on a train or its
+// name is claimed here before anything under it hears of it. The rest of the building still opens the station.
+const fine=e=>e.pointerType==='mouse'||matchMedia('(hover:hover)').matches;
+function ridersAt(x,y,slack){
+  const hits=[],l=railLong(map.getZoom()),px=(wx,wy)=>map.latLngToContainerPoint(map.unproject([wx,wy],0));
+  for(const r of riders.values()){
+    if(!r.set||!r.show||!r.cars)continue;let best=1e9;
+    for(const[wx,wy,g]of r.cars){
+      const p=px(wx,wy),dx=x-p.x,dy=y-p.y,u=dx*Math.cos(g)+dy*Math.sin(g),v=dy*Math.cos(g)-dx*Math.sin(g);
+      best=Math.min(best,Math.hypot(Math.max(0,Math.abs(u)-l/2),Math.max(0,Math.abs(v)-l*.22)));
+    }
+    if(r.tag){const p=px(r.tag[0],r.tag[1]);if(Math.abs(x-p.x)<=r.tag[2]/2&&Math.abs(y-p.y)<=r.tag[3]/2)best=0}
+    if(best<=slack)hits.push([best,r]);
+  }
+  return hits.sort((a,b)=>a[0]-b[0]).map(h=>h[1]);
+}
+const pickCard=L.popup({autoPan:false,offset:[0,-6]});
+function choose(list,station,at){ // several things under one finger: ask which
+  const box=document.createElement('div');box.innerHTML='<div class="popup-title">Which One?</div>';
+  const add=(text,go)=>{const b=document.createElement('button');b.className='small-btn';b.style.cssText='display:block;width:100%;margin-top:6px';b.textContent=text;b.onclick=ev=>{ev.stopPropagation();map.closePopup(pickCard);go()};box.append(b)};
+  for(const r of list.slice(0,6))add(`${RAIL_NAME[r.sys]} ${r.number}${r.to?` to ${r.sys==='amtrak'?r.to:fullStop(r.sys,r.to).split(',')[0]}`:''}`,()=>openRider(r));
+  if(station)add(station.name,()=>station.marker.fire('click'));
+  L.DomEvent.disableClickPropagation(box);pickCard.setLatLng(at).setContent(box).openOn(map);
+}
+let railDown=null;
+map.getContainer().addEventListener('pointerdown',e=>railDown=[e.clientX,e.clientY],true);
+map.getContainer().addEventListener('click',e=>{
+  if(!railOn||e.target.closest?.('.leaflet-control,.leaflet-popup')||$('leave').classList.contains('picking'))return;
+  if(railDown&&Math.hypot(e.clientX-railDown[0],e.clientY-railDown[1])>8)return; // the end of a drag
+  const box=map.getContainer().getBoundingClientRect(),x=e.clientX-box.left,y=e.clientY-box.top,list=ridersAt(x,y,fine(e)?5:13);
+  if(!list.length)return;
+  e.stopPropagation();e.preventDefault();
+  const station=stations.find(s=>{const p=map.latLngToContainerPoint(s.marker.getLatLng());return Math.hypot(p.x-x,p.y-y)<(fine(e)?9:15)});
+  if(list.length===1&&!station)openRider(list[0]);else choose(list,station,map.containerPointToLatLng([x,y]));
+},true);
+map.on('mousemove',e=>{if(railOn&&ridersAt(e.containerPoint.x,e.containerPoint.y,5).length)map.getContainer().style.cursor='pointer'});
 
 // ── The feeds and the switch ──
 async function pollRail(){

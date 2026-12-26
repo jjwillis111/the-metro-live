@@ -9,6 +9,7 @@ geo.DOORS=JSON.parse(r('data/entrances.json'));geo.WALK=JSON.parse(r('data/walk.
 geo.PLACES=JSON.parse(r('data/places.json')); // which files of place names are in places/ (tools/places.py)
 geo.KNOWN=JSON.parse(r('data/known.json')); // big public buildings and their short names (tools/known.py)
 geo.RAIL=JSON.parse(r('data/rail.json')); // the tracks Amtrak, MARC and VRE ride (tools/rail.py)
+geo.TRIPS=JSON.parse(r('data/trips.json')); // where each train calls, for its card and path (tools/trips.py)
 geo.PARKS=JSON.parse(r('data/parks.json'));
 const css=r('node_modules/leaflet/dist/leaflet.css').replace(/url\(images\/[^)]*\)/g,'none');
 const js='/* Leaflet 1.9.4, (c) 2010-2023 Vladimir Agafonkin, (c) 2010-2011 CloudMade, BSD-2-Clause, https://leafletjs.com */\n'+r('node_modules/leaflet/dist/leaflet.js').replace(/\/\/# sourceMappingURL.*/,'');
