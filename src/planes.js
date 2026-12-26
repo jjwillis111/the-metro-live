@@ -277,6 +277,7 @@ const planeSw=RELAY?switchRow('Planes Overhead','Live Flights Around Washington'
 function showPlanes(note){
   planeBtn.innerHTML=`<svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path d="${PLANE_PATHS.jet}" fill="${planesOn?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`+(planesOn&&note?`<span>${note.replace(/ Planes$/,'<em> Planes</em>')}</span>`:'');
   planeBtn.title=planeBtn.ariaLabel=planesOn?'Hide Planes':'Show Planes Overhead';planeBtn.setAttribute('aria-pressed',planesOn);planeSw.setAttribute('aria-pressed',planesOn);
+  countLive();
 }
 function setPlanes(on){
   planesOn=on;store.set('planes',on);
@@ -286,4 +287,5 @@ function setPlanes(on){
 planeBtn.onclick=()=>setPlanes(!planesOn);
 map.on('zoomend',()=>{for(const p of planes.values())dress(p)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollSky()});
+liveLayers.push(()=>planesOn?planes.size:0);
 setPlanes(planesOn);

@@ -62,6 +62,7 @@ const shipSw=switchRow('Real Boats','Live Boats on the Potomac and Anacostia',bo
 function showShips(note){
   shipBtn.innerHTML=`<svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path d="M3 20H29L24 27H8ZM15 4L25 17H15ZM12 8V17H6Z" fill="${boatsOn?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`+(boatsOn&&note?`<span>${note.replace(/ Boats$/,'<em> Boats</em>')}</span>`:'');
   shipBtn.title=shipBtn.ariaLabel=boatsOn?'Hide Real Boats':'Show Real Boats';shipBtn.setAttribute('aria-pressed',boatsOn);shipSw.setAttribute('aria-pressed',boatsOn);
+  countLive();
 }
 function setBoats(on){
   boatsOn=on;store.set('boats',on);
@@ -71,4 +72,5 @@ function setBoats(on){
 shipBtn.onclick=()=>setBoats(!boatsOn);
 map.on('zoomend',()=>{for(const s of ships.values())wear(s,shipIcon(s))});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollShips()});
+liveLayers.push(()=>boatsOn?ships.size:0); // real boats only: the drawn ones are decoration
 setBoats(boatsOn);

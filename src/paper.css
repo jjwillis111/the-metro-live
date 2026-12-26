@@ -14,7 +14,7 @@
 .lv-next{border-top:1px solid var(--bdr);margin-top:9px;padding-top:6px;}.lv-next .time{min-width:62px;}
 .leave .dest{flex:0 1 auto;min-width:0;}
 @media(min-width:601px){body.panel-open .leave{right:calc(var(--panel-w) + 14px);}}
-@media(max-width:600px){.leave{top:calc(var(--hdr) + 8px);right:8px;width:232px;padding:8px 11px;}.lv-next{display:none;}body.panel-open .leave{visibility:hidden;}.status-bar .word{display:none;}}
+@media(max-width:600px){.leave{top:calc(var(--hdr) + 8px);right:8px;width:232px;padding:8px 11px;}.lv-next{display:none;}body.panel-open .leave{visibility:hidden;}}
 .map-picks{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px;}
 .pick{text-align:left;background:var(--deep);border:1px solid var(--bdr);border-radius:10px;padding:6px;cursor:pointer;line-height:1.25;}
 .pick b,.pick small{display:block;font-size:calc(13.5px*var(--fs));}.pick b{color:var(--wh);}.pick small{font-size:calc(11.5px*var(--fs));color:var(--mut);}
@@ -188,7 +188,7 @@ html.survey.night .vignette,html.pictorial.night .vignette,html.fifties.night .v
 /* narrow phones and phones held sideways: the header and the departures card take less room */
 @media(max-width:700px){.logo h1{flex-direction:column;align-items:flex-start;}.logo h1 small{display:none;}}
 @media(max-width:400px){header{gap:5px!important;padding:0 6px!important;}.logo{gap:6px;}.logo .logo-icon{width:32px;height:32px;}html .logo h1{font-size:14px!important;}html.pictorial .logo h1{font-size:17px!important;}html.survey .logo h1{font-size:12.5px!important;}html.fifties .logo h1{font-size:19px!important;}
-  header .hdr-btn{width:34px;min-width:34px;padding:0;}.status-bar{gap:4px;}.status-bar .word{display:none;}}
+  header .hdr-btn{width:34px;min-width:34px;padding:0;}.status-bar{gap:4px;}}
 @media(max-height:500px){.leave.empty .lv-crest,.leave.empty .lv-out>p,.leave.empty .lv-top{display:none;}html .leave.empty{width:auto;}html.pictorial .leave.empty{padding:8px 10px;}}
 @media(max-height:500px){html.fifties .logo h1{font-size:19px!important;}html.fifties .logo h1 .m{padding-left:10px;}}
 /* the modern map: a flat city poster */

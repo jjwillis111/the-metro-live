@@ -108,6 +108,10 @@ const visible=Object.assign(Object.fromEntries(Object.keys(LINES).map(l=>[l,true
 const slots=[0,1,2].map(i=>{const s=store.get('slots',[])[i]||{};return{st:stations.find(x=>x.name===s.name)||null,dirs:s.dirs||[true,true],open:false}});
 let timing=store.get('timing',{y:7,r:5});
 let key=PREVIEW?'':store.get('key','');
+// The Metro Trains switch, and the header's count of everything live that is switched on. Another kind of vehicle
+// joins the count with liveLayers.push(()=>how many it has on the map now) and calls countLive() when that changes.
+let trainsOn=store.get('trains',true),showTrains=()=>{};
+const trainShown=t=>trainsOn&&visible[t.line],liveLayers=[];
 let riding=null; // the train being followed (extras.js); a remembered view can move trains before that file runs
 let mode='',trains=new Map(),predictions=null,predAt=0,keyError='',alerts={},selected=null,feedTime=0,movedAt=0;
 
@@ -454,7 +458,7 @@ function popupHtml(t){
 }
 function drawTrain(t){ // the drawing is on the canvas; this unseen marker takes the taps
   if(!t.marker)t.marker=L.marker([0,0],{zIndexOffset:500,alt:'Train',icon:L.divIcon({className:'',iconSize:[34,34],iconAnchor:[17,17],popupAnchor:[0,-14],html:'<div class="train-hit"></div>'})}).bindPopup(()=>popupHtml(t),{offset:[0,-4],autoPan:false});
-  const on=visible[t.line];
+  const on=trainShown(t);
   if(on!==map.hasLayer(t.marker)){if(on){place(t);t.marker.addTo(map)}else t.marker.remove()}
   if(t.marker.isPopupOpen())t.marker.getPopup().update();
 }
@@ -472,8 +476,10 @@ function moveTrains(force){ // each train runs on at its own pace from the last 
   const now=performance.now(),dt=(now-lastMove)/1000;if(!force&&dt<(now<slowTill?.03:.0145))return;lastMove=now;const s=Math.min(dt,1),wall=Date.now();
   for(const t of ghosts){t.show=ease(t.show,0,s/.7);if(!t.show)ghosts.delete(t)}
   for(const t of trains.values()){
-    t.show=ease(t.show||0,visible[t.line]?1:0,s/.7);
-    if(!t.marker||!visible[t.line])continue;
+    const on=trainShown(t);
+    if(on&&!t.show&&t.marker){t.shown=reckon(t,wall);t.sp=0;place(t)} // coming back after being switched off: fade in where it is now
+    t.show=ease(t.show||0,on?1:0,s/.7);
+    if(!t.marker||!on)continue;
     const goal=reckon(t,wall),way=t.dir?1:-1;let gap=goal-t.shown;
     // Everything a train does eases in and out of these: how far its steam is up (halt) and, at a platform, its doors
     // are open (open), how hard it is running, and how brightly it is lit for an alert. It opens up once it has rolled to a stop,
@@ -501,12 +507,16 @@ function moveTrains(force){ // each train runs on at its own pace from the last 
   drawTrains();followRide();
 }
 
+function countLive(){
+  const n=[...trains.values()].filter(trainShown).length,all=liveLayers.reduce((sum,f)=>sum+f(),n),down=trainsOn&&mode==='down'&&!all,wait=trainsOn&&!mode;
+  $('trainCount').textContent=down?'Offline':wait?'Loading':all;
+  $('countWord').textContent=down||wait?'':trainsOn&&mode==='sample'?'With Sample Trains':'Live';
+  showTrains(n);
+}
 function refreshView(){
   updateAlerts();renderLeave();trains.forEach(drawTrain);moveTrains(true);renderSlots();renderStation();
   stations.forEach(s=>{if(s.marker.isTooltipOpen())s.marker.getTooltip().update()});
-  const n=[...trains.values()].filter(t=>visible[t.line]).length;
-  $('trainCount').textContent=mode==='down'?'Offline':mode?n:'Loading';
-  $('countWord').textContent=mode==='down'||!mode?'':mode==='sample'?'Sample Trains':n===1?'Train Live':'Trains Live';
+  countLive();
   $('dot').className='pulse-dot'+(mode==='down'?' off':mode==='sample'?' sample':'');
   $('updated').textContent=mode==='sample'?'Sample Data':feedTime?new Date(feedTime).toLocaleTimeString('en-US',{timeZone:'America/New_York'}):'';
   $('keyState').textContent=keyError||(official()?'Arrival times are WMATA\'s own predictions.':key&&mode!=='sample'?'Waiting for WMATA\'s predictions.':'Arrival times are estimated from where each train is now. Add a free WMATA key to use WMATA\'s own predictions.');
@@ -705,6 +715,22 @@ $('keyForm').onsubmit=e=>{e.preventDefault();key=$('keyInput').value.trim();stor
 /*PLANES*/
 /*BOATLIVE*/
 /*BUSES*/
+const trainBtn=L.DomUtil.create('button','lock-btn plane-btn');
+const Trains=L.Control.extend({options:{position:'bottomright'},onAdd(){L.DomEvent.disableClickPropagation(trainBtn);return trainBtn}});map.addControl(new Trains());
+const trainSw=switchRow('Metro Trains','Every Train on the Lines',trainsOn,()=>setTrains(!trainsOn));
+let trainSaid='';
+showTrains=n=>{
+  const h=`<svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path d="M6 15Q6 4 16 4T26 15V22Q26 25 23 25H9Q6 25 6 22Z" fill="${trainsOn?'currentColor':'none'}" stroke="currentColor" stroke-width="2.400" stroke-linejoin="round"/><path d="M10.500 12H21.500V17H10.500Z" fill="${trainsOn?'var(--btn)':'none'}" stroke="${trainsOn?'none':'currentColor'}" stroke-width="2"/><path d="M11 21H13M19 21H21" stroke="${trainsOn?'var(--btn)':'currentColor'}" stroke-width="2.600" stroke-linecap="round"/><path d="M11 26L7 30M21 26L25 30M10 28.500H22" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></svg>`+(trainsOn?`<span>${!mode?'…':mode==='down'&&!n?'No Data':n}<em> Train${n===1&&mode?'':'s'}</em></span>`:'');
+  if(h===trainSaid)return;trainSaid=h;trainBtn.innerHTML=h;
+  trainBtn.title=trainBtn.ariaLabel=trainsOn?'Hide Metro Trains':'Show Metro Trains';trainBtn.setAttribute('aria-pressed',trainsOn);trainSw.setAttribute('aria-pressed',trainsOn);
+};
+function setTrains(on){
+  trainsOn=on;store.set('trains',on);
+  if(!on)stopRide();
+  trains.forEach(drawTrain);moveTrains(true);countLive();
+}
+trainBtn.onclick=()=>setTrains(!trainsOn);
+countLive();
 /*BEASTS*/
 /*EXTRAS*/
 /*CLOSURES*/

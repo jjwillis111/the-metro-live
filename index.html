@@ -840,7 +840,7 @@ h1 .t{color:var(--accent);}
 .lv-next{border-top:1px solid var(--bdr);margin-top:9px;padding-top:6px;}.lv-next .time{min-width:62px;}
 .leave .dest{flex:0 1 auto;min-width:0;}
 @media(min-width:601px){body.panel-open .leave{right:calc(var(--panel-w) + 14px);}}
-@media(max-width:600px){.leave{top:calc(var(--hdr) + 8px);right:8px;width:232px;padding:8px 11px;}.lv-next{display:none;}body.panel-open .leave{visibility:hidden;}.status-bar .word{display:none;}}
+@media(max-width:600px){.leave{top:calc(var(--hdr) + 8px);right:8px;width:232px;padding:8px 11px;}.lv-next{display:none;}body.panel-open .leave{visibility:hidden;}}
 .map-picks{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px;}
 .pick{text-align:left;background:var(--deep);border:1px solid var(--bdr);border-radius:10px;padding:6px;cursor:pointer;line-height:1.25;}
 .pick b,.pick small{display:block;font-size:calc(13.5px*var(--fs));}.pick b{color:var(--wh);}.pick small{font-size:calc(11.5px*var(--fs));color:var(--mut);}
@@ -1014,7 +1014,7 @@ html.survey.night .vignette,html.pictorial.night .vignette,html.fifties.night .v
 /* narrow phones and phones held sideways: the header and the departures card take less room */
 @media(max-width:700px){.logo h1{flex-direction:column;align-items:flex-start;}.logo h1 small{display:none;}}
 @media(max-width:400px){header{gap:5px!important;padding:0 6px!important;}.logo{gap:6px;}.logo .logo-icon{width:32px;height:32px;}html .logo h1{font-size:14px!important;}html.pictorial .logo h1{font-size:17px!important;}html.survey .logo h1{font-size:12.5px!important;}html.fifties .logo h1{font-size:19px!important;}
-  header .hdr-btn{width:34px;min-width:34px;padding:0;}.status-bar{gap:4px;}.status-bar .word{display:none;}}
+  header .hdr-btn{width:34px;min-width:34px;padding:0;}.status-bar{gap:4px;}}
 @media(max-height:500px){.leave.empty .lv-crest,.leave.empty .lv-out>p,.leave.empty .lv-top{display:none;}html .leave.empty{width:auto;}html.pictorial .leave.empty{padding:8px 10px;}}
 @media(max-height:500px){html.fifties .logo h1{font-size:19px!important;}html.fifties .logo h1 .m{padding-left:10px;}}
 /* the modern map: a flat city poster */
@@ -1544,6 +1544,10 @@ const visible=Object.assign(Object.fromEntries(Object.keys(LINES).map(l=>[l,true
 const slots=[0,1,2].map(i=>{const s=store.get('slots',[])[i]||{};return{st:stations.find(x=>x.name===s.name)||null,dirs:s.dirs||[true,true],open:false}});
 let timing=store.get('timing',{y:7,r:5});
 let key=PREVIEW?'':store.get('key','');
+// The Metro Trains switch, and the header's count of everything live that is switched on. Another kind of vehicle
+// joins the count with liveLayers.push(()=>how many it has on the map now) and calls countLive() when that changes.
+let trainsOn=store.get('trains',true),showTrains=()=>{};
+const trainShown=t=>trainsOn&&visible[t.line],liveLayers=[];
 let riding=null; // the train being followed (extras.js); a remembered view can move trains before that file runs
 let mode='',trains=new Map(),predictions=null,predAt=0,keyError='',alerts={},selected=null,feedTime=0,movedAt=0;
 
@@ -1890,7 +1894,7 @@ function popupHtml(t){
 }
 function drawTrain(t){ // the drawing is on the canvas; this unseen marker takes the taps
   if(!t.marker)t.marker=L.marker([0,0],{zIndexOffset:500,alt:'Train',icon:L.divIcon({className:'',iconSize:[34,34],iconAnchor:[17,17],popupAnchor:[0,-14],html:'<div class="train-hit"></div>'})}).bindPopup(()=>popupHtml(t),{offset:[0,-4],autoPan:false});
-  const on=visible[t.line];
+  const on=trainShown(t);
   if(on!==map.hasLayer(t.marker)){if(on){place(t);t.marker.addTo(map)}else t.marker.remove()}
   if(t.marker.isPopupOpen())t.marker.getPopup().update();
 }
@@ -1908,8 +1912,10 @@ function moveTrains(force){ // each train runs on at its own pace from the last 
   const now=performance.now(),dt=(now-lastMove)/1000;if(!force&&dt<(now<slowTill?.03:.0145))return;lastMove=now;const s=Math.min(dt,1),wall=Date.now();
   for(const t of ghosts){t.show=ease(t.show,0,s/.7);if(!t.show)ghosts.delete(t)}
   for(const t of trains.values()){
-    t.show=ease(t.show||0,visible[t.line]?1:0,s/.7);
-    if(!t.marker||!visible[t.line])continue;
+    const on=trainShown(t);
+    if(on&&!t.show&&t.marker){t.shown=reckon(t,wall);t.sp=0;place(t)} // coming back after being switched off: fade in where it is now
+    t.show=ease(t.show||0,on?1:0,s/.7);
+    if(!t.marker||!on)continue;
     const goal=reckon(t,wall),way=t.dir?1:-1;let gap=goal-t.shown;
     // Everything a train does eases in and out of these: how far its steam is up (halt) and, at a platform, its doors
     // are open (open), how hard it is running, and how brightly it is lit for an alert. It opens up once it has rolled to a stop,
@@ -1937,12 +1943,16 @@ function moveTrains(force){ // each train runs on at its own pace from the last 
   drawTrains();followRide();
 }
 
+function countLive(){
+  const n=[...trains.values()].filter(trainShown).length,all=liveLayers.reduce((sum,f)=>sum+f(),n),down=trainsOn&&mode==='down'&&!all,wait=trainsOn&&!mode;
+  $('trainCount').textContent=down?'Offline':wait?'Loading':all;
+  $('countWord').textContent=down||wait?'':trainsOn&&mode==='sample'?'With Sample Trains':'Live';
+  showTrains(n);
+}
 function refreshView(){
   updateAlerts();renderLeave();trains.forEach(drawTrain);moveTrains(true);renderSlots();renderStation();
   stations.forEach(s=>{if(s.marker.isTooltipOpen())s.marker.getTooltip().update()});
-  const n=[...trains.values()].filter(t=>visible[t.line]).length;
-  $('trainCount').textContent=mode==='down'?'Offline':mode?n:'Loading';
-  $('countWord').textContent=mode==='down'||!mode?'':mode==='sample'?'Sample Trains':n===1?'Train Live':'Trains Live';
+  countLive();
   $('dot').className='pulse-dot'+(mode==='down'?' off':mode==='sample'?' sample':'');
   $('updated').textContent=mode==='sample'?'Sample Data':feedTime?new Date(feedTime).toLocaleTimeString('en-US',{timeZone:'America/New_York'}):'';
   $('keyState').textContent=keyError||(official()?'Arrival times are WMATA\'s own predictions.':key&&mode!=='sample'?'Waiting for WMATA\'s predictions.':'Arrival times are estimated from where each train is now. Add a free WMATA key to use WMATA\'s own predictions.');
@@ -4044,6 +4054,7 @@ const planeSw=RELAY?switchRow('Planes Overhead','Live Flights Around Washington'
 function showPlanes(note){
   planeBtn.innerHTML=`<svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path d="${PLANE_PATHS.jet}" fill="${planesOn?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`+(planesOn&&note?`<span>${note.replace(/ Planes$/,'<em> Planes</em>')}</span>`:'');
   planeBtn.title=planeBtn.ariaLabel=planesOn?'Hide Planes':'Show Planes Overhead';planeBtn.setAttribute('aria-pressed',planesOn);planeSw.setAttribute('aria-pressed',planesOn);
+  countLive();
 }
 function setPlanes(on){
   planesOn=on;store.set('planes',on);
@@ -4053,6 +4064,7 @@ function setPlanes(on){
 planeBtn.onclick=()=>setPlanes(!planesOn);
 map.on('zoomend',()=>{for(const p of planes.values())dress(p)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollSky()});
+liveLayers.push(()=>planesOn?planes.size:0);
 setPlanes(planesOn);
 
 // ── Real boats, off until switched on ─────────────────────────────
@@ -4119,6 +4131,7 @@ const shipSw=switchRow('Real Boats','Live Boats on the Potomac and Anacostia',bo
 function showShips(note){
   shipBtn.innerHTML=`<svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path d="M3 20H29L24 27H8ZM15 4L25 17H15ZM12 8V17H6Z" fill="${boatsOn?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`+(boatsOn&&note?`<span>${note.replace(/ Boats$/,'<em> Boats</em>')}</span>`:'');
   shipBtn.title=shipBtn.ariaLabel=boatsOn?'Hide Real Boats':'Show Real Boats';shipBtn.setAttribute('aria-pressed',boatsOn);shipSw.setAttribute('aria-pressed',boatsOn);
+  countLive();
 }
 function setBoats(on){
   boatsOn=on;store.set('boats',on);
@@ -4128,6 +4141,7 @@ function setBoats(on){
 shipBtn.onclick=()=>setBoats(!boatsOn);
 map.on('zoomend',()=>{for(const s of ships.values())wear(s,shipIcon(s))});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollShips()});
+liveLayers.push(()=>boatsOn?ships.size:0); // real boats only: the drawn ones are decoration
 setBoats(boatsOn);
 
 // ── Live Metrobuses, off until switched on ────────────────────────
@@ -4252,6 +4266,7 @@ const busPoint=b=>map.latLngToContainerPoint(map.unproject([b.x,b.y],0));
 function countBuses(){
   if(!busesOn)return;
   let n=0;for(const b of buses.values())if(b.set&&busInView(b))n++;
+  busSeen=busZoom()>0?n:0;
   showBuses(busZoom()<=0?'Zoom In':busNote||(busQueue.length&&!n?'Looking':`${n} Buses`));
 }
 
@@ -4347,11 +4362,13 @@ async function pollBuses(){
 const busBtn=L.DomUtil.create('button','lock-btn plane-btn');
 const Buses=L.Control.extend({options:{position:'bottomright'},onAdd(){L.DomEvent.disableClickPropagation(busBtn);return busBtn}});map.addControl(new Buses());
 const busSw=switchRow('Live Buses','Every Metrobus, Once You Zoom In',busesOn,()=>setBuses(!busesOn));
-let busSaid='';
+let busSaid='',busSeen=0;
+liveLayers.push(()=>busesOn?busSeen:0);
 function showBuses(note){
   const h=`<svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path d="M6 7Q6 4 9 4H23Q26 4 26 7V25H6Z" fill="${busesOn?'currentColor':'none'}" stroke="currentColor" stroke-width="2.400" stroke-linejoin="round"/><path d="M9.500 9H22.500V16H9.500Z" fill="${busesOn?'var(--btn)':'none'}" stroke="${busesOn?'none':'currentColor'}" stroke-width="2"/><path d="M9 25V29M23 25V29M10 20.500H12.500M19.500 20.500H22" stroke="${busesOn?'var(--btn)':'currentColor'}" stroke-width="2.400" stroke-linecap="round"/><path d="M9 26V29M23 26V29" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>`+(busesOn&&note?`<span>${note.replace(/ Buses$/,'<em> Buses</em>')}</span>`:'');
   if(h===busSaid)return;busSaid=h;busBtn.innerHTML=h;
   busBtn.title=busBtn.ariaLabel=busesOn?'Hide Buses':'Show Live Buses';busBtn.setAttribute('aria-pressed',busesOn);busSw.setAttribute('aria-pressed',busesOn);
+  countLive();
 }
 function setBuses(on){
   busesOn=on;store.set('buses',on);
@@ -4363,6 +4380,22 @@ busBtn.onclick=()=>setBuses(!busesOn);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&busesOn)pollBuses()});
 if(RELAY)setBuses(busesOn);
 
+const trainBtn=L.DomUtil.create('button','lock-btn plane-btn');
+const Trains=L.Control.extend({options:{position:'bottomright'},onAdd(){L.DomEvent.disableClickPropagation(trainBtn);return trainBtn}});map.addControl(new Trains());
+const trainSw=switchRow('Metro Trains','Every Train on the Lines',trainsOn,()=>setTrains(!trainsOn));
+let trainSaid='';
+showTrains=n=>{
+  const h=`<svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path d="M6 15Q6 4 16 4T26 15V22Q26 25 23 25H9Q6 25 6 22Z" fill="${trainsOn?'currentColor':'none'}" stroke="currentColor" stroke-width="2.400" stroke-linejoin="round"/><path d="M10.500 12H21.500V17H10.500Z" fill="${trainsOn?'var(--btn)':'none'}" stroke="${trainsOn?'none':'currentColor'}" stroke-width="2"/><path d="M11 21H13M19 21H21" stroke="${trainsOn?'var(--btn)':'currentColor'}" stroke-width="2.600" stroke-linecap="round"/><path d="M11 26L7 30M21 26L25 30M10 28.500H22" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></svg>`+(trainsOn?`<span>${!mode?'…':mode==='down'&&!n?'No Data':n}<em> Train${n===1&&mode?'':'s'}</em></span>`:'');
+  if(h===trainSaid)return;trainSaid=h;trainBtn.innerHTML=h;
+  trainBtn.title=trainBtn.ariaLabel=trainsOn?'Hide Metro Trains':'Show Metro Trains';trainBtn.setAttribute('aria-pressed',trainsOn);trainSw.setAttribute('aria-pressed',trainsOn);
+};
+function setTrains(on){
+  trainsOn=on;store.set('trains',on);
+  if(!on)stopRide();
+  trains.forEach(drawTrain);moveTrains(true);countLive();
+}
+trainBtn.onclick=()=>setTrains(!trainsOn);
+countLive();
 // ── The edges of the map: how far it goes, the regional overview ──
 // Fully zoomed out, downtown sits in the middle of the screen, so the room to move is equal on every side.
 const MIDTOWN=L.latLng(38.895,-77.03);
