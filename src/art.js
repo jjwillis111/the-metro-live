@@ -48,7 +48,7 @@ const tcv=map.getPane('trains').appendChild(document.createElement('canvas')),sc
 let tx=screen_; // lent to a car's picture while it is being inked, then handed back
 let origin=null,tdpr=1,carL=15,carW=10,mpp=15;
 function trainStage(){
-  const s=map.getSize();if(!s.x)return;const px=Math.round(s.x*.3),py=Math.round(s.y*.3),z=map.getZoom(),W=s.x+2*px,H=s.y+2*py;
+  const s=map.getSize();if(!s.x||zooming())return;const px=Math.round(s.x*.3),py=Math.round(s.y*.3),z=map.getZoom(),W=s.x+2*px,H=s.y+2*py;
   tdpr=Math.min(devicePixelRatio||1,2);tcv.width=W*tdpr;tcv.height=H*tdpr;tcv.style.width=W+'px';tcv.style.height=H+'px';
   origin=map.containerPointToLayerPoint([-px,-py]);L.DomUtil.setPosition(tcv,origin);
   PATHS.forEach(p=>p.lp=p.xy.map(c=>{const q=map.latLngToLayerPoint(c);return[q.x-origin.x,q.y-origin.y]}));

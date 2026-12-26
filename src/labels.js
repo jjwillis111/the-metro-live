@@ -25,14 +25,36 @@ const lc=map.getPane('labels').appendChild(document.createElement('canvas')),scr
 const spare=document.createElement('canvas'),lx=spare.getContext('2d');
 let lettering=0,midLetters=false; // the newest drawing's number, and whether it is still going
 function drawLabels(){
+  if(zooming())return; // the end of the zoom draws them; done now they would be left behind as it went on
   const mine=++lettering,steps=labelling();
   const step=()=>{
     if(mine!==lettering)return;
     const t=performance.now();
-    do{if(steps.next().done){midLetters=false;return}}while(performance.now()-t<6);
+    do{if(steps.next().done){midLetters=false;setTimeout(drawFar,600,mine);return}}while(performance.now()-t<6);
     midLetters=true;requestAnimationFrame(step);
   };
   step();
+}
+// the background from two zooms further out, noted in the same small steps once all else is done
+let farKey='';
+function drawFar(mine){
+  if(mine!==lettering||zooming()||!edgesReady)return;
+  const size=map.getSize(),center=map.getCenter(),z=Math.max(map.getMinZoom(),map.getZoom()-2),key=[z,size,labelsOn.streets,JSON.stringify(visible)].join();
+  if(!size.x||z>=map.getZoom())return;
+  const had=farInk.drawn();if(had&&key===farKey&&map.project(center,z).distanceTo(map.project(had.nw,z).add(size.multiplyBy(.85)))<Math.min(size.x,size.y)*.3)return;
+  const steps=farther(size);
+  const step=()=>{
+    if(mine!==lettering||zooming())return;
+    const t=performance.now();let done;
+    asIf(center,z,()=>{do done=steps.next().done;while(!done&&performance.now()-t<6)});
+    if(done)farKey=key;else requestAnimationFrame(step);
+  };
+  step();
+}
+function* farther(size){
+  const px=Math.round(size.x*.35),py=Math.round(size.y*.35),W=size.x+2*px,H=size.y+2*py,z=map.getZoom(),nw=map.containerPointToLatLng([-px,-py]),o=map.project(nw,z);
+  const at=(a,b)=>{const q=map.project([a,b],z);return[q.x-o.x,q.y-o.y]},dpr=Math.min(devicePixelRatio||1,1.5);
+  yield*drawDecor(W,H,dpr,at,[]);yield;chart(W,H,at,z,'line');baseInk.end(W,H,dpr,nw,false,farInk);
 }
 let placed={};
 let closedSigns=[]; // where the closed-street signs stand, filled in by closures.js
@@ -277,7 +299,7 @@ function* labelling(){
   lc.width=spare.width;lc.height=spare.height;lc.style.width=W+'px';lc.style.height=H+'px';
   L.DomUtil.setPosition(lc,o);screenLx.drawImage(spare,0,0);lc.style.opacity=1;
 }
-map.on('zoomstart',()=>{lettering++;midLetters=false}); // what was half lettered belongs to the old zoom
+map.on('zoomstart',()=>{lettering++;midLetters=false;cancelAnimationFrame(due)}); // what was half lettered belongs to the old zoom
 map.on('zoomend',styleRoads);
 // A small nudge of the map is still well inside what's already drawn, so there is nothing to redraw
 const nudged=()=>{const v=drawnView,s=map.getSize(),z=map.getZoom();return!midLetters&&!!v&&v.z===z&&v.w===s.x&&v.h===s.y&&map.project(map.getCenter(),z).distanceTo(v.at)<Math.min(s.x,s.y)*.12&&lc.style.opacity!=='0'};

@@ -4,6 +4,7 @@
 const CLOSURES='https://raw.githubusercontent.com/jjwillis111/the-metro-live/closures/closures.json';
 let roadsOn=store.get('closures',true),closed=[],closedAt=0;
 map.createPane('closed').style.zIndex=385;map.createPane('closedSigns').style.zIndex=610;
+const shutInk=L.svg({pane:'closed',padding:1}); // drawn well past the edges, so none is cut short while zooming out
 const shut=L.layerGroup();
 const etParts=(ms,o)=>new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',...o}).format(ms);
 const etDay=ms=>etParts(ms,{year:'numeric',month:'numeric',day:'numeric'});
@@ -31,10 +32,10 @@ function drawClosed(){
   for(const c of closed){
     const now=live(c);if(!c.line||!now&&!soon(c))continue;
     // red and white like a street barricade, so it can't be taken for a train line; fainter before it starts
-    const faint=now&&!c.soft&&c.src!=='permit'?1:.6,o={pane:'closed',lineCap:'butt',smoothFactor:.5,interactive:false};
+    const faint=now&&!c.soft&&c.src!=='permit'?1:.6,o={pane:'closed',renderer:shutInk,lineCap:'butt',smoothFactor:.5,interactive:false};
     shut.addLayer(L.polyline(c.line,{...o,color:'#fff',weight:w,opacity:faint}));
     shut.addLayer(L.polyline(c.line,{...o,color:'#c9332a',weight:w,opacity:faint,dashArray:now?`${w*1.3} ${w}`:`${w*.6} ${w*1.6}`}));
-    shut.addLayer(L.polyline(c.line,{pane:'closed',weight:22,opacity:0}).bindPopup(()=>roadHtml(c),{autoPan:false}));
+    shut.addLayer(L.polyline(c.line,{pane:'closed',renderer:shutInk,weight:22,opacity:0}).bindPopup(()=>roadHtml(c),{autoPan:false}));
     // zoomed out, one sign speaks for the whole event
     const k=z>=15.5?c.street+c.line[0]:c.title+c.quad;if(z<12||marked.has(k))continue;marked.add(k);
     const s=z>=14?20:16,pos=c.line[c.line.length>>1];

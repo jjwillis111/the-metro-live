@@ -12,7 +12,8 @@ const LINES={
 };
 /*THEME*/
 const LANES=['RD','OR','SV','BL','YL','GR']; // side-by-side order where lines share track, left to right
-const lanePx=z=>T.lane*(z>=14?1.6:1); // tracks spread apart up close
+// lines thicken and spread apart up close, growing between zoom 13.5 and 14 so that nothing jumps on the way through
+const upClose=z=>Math.max(0,Math.min(1,(z-13.5)*2)),lanePx=z=>T.lane*(1+.6*upClose(z)),lineFat=z=>1+.55*upClose(z);
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -137,29 +138,103 @@ function fitCredits(){
 new MutationObserver(fitCredits).observe(map.attributionControl.getContainer(),{childList:true});
 addEventListener('resize',fitCredits);document.fonts?.ready.then(fitCredits);fitCredits();
 map.createPane('casing').style.cssText+='z-index:390;pointer-events:none';
+// ── Zooming ──
+// Leaflet zooms by stretching what is already drawn and swapping in the new drawing at the end, which made the train
+// lines swell and then snap back. Here the map really passes through every zoom in between, a frame at a time, the
+// way a pinch does, so the lines can be drawn right for each one.
+const zooming=()=>!!(map._animatingZoom||map.touchZoom?._zooming&&map.touchZoom._moved);
+const glideEase=t=>{let a=0,b=1;for(let i=0;i<14;i++){const u=(a+b)/2;.75*u*u*(1-u)+u*u*u<t?a=u:b=u}return a*a*(3-2*a)}; // cubic-bezier(0,0,.25,1)
+map._animateZoom=function(center,zoom){
+  const c0=this.project(this.getCenter(),0),c1=this.project(center,0),s0=2**this._zoom,s1=2**zoom;let start=0;
+  this._animatingZoom=true;
+  const step=now=>{
+    start||=now;const t=(now-start)/250;
+    if(t>=1){this._animatingZoom=false;this._move(center,zoom,{pinch:true});this._moveEnd(true);return}
+    const f=glideEase(t),s=s0+(s1-s0)*f;
+    this._move(this.unproject(c0.multiplyBy(s0*(1-f)/s).add(c1.multiplyBy(s1*f/s)),0),Math.log2(s),{pinch:true});
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+};
+{ // Leaflet puts everything on whole pixels, each thing on its own, so they all trembled against each other in a zoom
+  const origin=map._getNewPixelOrigin,point=map.latLngToLayerPoint;
+  map._getNewPixelOrigin=function(c,z){return zooming()?this.project(c,z).subtract(this.getSize().divideBy(2)).add(this._getMapPanePos()):origin.call(this,c,z)};
+  map.latLngToLayerPoint=function(c){return zooming()?this.project(L.latLng(c)).subtract(this.getPixelOrigin()):point.call(this,c)};
+  L.Marker.include({update(){if(this._icon&&this._map){const p=this._map.latLngToLayerPoint(this._latlng);this._setPos(zooming()?p:p.round())}return this}});
+}
 L.control.zoom({position:'bottomright'}).addTo(map);
 
-function layPath(p){ // screen-space lane offset, so shared track shows every line at any zoom
-  const z=map.getZoom(),q=p.pts.map(c=>map.project(c,z));setLanes(p,z);
-  p.xy=q.map((c,i)=>{
-    const a=q[Math.max(0,i-2)],b=q[Math.min(q.length-1,i+2)],l=Math.hypot(b.x-a.x,b.y-a.y)||1,o=p.lane[i]*lanePx(z);
-    return map.unproject([c.x-(b.y-a.y)/l*o,c.y+(b.x-a.x)/l*o],z);
-  });
+// A finger's touch belongs to whatever it came down on. If that is redrawn or taken away under it (a plane, a boat, a
+// closure sign), the page never hears the finger move or lift, and the map would be left stuck halfway through a pinch.
+map.getContainer().addEventListener('touchstart',e=>{
+  const el=e.target,z=map.touchZoom;
+  const pass=ev=>{if(!el.isConnected&&z?._zooming)ev.type==='touchmove'?z._onTouchMove(ev):z._onTouchEnd(ev);if(ev.type!=='touchmove'&&!ev.targetTouches.length)for(const n of['touchmove','touchend','touchcancel'])el.removeEventListener(n,pass)};
+  for(const n of['touchmove','touchend','touchcancel'])el.addEventListener(n,pass,{passive:false});
+},{capture:true,passive:true});
+// runs something as though the map were at another view, and puts it back
+function asIf(center,zoom,run){
+  const was=[map._zoom,map._lastCenter,map._pixelOrigin];
+  map._zoom=zoom;map._lastCenter=center;map._pixelOrigin=map._getNewPixelOrigin(center,zoom);
+  try{return run()}finally{[map._zoom,map._lastCenter,map._pixelOrigin]=was}
 }
+// ── The lines, on a canvas of their own ──
+for(const p of PATHS){ // where each point is on the whole world at zoom 0, and which way is sideways there
+  const q=p.pts.map(c=>map.project(c,0)),n=q.length;
+  p.wx=q.map(c=>c.x);p.wy=q.map(c=>c.y);p.sx=new Float64Array(n);p.sy=new Float64Array(n);
+  p.side=q.map((_,i)=>{const a=q[Math.max(0,i-2)],b=q[Math.min(n-1,i+2)],l=Math.hypot(b.x-a.x,b.y-a.y)||1;return[-(b.y-a.y)/l,(b.x-a.x)/l]});
+}
+function setOut(p,z){ // screen-space lane offset, so shared track shows every line at any zoom
+  const s=2**z,lane=lanePx(z);setLanes(p,z);
+  for(let i=0;i<p.wx.length;i++){const o=p.lane[i]*lane;p.sx[i]=p.wx[i]*s+p.side[i][0]*o;p.sy[i]=p.wy[i]*s+p.side[i][1]*o}
+}
+function layPath(p){const z=map.getZoom();setOut(p,z);p.xy=p.pts.map((_,i)=>map.unproject([p.sx[i],p.sy[i]],z))}
 function placeOn(p,d){
   let lo=0,hi=p.dist.length-1;while(hi-lo>1){const m=lo+hi>>1;p.dist[m]<=d?lo=m:hi=m}
   const f=Math.max(0,Math.min(1,(d-p.dist[lo])/(p.dist[hi]-p.dist[lo]||1))),a=p.xy[lo],b=p.xy[hi];
   return[a.lat+(b.lat-a.lat)*f,a.lng+(b.lng-a.lng)*f];
 }
-PATHS.forEach(p=>{
-  p.from=PATHS.find(q=>q.line===p.line)===p?0:p.stops.find(s=>s.st===byCode.D08).i;
-  p.poly=L.layerGroup(T.stroke.map(o=>L.polyline([],{color:LINES[p.line].line,smoothFactor:.6,interactive:false,...o})));
-  // Leaflet rounds every point to a whole pixel, which makes a straight line waver
-  p.poly.eachLayer(l=>{l._projectLatlngs=function(c,out,b){const o=map.getPixelOrigin(),z=map.getZoom(),q=c.map(e=>map.project(e,z).subtract(o));q.forEach(e=>b.extend(e));out.push(q)}});
-  p.els=()=>p.poly.getLayers().map(l=>l.getElement());
-  if(visible[p.line])p.poly.addTo(map);
+PATHS.forEach(p=>{p.from=PATHS.find(q=>q.line===p.line)===p?0:p.stops.find(s=>s.st===byCode.D08).i});
+const lcv=map.getPane('casing').appendChild(document.createElement('canvas')),lineInk=lcv.getContext('2d');
+const lineShow=Object.fromEntries(Object.keys(LINES).map(l=>[l,visible[l]?1:0])); // how far each line has faded in
+let linesAt=null; // where the canvas lies among the map's layers
+const lineRoom=()=>map.getSize().multiplyBy(.2).round(); // drawn this far past every edge, for dragging
+function drawLines(){
+  const size=map.getSize();if(!size.x)return;
+  const room=lineRoom(),W=size.x+2*room.x,H=size.y+2*room.y,dpr=Math.min(devicePixelRatio||1,3),z=map.getZoom(),w=Math.round(W*dpr),h=Math.round(H*dpr);
+  if(lcv.width!==w||lcv.height!==h){lcv.width=w;lcv.height=h;lcv.style.width=W+'px';lcv.style.height=H+'px'}
+  linesAt=map.containerPointToLayerPoint([-room.x,-room.y]);L.DomUtil.setPosition(lcv,linesAt);
+  const o=map.getPixelOrigin().add(linesAt),g=lineInk,ink=new Map();
+  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,w,h);g.setTransform(dpr,0,0,dpr,0,0);g.lineJoin=g.lineCap='round';
+  for(const p of PATHS){
+    if(!lineShow[p.line])continue;
+    setOut(p,z);const t=new Path2D(),n=p.sx.length;let down=false,ax=p.sx[p.from]-o.x,ay=p.sy[p.from]-o.y;
+    for(let i=p.from+1;i<n;i++){
+      const x=p.sx[i]-o.x,y=p.sy[i]-o.y;
+      if(i<n-1&&Math.abs(x-ax)+Math.abs(y-ay)<.6)continue; // too close to the last point to see
+      if(Math.max(x,ax)<-20||Math.max(y,ay)<-20||Math.min(x,ax)>W+20||Math.min(y,ay)>H+20)down=false;
+      else{if(!down)t.moveTo(ax,ay);t.lineTo(x,y);down=true}
+      ax=x;ay=y;
+    }
+    ink.set(p,t);
+  }
+  for(const k of T.stroke)for(const[p,t]of ink){g.globalAlpha=soft(lineShow[p.line]);g.strokeStyle=k.color||LINES[p.line].line;g.lineWidth=k.weight*lineFat(z);g.stroke(t)}
+  g.globalAlpha=1;
+}
+let lineFade=0;
+function fadeLines(){ // a line switched on or off comes and goes softly
+  cancelAnimationFrame(lineFade);let was=performance.now();
+  lineFade=requestAnimationFrame(function step(now){
+    let more=false;for(const l in lineShow){const to=visible[l]?1:0;lineShow[l]=ease(lineShow[l],to,Math.max(0,now-was)/450);more||=lineShow[l]!==to}
+    was=now;drawLines();if(more)lineFade=requestAnimationFrame(step);
+  });
+}
+map.on('zoom viewreset resize',drawLines);
+map.on('move moveend',e=>{ // dragging carries the canvas along; draw again before its edge comes into view
+  if(!linesAt||zooming())return;
+  const room=lineRoom(),at=map.containerPointToLayerPoint([-room.x,-room.y]).subtract(linesAt),far=e.type==='move'?.9:.3;
+  if(Math.abs(at.x)>room.x*far||Math.abs(at.y)>room.y*far)drawLines();
 });
-function layAll(){const z=map.getZoom();$('map').classList.toggle('far',z<11);document.body.classList.toggle('near',z>=14);PATHS.forEach(p=>{layPath(p);p.poly.getLayers().forEach((l,i)=>{l.setStyle({weight:T.stroke[i].weight*(z>=14?1.55:1)});l.setLatLngs(p.xy.slice(p.from))})});moveTrains(true)}
+function layAll(){const z=map.getZoom();$('map').classList.toggle('far',z<11);document.body.classList.toggle('near',z>=14);PATHS.forEach(layPath);moveTrains(true)}
 // a frame apart from the rest of what a zoom sets off (see the labels), so no one frame carries it all
 map.on('zoomend',()=>requestAnimationFrame(layAll));
 
@@ -495,7 +570,7 @@ document.querySelectorAll('[data-sec]').forEach(b=>b.onclick=()=>openSec(b.datas
 for(const[l,c]of Object.entries(LINES)){
   const b=document.createElement('button');b.className='line-row';b.setAttribute('aria-pressed',visible[l]);
   b.innerHTML=`<span class="swatch" style="background:linear-gradient(90deg,${c.shade[0]} 50%,${c.shade[1]} 50%)"></span><span class="line-lbl">${c.name}<small>${c.ends[0]} to ${c.ends[1]}</small></span><span class="tog"></span>`;
-  b.onclick=()=>{visible[l]=!visible[l];b.setAttribute('aria-pressed',visible[l]);store.set('lines',visible);PATHS.filter(p=>p.line===l).forEach(p=>{if(visible[l]){p.poly.addTo(map);p.els().forEach(e=>fade(e,1))}else p.els().forEach((e,i)=>fade(e,0,()=>{if(!i&&!visible[l])p.poly.remove()}))});showStations();refreshView();drawLabels()};
+  b.onclick=()=>{visible[l]=!visible[l];b.setAttribute('aria-pressed',visible[l]);store.set('lines',visible);fadeLines();showStations();refreshView();drawLabels()};
   $('lineRows').append(b);
 }
 
@@ -564,4 +639,4 @@ $('keyForm').onsubmit=e=>{e.preventDefault();key=$('keyInput').value.trim();stor
 
 // ── Start ─────────────────────────────────────────────────────────
 openPanel(false);
-showTiming();styleRoads();layAll();trainStage();drawLabels();(function loop(now){tick(now||performance.now());requestAnimationFrame(loop)})();showStations();refreshView();poll();pollPredictions();
+showTiming();styleRoads();layAll();drawLines();trainStage();drawLabels();(function loop(now){tick(now||performance.now());requestAnimationFrame(loop)})();showStations();refreshView();poll();pollPredictions();

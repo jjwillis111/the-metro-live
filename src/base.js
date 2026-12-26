@@ -82,7 +82,7 @@ const decksOf=p=>p.decks??=(()=>{ // where along a line its bridges are
 function drawMetroDecks(g,z,at,W,H,color){
   if(z<12)return;
   // the deck shows as a slim edge on either side of the line and its casing
-  const near=Math.max(0,Math.min(1,(z-12)/4)),wide=T.stroke[0].weight*(z>=14?1.55:1)+1.8+near*2,px=2**z/121800,runs=[];
+  const near=Math.max(0,Math.min(1,(z-12)/4)),wide=T.stroke[0].weight*lineFat(z)+1.8+near*2,px=2**z/121800,runs=[];
   for(const p of PATHS){if(!visible[p.line])continue;
     for(const[a,b]of decksOf(p)){const q=[at(...placeOn(p,a))]; // the line's own points, so the deck bends only where it does
       p.dist.forEach((d,i)=>{if(d>a+1&&d<b-1)q.push(at(p.xy[i].lat,p.xy[i].lng))});q.push(at(...placeOn(p,b)));
@@ -149,7 +149,7 @@ function inker(canvas){
   pen.begin=()=>{ops=[];paths=[];seen=new Map()};
   // where the picture on screen belongs, at whatever zoom the map is now
   const spot=()=>map.latLngToLayerPoint(drawn.nw);
-  const place=()=>{if(drawn)L.DomUtil.setTransform(canvas,spot().round(),map.getZoomScale(map.getZoom(),drawn.z))};
+  const place=()=>{if(drawn)L.DomUtil.setTransform(canvas,zooming()?spot():spot().round(),map.getZoomScale(map.getZoom(),drawn.z))};
   map.on('zoom viewreset',place);
   map.on('zoomanim',e=>{if(drawn)L.DomUtil.setTransform(canvas,map._latLngToNewLayerPoint(drawn.nw,e.zoom,e.center),map.getZoomScale(e.zoom,drawn.z))});
   canvas.classList.add('leaflet-zoom-animated');
@@ -179,7 +179,9 @@ function inker(canvas){
     worker.onerror=()=>{const job=next||busy;worker=null;busy=next=null;if(job)here(job)}; // draw on the page instead
   }catch{worker=null}
   // the strokes are all noted: draw them. Only the newest waits if the worker is still on the last one.
-  pen.end=(W,H,dpr,nw,ease)=>{const job={ease,W,H,dpr,ops,paths,at:{nw,z:map.getZoom()}};if(busy){job.ease||=next?.ease;next=job}else send(job)};
+  pen.end=(W,H,dpr,nw,ease,to)=>{const job={ease,W,H,dpr,ops,paths,grain,at:{nw,z:map.getZoom()}};if(to)to.take(job);else pen.take(job)};
+  pen.take=job=>{grain=job.grain;if(busy){job.ease||=next?.ease;next=job}else send(job)};
+  pen.drawn=()=>drawn;
   return pen;
 }
 
@@ -192,7 +194,7 @@ function* ground(g,z,W,H,at,sides){
   const trace=(rings,shut)=>{const t=new Trace();for(const r of rings){const q=r.map(c=>at(...c));let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const p of q){a=Math.min(a,p[0]);b=Math.min(b,p[1]);c=Math.max(c,p[0]);d=Math.max(d,p[1])}
     if(c<-20||d<-20||a>W+20||b>H+20)continue;q.forEach((p,i)=>i?t.lineTo(...p):t.moveTo(...p));if(shut)t.lineTo(...q[0])}return t};
   const fill=(rings,color,rule)=>{g.fillStyle=color;g.fill(trace(rings,true),rule||'nonzero')};
-  g.lineJoin=g.lineCap='round';
+  g.lineJoin=g.lineCap='round';g.fillStyle=MOD.land;g.fillRect(0,0,W,H);
   if(MOD.dcFill)fill([dcLine()],MOD.dcFill);
   fill(GEO.PARKS.flat(),MOD.park,'evenodd');
   chart(W,H,at,z,'land');
@@ -306,3 +308,5 @@ function* drawDecor(W,H,dpr,at,sides){
   return{dc,dx,styleRoads,drawDecor,compassArt:({rose,atom,star:star8})[T.compass]};
 }
 const{dc,dx:baseInk,styleRoads,drawDecor,compassArt}=(LOOK==='modern'?blackBase:paperBase)();
+// Under it lies the same map drawn from much further out, so zooming out never runs off the edge of the paper
+const farInk=inker(dc.parentNode.insertBefore(document.createElement('canvas'),dc));

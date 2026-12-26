@@ -279,6 +279,7 @@ body.sheet-open :is(.title-block,.notice,.leaflet-bottom){opacity:0;}
 /* trains, drawn boats and names lift off for a zoom and settle back in */
 :is(.leaflet-trains-pane,.leaflet-boats-pane,.leaflet-labels-pane)>canvas{transition:opacity .3s ease;}
 :is(.leaflet-trains-pane,.leaflet-boats-pane,.leaflet-labels-pane)>canvas[style*="opacity: 0"]{transition-duration:.1s;}
+.stop-dot{transition:width .25s ease,height .25s ease,border-width .25s ease,transform .25s ease;}
 .gliding .plane{transition:transform .27s linear;will-change:transform;}
 .gliding .ship{transition:transform .52s linear;}
 .gliding .plane .turn{transition:transform 1.2s ease-in-out;}

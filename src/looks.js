@@ -23,7 +23,7 @@ const RAILS={ // line color, then the dark (south, west) and light (north, east)
 if(RAILS)for(const l in RAILS)Object.assign(LINES[l],{line:RAILS[l][0],shade:RAILS[l].slice(1)});
 const steamy=()=>LOOK==='fifties'?streamliner:steam;
 const paperLook=()=>({lane:6,center:[38.888,-77.03],halo:C.halo,gap:12,edge:C.cream,edgeW:4,carScale:1.22,car:steamy(),
-  stroke:[{weight:7.6,color:pick(C.ink,'#000'),pane:'casing'},{weight:4.6}],icon:z=>z>=15?46:z>=14?38:24,
+  stroke:[{weight:7.6,color:pick(C.ink,'#000')},{weight:4.6}],icon:z=>z>=15?46:z>=14?38:24,
   sightZoom,
   areaZoom:(n,m)=>m<=11?m:KNOWN.has(n)&&n!=='H Street'?12:n==='H Street'||DOWNTOWN.has(n)?14:15.5,
   showRoad:(r,z)=>z>=16||z>=13&&GRAND.test(r.name)&&(z>=14||!/^(14th|Const)/.test(r.name))||z>=14&&(MALL.test(r.name)||!r.rank)||z>=15&&r.rank===2});
@@ -31,7 +31,7 @@ const paperLook=()=>({lane:6,center:[38.888,-77.03],halo:C.halo,gap:12,edge:C.cr
 const MOD=pick({land:'#121a2b',dcFill:'#1a2438',park:'#1f4a3d',water:'#2f6f94',road:['#2f3b54','#2f3b54','#2f3b54','#1e2840'],side:'#28344d',deck:'#141d30',pier:'#8c9ab8',hw0:'#212c43',hw1:'#3b4966',dc:'#7787a6',state:'#7f90b0',main:'#fbf4e2',name:'#d3d3cc',sight:'#f0d9a6',area:'#8fb0c8',river:'#b9dcec',street:'#8593ad',line:5.2,lane:6.2,sign:['#e07a5f','#3f9c91','#e3ac3f','#7f8fd0'],signInk:'#121a2b',signName:'#f0b59f',signR:15,mark:'#f0d9a6',ink:{c:'#f5ecd7',s:'#c3b79b',d:'#23365a',p:'#e9a99a',q:'#c97868',g:'#5fa183',h:'#3b7a62',r:'#d9634a',b:'#6fb0d0',y:'#eebb4d',t:'#8d6a4d',w:'#fffaf0',o:'#e08a45',k:'#33435f'}},
   {land:'#000',dcFill:null,park:'#10170d',water:'#1b2a33',road:['#3a322c','#38302a','#38302a','#221d19'],side:'#2b2521',deck:'#000',pier:'#8d7c6e',hw0:'#2a2521',hw1:'#4a4038',dc:'#6b5a4d',state:'#8d7c6e',main:'#fff',name:'#d8cfc6',sight:'#c9b7a4',area:'#9b8878',river:'#6d8a99',street:'#8a7a6d',line:6.6,lane:7.4,sign:['#4a3427','#4a3427','#4a3427','#4a3427'],signInk:'#fff',signName:'#e6d8c9',signR:5,mark:'#c9b7a4',ink:{c:'#ece5db',s:'#a89c8d',d:'#2c211a',p:'#cfc4b6',q:'#a89c8d',g:'#7d8568',h:'#5b634b',r:'#b4553f',b:'#7f97a3',y:'#d8c08c',t:'#7a5c46',w:'#fff',o:'#c2835a',k:'#5a4a3f'}});
 const T={
- modern:()=>({lane:MOD.lane,center:[38.897,-77.03],stroke:[{weight:MOD.line+2.4,color:MOD.land,pane:'casing'},{weight:MOD.line}],halo:MOD.land,gap:12,edge:MOD.land,edgeW:4,ink:MOD.ink,
+ modern:()=>({lane:MOD.lane,center:[38.897,-77.03],stroke:[{weight:MOD.line+2.4,color:MOD.land},{weight:MOD.line}],halo:MOD.land,gap:12,edge:MOD.land,edgeW:4,ink:MOD.ink,
   icon:z=>z>=15?38:z>=14?28:22,
   sightZoom,
   areaZoom:(n,m)=>m<=11?m:KNOWN.has(n)?12:DOWNTOWN.has(n)?14:15.5,
@@ -49,7 +49,7 @@ const T={
   water:{size:z=>Math.max(13,Math.min(24,18+(z-13)*3)),at:s=>`italic 400 ${s}px ${FELL}`,color:C.blue,bed:C.water},
   street:{font:s=>`italic 400 ${s+1.5}px ${FELL}`,color:()=>C.soft}}),
  survey:()=>({...paperLook(),engrave:C.ink,compass:'star',outline:.8,waves:.5,edge:C.halo,edgeW:3,
-  stroke:[{weight:6.6,color:pick(C.ink,'#000'),pane:'casing'},{weight:4}],
+  stroke:[{weight:6.6,color:pick(C.ink,'#000')},{weight:4}],
   ink:pick({c:'#dcbc98',s:'#a67c57',d:'#2b1d14',p:'#a67c57',q:'#7d5a3f',g:'#8d6846',h:'#5c4029',r:'#5c4029',b:'#a67c57',y:'#dcbc98',t:'#4a3222',w:'#e8cdae',o:'#8d6846',k:'#2b1d14'},
     {c:'#c79f72',s:'#7d5f40',d:'#1a1009',p:'#7d5f40',q:'#5c4329',g:'#6a4d30',h:'#4a3520',r:'#5c4329',b:'#7d5f40',y:'#c79f72',t:'#4a3520',w:'#e0bd92',o:'#6a4d30',k:'#2a1c10'}),
   station:{size:(z,main)=>(z>=14?15.5:13.5)+(main?1:0),font:(s,main)=>main?`700 ${s-1.5}px ${ROMAN}`:`400 ${s}px ${GOUDY}`,color:()=>C.text},
@@ -58,7 +58,7 @@ const T={
   water:{size:z=>Math.max(12,Math.min(20,15+(z-13)*2.5)),at:s=>`500 ${s}px ${ROMAN}`,color:C.blue,bed:C.water},
   street:{font:s=>`400 ${s}px ${GOUDY}`,color:()=>C.soft}}),
  fifties:()=>({...paperLook(),misprint:pick('#39414a','#0c1214'),compass:'atom',plane:true,outline:pick(.12,.5),waves:.6,carScale:1.12,edge:C.halo,edgeW:3.5,
-  stroke:[{weight:8,color:pick('#fffaf0','#000'),pane:'casing'},{weight:5.2}],
+  stroke:[{weight:8,color:pick('#fffaf0','#000')},{weight:5.2}],
   ink:{c:'#fff3d6',s:'#e9c98a',d:'#39414a',p:'#f3a08c',q:'#d96a55',g:'#8cc08a',h:'#3f8f6f',r:'#e2513d',b:'#5bb5b5',y:'#f4bf3a',t:'#9a6a4a',w:'#ffffff',o:'#ee8a1d',k:'#45525a'},
   station:{size:(z,main)=>(z>=14?14.5:12.5)+(main?1.5:0),font:(s,main)=>`${main?700:500} ${s}px ${JOST}`,color:()=>C.text},
   sight:{size:z=>z>=14?13.5:12.5,font:s=>`600 ${s}px ${JOST}`,color:C.red},
