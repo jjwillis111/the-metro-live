@@ -99,24 +99,25 @@ function blackBase(){
 // were redrawn on the page at every zoom, which held it still for up to two seconds.
 function styleRoads(){} // drawn afresh with the rest each time
 const roadSets=[r=>r[1],r=>!r[1]&&GRAND.test(r[0]),r=>!r[1]&&!GRAND.test(r[0])&&MALL.test(r[0]),r=>!r[1]&&!GRAND.test(r[0])&&!MALL.test(r[0])].map((f,i)=>({least:[0,12,14,16][i],lines:GEO.ROADS.filter(f).flatMap(r=>r[2])}));
-function ground(g,z,W,H,at){
+function* ground(g,z,W,H,at){
   const trace=(rings,shut)=>{const t=new Trace();for(const r of rings){const q=r.map(c=>at(...c));let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const p of q){a=Math.min(a,p[0]);b=Math.min(b,p[1]);c=Math.max(c,p[0]);d=Math.max(d,p[1])}
     if(c<-20||d<-20||a>W+20||b>H+20)continue;q.forEach((p,i)=>i?t.lineTo(...p):t.moveTo(...p));if(shut)t.lineTo(...q[0])}return t};
   const fill=(rings,color,rule)=>{g.fillStyle=color;g.fill(trace(rings,true),rule||'nonzero')};
   g.lineJoin=g.lineCap='round';
   if(MOD.dcFill)fill([dcLine()],MOD.dcFill);
   fill(GEO.PARKS.flat(),MOD.park,'evenodd');
-  fill(GEO.WATER,MOD.water,'evenodd');
+  yield;fill(GEO.WATER,MOD.water,'evenodd');yield;
   if(z>=14)fill([poolRing()],MOD.water);
   if(z>=13){g.strokeStyle=MOD.water;g.lineWidth=z<14?1:z<15?1.6:z<16?2.5:4;g.stroke(trace(GEO.STREAMS))}
   const w=z<11?.6:z<12?.8:z<13?1:z<14?1.7:z<15?3.4:5;
   if(labelsOn.streets)roadSets.forEach(({least,lines},i)=>{if(z<least)return;g.strokeStyle=MOD.road[i];g.lineWidth=i?w:w*1.3;g.stroke(trace(lines))});
+  yield;
 }
 const dc=map.createPane('decor').appendChild(document.createElement('canvas')),dx=inker(dc);
 map.getPane('decor').style.cssText+='z-index:160;pointer-events:none';
-function drawDecor(W,H,dpr,at){ // the airfield and the District line
+function* drawDecor(W,H,dpr,at){ // the airfield and the District line
   dx.begin();dx.setTransform(dpr,0,0,dpr,0,0);
-  const z=map.getZoom();ground(dx,z,W,H,at);
+  const z=map.getZoom();yield*ground(dx,z,W,H,at);
   const s=NIGHT?{grass:'#10170d',apron:'#1c1c1c',edge:'#3a322c',lead:'#6d5a20',runway:'#3b3b3b',paint:'#cfc9c2',building:'#2e2823',wall:'#6b5a4d',text:'#d8cfc6',halo:'#000'}
     :{grass:'#1d4038',apron:'#2e3b58',edge:'#60709a',lead:'#b39a4c',runway:'#4d5976',paint:'#e8edf7',building:'#48577a',wall:'#93a2c6',text:'#fbf4e2',halo:'#121a2b'};
   if(z>=12){airPath(dx,at,[AIR.field],true);dx.globalAlpha=.5;dx.fillStyle=s.grass;dx.fill();dx.globalAlpha=1;drawAirfield(dx,z,at,{...s,font:'system-ui,sans-serif'})}
@@ -162,16 +163,16 @@ function atom(g,x,y,r){ // a starburst, straight off a motel sign
   g.fillStyle=C.cream;g.beginPath();g.arc(x,y,r*.16,0,7);g.fill();g.stroke();
   g.fillStyle=C.ink;g.textAlign='center';g.textBaseline='middle';g.font=`700 ${Math.max(11,r*.4)}px ${JOST}`;g.fillText('N',x,y-r*1.42);g.restore();
 }
-function drawDecor(W,H,dpr,at){
+function* drawDecor(W,H,dpr,at){
   dx.begin();dx.setTransform(dpr,0,0,dpr,0,0);
   const g=dx,z=map.getZoom(),k=2**(z-13);
   g.lineJoin=g.lineCap='round';g.fillStyle=C.land;g.fillRect(0,0,W,H);
   const near=q=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const p of q){a=Math.min(a,p[0]);b=Math.min(b,p[1]);c=Math.max(c,p[0]);d=Math.max(d,p[1])}return c>-20&&d>-20&&a<W+20&&b<H+20};
   const path=(rings,shut)=>{const p=new Trace();for(const r of rings){const q=r.map(c=>at(...c));if(!near(q))continue;q.forEach((c,i)=>i?p.lineTo(...c):p.moveTo(...c));if(shut)p.lineTo(...q[0])}return p};
-  const parks=path(GEO.PARKS.flat(),true),water=path(z>=14?[...GEO.WATER,poolRing()]:GEO.WATER,true);
+  const parks=path(GEO.PARKS.flat(),true);yield;const water=path(z>=14?[...GEO.WATER,poolRing()]:GEO.WATER,true);
   // blocks first, then every street as an ink line with a paper line laid inside it
-  const blocks=path(BLOCKS,true),close=z>=14,sw=close?2.2:Math.max(.7,2.1*k);
-  g.fillStyle=C.block;g.fill(blocks);
+  yield;const blocks=path(BLOCKS,true),close=z>=14,sw=close?2.2:Math.max(.7,2.1*k);
+  g.fillStyle=C.block;g.fill(blocks);yield;
   if(z>=12){airPath(g,at,[AIR.field],true);g.fillStyle=C.park;g.fill()}
   const roads=labelsOn.streets?[0,1].map(big=>path(GEO.ROADS.filter(r=>(r[1]||GRAND.test(r[0])||close&&MALL.test(r[0])?1:0)===big&&(big||z>=12&&!close)).flatMap(r=>r[2]))):[],rw=close?6*k**.35:Math.max(1.1,2.6*k**.8);
   if(z>=12){g.strokeStyle=C.ink;g.lineWidth=sw+(close?.7:z>=13?1.1:.5);g.globalAlpha=close?T.outline*.3:z>=13?T.outline:T.outline/2;g.stroke(blocks);g.globalAlpha=1}
@@ -180,6 +181,7 @@ function drawDecor(W,H,dpr,at){
   roads.forEach((r,i)=>{g.strokeStyle=C.ink;g.globalAlpha=C.road?.22:.7;g.lineWidth=rw*(i?1.25:.8)+1.1;g.stroke(r);g.globalAlpha=1});
   g.strokeStyle=C.street;
   roads.forEach((r,i)=>{g.strokeStyle=i&&C.road||C.street;g.lineWidth=rw*(i?1.25:.8);g.stroke(r)});
+  yield;
   // water, with engraver's lines echoing the shore
   g.fillStyle=C.water;g.fill(water,'evenodd');
   if(z>=13){ // creeks and canals, inked on both banks
@@ -189,6 +191,7 @@ function drawDecor(W,H,dpr,at){
   g.restore();
   g.strokeStyle=C.ink;g.lineWidth=1.3;g.stroke(water);
   drawAirfield(g,z,at,{apron:C.street,edge:C.ink,lead:C.faint,runway:C.ink,paint:C.cream,building:C.red,wall:C.ink,text:C.ink,halo:C.land,font:'Georgia,serif'});
+  yield;
   if(z>=12){ // woods: little round trees, shaded on the right
     const s=z>=15?2.5:z>=14?1.8:z>=13?1:.7;
     for(const[a,b,v]of TREES){if(z<13&&v>.4)continue;const[x,y]=at(a,b);if(x<0||y<0||x>W||y>H)continue;const r=(2+v*1.3)*s;

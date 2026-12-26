@@ -19,7 +19,21 @@ const farSize=(s,z)=>Math.max(T.icon(z),z<12?26:z<13?34:42)*(TOP.has(s[0])?1.1:1
 
 // ── Labels: placed so they never overlap each other, most useful first ──
 map.createPane('labels').style.cssText+='z-index:450;pointer-events:none';
-const lc=map.getPane('labels').appendChild(document.createElement('canvas')),lx=lc.getContext('2d');
+const lc=map.getPane('labels').appendChild(document.createElement('canvas')),screenLx=lc.getContext('2d');
+// Labels are lettered on a spare canvas, a few at a time between frames, and copied over when all are done:
+// in one go it held the page still for a tenth of a second or more after every zoom.
+const spare=document.createElement('canvas'),lx=spare.getContext('2d');
+let lettering=0,midLetters=false; // the newest drawing's number, and whether it is still going
+function drawLabels(){
+  const mine=++lettering,steps=labelling();
+  const step=()=>{
+    if(mine!==lettering)return;
+    const t=performance.now();
+    do{if(steps.next().done){midLetters=false;return}}while(performance.now()-t<6);
+    midLetters=true;requestAnimationFrame(step);
+  };
+  step();
+}
 let placed={};
 // Where the Union Station building is drawn it is the stop: no dot, and tapping anywhere on it gives the times
 let unionSize=0,unionShown=0;
@@ -32,19 +46,19 @@ function fitUnion(){
 }
 var edgesReady; // set once everything the labels draw from has loaded; a remembered view can ask sooner
 let drawnView=null; // the view the labels and background were last drawn for
-function drawLabels(){
+function* labelling(){
   if(!edgesReady)return;
   const size=map.getSize(),z=map.getZoom(),px=Math.round(size.x*.35),py=Math.round(size.y*.35),W=size.x+2*px,H=size.y+2*py,dpr=Math.min(devicePixelRatio||1,Math.max(2,Math.min(3,Math.sqrt(8000000/(W*H)))));
   if(!size.x)return;
   unionSize=0;
-  lc.width=W*dpr;lc.height=H*dpr;lc.style.width=W+'px';lc.style.height=H+'px';
-  const o=map.containerPointToLayerPoint([-px,-py]);L.DomUtil.setPosition(lc,o);
+  spare.width=W*dpr;spare.height=H*dpr;
+  const o=map.containerPointToLayerPoint([-px,-py]),corner=map.containerPointToLatLng([-px,-py]);
   lx.setTransform(dpr,0,0,dpr,0,0);lx.textBaseline='middle';lx.lineJoin='round';
   // the map's own sum, written out: asking Leaflet for each of many thousands of points was a good part of the wait
   const world=256*2**z,origin_=map.getPixelOrigin(),shift=map.layerPointToContainerPoint([0,0]),ox=shift.x-origin_.x+px,oy=shift.y-origin_.y+py;
   const at=(a,b)=>{const s=Math.sin(a*Math.PI/180);return[Math.round((b+180)/360*world)+ox,Math.round((.5-Math.log((1+s)/(1-s))/(4*Math.PI))*world)+oy]};
   drawnView={z,w:size.x,h:size.y,at:map.project(map.getCenter(),z)};
-  drawDecor(W,H,dpr,at);chart(W,H,at,z);baseInk.end(W,H,dpr,map.containerPointToLatLng([-px,-py]));
+  yield*drawDecor(W,H,dpr,at);yield;chart(W,H,at,z);baseInk.end(W,H,dpr,corner);yield;
   // occupancy grid: 1 = a Metro line runs here, 2 = taken
   const C=4,gw=Math.ceil(W/C),gh=Math.ceil(H/C),G=new Uint8Array(gw*gh);
   const mark=(x0,y0,x1,y1,v)=>{for(let y=Math.max(0,y0/C|0);y<=Math.min(gh-1,y1/C|0);y++)for(let x=Math.max(0,x0/C|0);x<=Math.min(gw-1,x1/C|0);x++)if(G[y*gw+x]<v)G[y*gw+x]=v};
@@ -72,7 +86,7 @@ function drawLabels(){
     best.lines.forEach((l,i)=>{const lw=lx.measureText(l).width;say(l,!ribbon&&best.al===0?best.a:!ribbon&&best.al===1?best.a+best.w-lw:best.a+(best.w-lw)/2,best.b+fs*1.08*(i+.5),fill,ribbon?0:3.5)});
     return true;
   };
-  marginalia(lx,at,z,mark,test);
+  yield;marginalia(lx,at,z,mark,test);yield;
   placed={stations:0,sights:0,areas:0,streets:0,bars:0,missed:[]};
   const inside=(x,y)=>x>0&&y>0&&x<W&&y<H;
   const stops=stations.filter(s=>s.lines.some(l=>visible[l])).map(s=>({s,p:at(...s.pos)})).filter(o=>inside(...o.p));
@@ -112,7 +126,7 @@ function drawLabels(){
   const named=[];
   if(T.waters&&z>=14){const[x,y]=at(38.8848,-77.0385);mark(x-60,y-11,x+60,y+11,2)}
   // each district's sign takes the clearest spot nearest its bars
-  const signs=()=>{
+  const signs=function*(){
     if(!labelsOn.bars)return;
     const r=z<12?6:z<13?8:z<14?11:z<15?15:17;
     for(const[name,lat,lng,min,emblem,hue]of BARS){
@@ -120,10 +134,10 @@ function drawLabels(){
       const[x,y]=o.p; // (a district is a few blocks, so its sign has more play)
       const q=r*f;mark(x-q,y-q*1.15,x+q,y+q*1.15,2);
       if(z>=min){const fs=(z>=14?14:12.5)*big$;lx.font=T.sight.font(fs);if(beside(name,x,y,q+4,fs,SIGN.name,z>=14?60:20,false,z>=14))named.push([name,x,y])}
-      barSign(lx,o,x,y,q);placed.bars++;
+      barSign(lx,o,x,y,q);placed.bars++;yield;
     }
   };
-  if(!labelsOn.stations){hold();signs()}
+  if(!labelsOn.stations){hold();yield*signs()}
   if(labelsOn.stations){
     const rank=s=>(s.name==='Metro Center'?200:0)+(slots.some(q=>q.st===s)?100:0)+(s.codes.length>1||s.name==='Rosslyn'?50:0)+(PATHS.some(p=>p.stops[0].st===s||p.stops.at(-1).st===s)?40:0)+s.lines.length;
     stops.sort((a,b)=>rank(b.s)-rank(a.s));
@@ -131,14 +145,14 @@ function drawLabels(){
       const main=rank(o.s)>=40,fs=T.station.size(z,main)*big$*(near?1.1:1);lx.font=T.station.font(fs,main);if(beside(o.s.name.replace('Gallery Pl-Chinatown',z<14?'Gallery Place':'$&').replace(/ \((DCA|IAD)\)|-(GWU|CUA|UDC|AU|GMU|MU|Howard U|Gallaudet U|Brentwood|U of Md|Ballpark|Seat Pleasant|Merrifield)$|\/Fairfax-GMU$/,''),...o.p,T.gap*(near?1.35:1),fs,T.station.color(main),z>=13||main?1e6:34,false,main)){placed.stations++;named.push([o.s.name,...o.p])}else placed.missed.push(o.s.name)};
     // on a small screen the two names everyone steers by go down before the landmarks
     const first=innerWidth<600&&z<13?stops.filter(o=>['Metro Center',"L'Enfant Plaza"].includes(o.s.name)):[];first.forEach(put);
-    hold();
-    sights.filter(o=>o.pinned).forEach(sight);
-    stops.filter(o=>rank(o.s)>=40&&!first.includes(o)).forEach(put);
-    signs();
-    if(z<14)sights.filter(o=>o.held&&!o.done).forEach(sight);
-    stops.filter(o=>rank(o.s)<40).forEach(put);
+    hold();yield;
+    for(const o of sights.filter(o=>o.pinned)){sight(o);yield}
+    for(const o of stops.filter(o=>rank(o.s)>=40&&!first.includes(o))){put(o);yield}
+    yield*signs();
+    if(z<14)for(const o of sights.filter(o=>o.held&&!o.done)){sight(o);yield}
+    for(const o of stops.filter(o=>rank(o.s)<40)){put(o);yield}
   }
-  sights.filter(o=>!o.done).forEach(sight);
+  for(const o of sights.filter(o=>!o.done)){sight(o);yield}
   if(labelsOn.areas){
     const fs=T.area.size(z)*big$;lx.font=T.area.font(fs);lx.letterSpacing=T.area.space;
     for(const[n0,a,b,m]of (z<13?[...AREAS,...towns.map(t=>[...t,9])]:AREAS)){
@@ -176,14 +190,18 @@ function drawLabels(){
         lx.save();lx.translate(s.x,s.y);lx.rotate(g);say(n,-w/2+2,0,T.street.color(hw),3);lx.restore();
         placed.streets++;if(used||z<14)break;used=s;
       }
+      yield;
     }
   }
   fitUnion();
+  lc.width=spare.width;lc.height=spare.height;lc.style.width=W+'px';lc.style.height=H+'px';
+  L.DomUtil.setPosition(lc,o);screenLx.drawImage(spare,0,0);lc.style.opacity=1;
 }
+map.on('zoomstart',()=>{lettering++;midLetters=false}); // what was half lettered belongs to the old zoom
 map.on('zoomend',styleRoads);
 // A small nudge of the map is still well inside what's already drawn, so there is nothing to redraw
-const nudged=()=>{const v=drawnView,s=map.getSize(),z=map.getZoom();return!!v&&v.z===z&&v.w===s.x&&v.h===s.y&&map.project(map.getCenter(),z).distanceTo(v.at)<Math.min(s.x,s.y)*.12&&lc.style.opacity!=='0'};
-map.on('moveend resize',e=>{if(!edgesReady||e.type==='moveend'&&nudged())return;drawLabels();lc.style.opacity=dc.style.opacity=1;trainStage()});
+const nudged=()=>{const v=drawnView,s=map.getSize(),z=map.getZoom();return!midLetters&&!!v&&v.z===z&&v.w===s.x&&v.h===s.y&&map.project(map.getCenter(),z).distanceTo(v.at)<Math.min(s.x,s.y)*.12&&lc.style.opacity!=='0'};
+map.on('moveend resize',e=>{if(!edgesReady||e.type==='moveend'&&nudged())return;drawLabels();dc.style.opacity=1;trainStage()});
 // the canvas can't ask for a web font until its style sheet is in, so fetch them once the page has loaded, then redraw
 addEventListener('load',()=>Promise.allSettled([T.station.font(14,true),T.station.font(14,false),T.sight.font(13),T.area.font(14),T.water.font,T.street.font(12)].map(f=>document.fonts.load(f))).then(()=>drawLabels()));
 for(const[k,name]of[['stations','Station Names'],['areas','Neighborhoods'],['sights','Attractions'],['streets','Large Streets'],['bars','Bar Districts'],['letters','Line Letters on Trains'],['large','Larger Text']]){
