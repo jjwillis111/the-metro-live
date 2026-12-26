@@ -4049,7 +4049,9 @@ function curveOf(A,B){
 function poseOf(p,t=Date.now()){ // where it is at that time, and which way it points
   const log=p.log,i=log.findLastIndex(q=>q.t<=t),q=log[Math.max(i,0)],next=i<0?null:log[i+1];
   if(next){next.from??=curveOf(q,next);return next.from(Math.min(1,(t-q.t)/(next.t-q.t)))}
-  return[carryTo(q.ll,carried(q.a,(t-q.t)/1000),q.way),q.way];
+  // in a turn it goes on turning at the rate it has been, for a while: carried straight on, it ran wide of every bend
+  const s=(t-q.t)/1000,bend=grounded(q.a)?0:(q.bend||0)*Math.max(0,Math.min(s,12)),h=bend/2*DEG;
+  return[carryTo(q.ll,carried(q.a,s)*(h?Math.sin(h)/h:1),q.way+bend/2),q.way+bend];
 }
 const planeAt=p=>poseOf(p)[0];
 // Take in a report heard at time t. False if it is one already known, or older than what is known.
@@ -4066,13 +4068,14 @@ function hear(p,a,t){
     p.log=[{t,raw:t,real:ll,ll,way,a}];p.off=[0,0];p.hop=true;return true;
   }
   const now=Date.now(),B={t,raw:t,real:ll,ll,way,a};
-  if(now>L.t&&grounded(a)){ // already past the last report: go on from where it is drawn (in the air, correct() eases the difference)
-    const[at,w]=poseOf(p,now),spot=p.marker?.getLatLng(),here=spot?[spot.lat,spot.lng]:at,was=carried(L.a,(now-L.t)/1000)-carried(L.a,(now-L.t)/1000-.5);
+  if(now>L.t&&grounded(a)){ // already past the last report: go on from where it is drawn (in the air, steer() makes up the difference)
+    const[at,w0]=poseOf(p,now),w=grounded(L.a)?w0:p.way??w0,spot=p.marker?.getLatLng(),here=spot?[spot.lat,spot.lng]:at,was=carried(L.a,(now-L.t)/1000)-carried(L.a,(now-L.t)/1000-.5);
     // it has slowed more than expected and hasn't come this far yet: wait for it
     if(onward(L.real,ll,way)>0&&onward(here,ll,way)<0)B.ll=here;
     p.log[p.log.length-1]={...L,t:now,ll:here,way:w,a:{...L.a,gs:was/.5/KT}};p.off=[0,0];
     B.t=Math.max(t,now+1000+metres(here,B.ll)/Math.max(5,fast)*800);
   }else if(grounded(a))B.t=Math.max(t,L.t+1000+far/Math.max(5,fast)*800); // still catching up: no dash to make up the time
+  if(!grounded(a)&&!grounded(L.a)&&gap<25)B.bend=Math.max(-4,Math.min(4,turnTo(L.way,way)/gap)); // degrees a second
   p.log.push(B);if(p.log.length>12)p.log.shift();
   return true;
 }
@@ -4099,15 +4102,26 @@ function move(v,to,dt,speed,least){ // least: metres a second it may ease by eve
   if(at.distanceTo(L.DomUtil.getPosition(icon))<.05)return;
   v.marker._latlng=ll;L.DomUtil.setPosition(icon,at);
 }
+// In the air a plane only ever moves the way it points. When a report shows it a little off to one side or behind,
+// it steers back and speeds up or slows, as a real one would; sliding it over looked like drifting sideways.
+function steer(p,to,way,dt){
+  const here=p.at||to,[n,e]=north(here,to),q=p.log.at(-1),v=(q.a.gs||0)*KT;
+  if(calm||!p.at||Math.hypot(n,e)>3000){p.at=to;move(p,to,0,0,0);p.way=way;turnPlane(p,way,0);return}
+  const ahead=n*Math.cos(way*DEG)+e*Math.sin(way*DEG),right=e*Math.cos(way*DEG)-n*Math.sin(way*DEG);
+  const now=braking(q.a)?Math.max(0,v-2.3*Math.max(0,Date.now()-q.t)/1000):v;
+  const aim=way+Math.max(-35,Math.min(35,Math.atan2(right,Math.max(now,15)*6)/DEG));
+  p.way+=turnTo(p.way,aim)*(1-Math.exp(-dt/1.2));
+  const pace=now+Math.max(-.5*now,Math.min(.5*now,ahead/5));
+  p.at=carryTo(here,pace*dt,p.way);move(p,p.at,0,0,0);turnPlane(p,p.way,0);
+}
 function fly(p,dt){
   if(p.hop){
-    if(p.hop===true){p.hop=1;fade(p.marker.getElement(),0,()=>{p.hop=0;p.way=undefined;current(p);dress(p);fly(p,0);fade(p.marker.getElement(),1)})}
+    if(p.hop===true){p.hop=1;fade(p.marker.getElement(),0,()=>{p.hop=0;p.way=p.at=undefined;current(p);dress(p);fly(p,0);fade(p.marker.getElement(),1)})}
     return;
   }
   if(current(p)){dress(p);if(p.marker.isPopupOpen())p.marker.getPopup().update()}
   const[to,way]=poseOf(p);
-  move(p,to,dt,(p.a.gs||0)*KT,grounded(p.a)?0:15);
-  turnPlane(p,way,dt);
+  if(grounded(p.a)){p.at=to;move(p,to,dt,0,0);turnPlane(p,way,dt)}else steer(p,to,way,dt);
 }
 let stepped=0;
 function moveAll(now){
@@ -4147,7 +4161,7 @@ function takePlanes(list,feeds){
   // (braking: one just touching down that is heard no more fades while it rolls, not after a minute stopped on the runway)
   for(const a of list){
     if(!a.hex||!Number.isFinite(a.lat)||!Number.isFinite(a.lon)||a.seen_pos>(grounded(a)?60:braking(a)?24:90)||/^C/.test(a.category||'')||!wanted(a))continue;
-    listed.add(a.hex);let p=planes.get(a.hex);const fresh=!p,was=p?.log&&!p.hop&&planeAt(p);if(fresh)planes.set(a.hex,p={});
+    listed.add(a.hex);let p=planes.get(a.hex);const fresh=!p;if(fresh)planes.set(a.hex,p={});
     p.listed=now;
     if(hear(p,a,now-ageOf(a,feeds)*1000)){
       const trail=p.trail??=[],q=p.log.at(-1);p.heard=q.raw;
@@ -4155,7 +4169,6 @@ function takePlanes(list,feeds){
       if(trail.at(-1)?.[1]!==a.lat||trail.at(-1)?.[2]!==a.lon){trail.push([q.raw/1000,a.lat,a.lon]);if(trail.length>500)trail.shift()}
     }
     if(fresh){current(p);p.marker=L.marker(planeAt(p),{pane:'planes',icon:planeIcon(p),alt:'Plane'}).bindPopup(()=>planeHtml(p),{autoPan:false}).addTo(map);dress(p);fade(p.marker.getElement(),1)}
-    else if(was&&!p.hop){const[n,e]=north(was,planeAt(p));if(Math.hypot(n,e)>.5)correct(p,planeAt(p))}
     findRoute(p);
   }
   // One missing from the list is gone, but at the airport the feeds come and go:
