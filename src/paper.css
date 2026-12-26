@@ -264,13 +264,18 @@ body.finding .alert-chip,body.panel-open .alert-chip,body.sheet-open .alert-chip
 :root{--foot:3px;}html.pictorial{--foot:15px;}html.fifties{--foot:18px;}
 html .leaflet-control-attribution.leaflet-control-attribution{position:fixed;left:var(--edge);right:var(--edge);bottom:var(--foot);width:fit-content;max-width:calc(100% - 2*var(--edge))!important;margin:0 auto!important;padding:1px 6px;text-align:center;font-size:8.5px!important;line-height:1.25;border-radius:4px;}
 .leaflet-bottom.leaflet-right{padding-bottom:calc(var(--foot) + 20px);}
-@media(max-width:760px){html .title-block.title-block.title-block{bottom:calc(var(--foot) + 42px);}.leaflet-bottom.leaflet-right{padding-bottom:calc(var(--foot) + 26px);}}
-@media(min-width:900px){html .leaflet-control-attribution.leaflet-control-attribution{white-space:nowrap;}}
+@media(max-width:760px){html .title-block.title-block.title-block{bottom:calc(var(--foot) + 34px);}.leaflet-bottom.leaflet-right{padding-bottom:calc(var(--foot) + 26px);}}
+html .leaflet-control-attribution.leaflet-control-attribution{white-space:nowrap;}
+html .leaflet-control-attribution.leaflet-control-attribution.all{white-space:normal;text-wrap:balance;}
 .cr-p{display:none;}
-@media(max-width:760px){.leaflet-control-attribution:not(.all) .cr-x,.leaflet-control-attribution.all .cr-p{display:none;}.cr-p{display:inline;}
-.leaflet-control-attribution::after{content:"More";margin-left:.7em;text-decoration:underline;}.leaflet-control-attribution.all::after{content:"Less";}}
-@media(max-width:760px){body:has(.leaflet-control-attribution.all) .title-block{opacity:0;visibility:hidden;}}
-@media(min-width:761px){html:not(.fifties) .title-block.title-block.title-block{bottom:calc(var(--foot) + 26px);}}
+.leaflet-control-attribution.short .cr-x{display:none;}.leaflet-control-attribution.short .cr-p{display:inline;}
+.leaflet-control-attribution:is(.short,.all){cursor:pointer;}
+.leaflet-control-attribution:is(.short,.all)::after{content:"More";margin-left:.7em;text-decoration:underline;}.leaflet-control-attribution.all::after{content:"Less";}
+body:has(.leaflet-control-attribution.all) .title-block{opacity:0;visibility:hidden;}
+/* the title sign stands clear of the left border on every map */
+html .title-block.title-block.title-block{left:calc(var(--edge) + 14px);}
+@media(max-width:760px){html .title-block.title-block.title-block{left:calc(var(--edge) + 10px);}}
+@media(min-width:761px){html .title-block.title-block.title-block{bottom:calc(var(--foot) + 26px);}}
 
 /* tap cards: small, with the labels in one column and the answers lined up beside them */
 html .leaflet-popup-content{font-size:calc(13px*var(--fs));line-height:1.35;margin:10px 12px!important;min-width:196px;}

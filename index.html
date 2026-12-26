@@ -1090,13 +1090,18 @@ body.finding .alert-chip,body.panel-open .alert-chip,body.sheet-open .alert-chip
 :root{--foot:3px;}html.pictorial{--foot:15px;}html.fifties{--foot:18px;}
 html .leaflet-control-attribution.leaflet-control-attribution{position:fixed;left:var(--edge);right:var(--edge);bottom:var(--foot);width:fit-content;max-width:calc(100% - 2*var(--edge))!important;margin:0 auto!important;padding:1px 6px;text-align:center;font-size:8.5px!important;line-height:1.25;border-radius:4px;}
 .leaflet-bottom.leaflet-right{padding-bottom:calc(var(--foot) + 20px);}
-@media(max-width:760px){html .title-block.title-block.title-block{bottom:calc(var(--foot) + 42px);}.leaflet-bottom.leaflet-right{padding-bottom:calc(var(--foot) + 26px);}}
-@media(min-width:900px){html .leaflet-control-attribution.leaflet-control-attribution{white-space:nowrap;}}
+@media(max-width:760px){html .title-block.title-block.title-block{bottom:calc(var(--foot) + 34px);}.leaflet-bottom.leaflet-right{padding-bottom:calc(var(--foot) + 26px);}}
+html .leaflet-control-attribution.leaflet-control-attribution{white-space:nowrap;}
+html .leaflet-control-attribution.leaflet-control-attribution.all{white-space:normal;text-wrap:balance;}
 .cr-p{display:none;}
-@media(max-width:760px){.leaflet-control-attribution:not(.all) .cr-x,.leaflet-control-attribution.all .cr-p{display:none;}.cr-p{display:inline;}
-.leaflet-control-attribution::after{content:"More";margin-left:.7em;text-decoration:underline;}.leaflet-control-attribution.all::after{content:"Less";}}
-@media(max-width:760px){body:has(.leaflet-control-attribution.all) .title-block{opacity:0;visibility:hidden;}}
-@media(min-width:761px){html:not(.fifties) .title-block.title-block.title-block{bottom:calc(var(--foot) + 26px);}}
+.leaflet-control-attribution.short .cr-x{display:none;}.leaflet-control-attribution.short .cr-p{display:inline;}
+.leaflet-control-attribution:is(.short,.all){cursor:pointer;}
+.leaflet-control-attribution:is(.short,.all)::after{content:"More";margin-left:.7em;text-decoration:underline;}.leaflet-control-attribution.all::after{content:"Less";}
+body:has(.leaflet-control-attribution.all) .title-block{opacity:0;visibility:hidden;}
+/* the title sign stands clear of the left border on every map */
+html .title-block.title-block.title-block{left:calc(var(--edge) + 14px);}
+@media(max-width:760px){html .title-block.title-block.title-block{left:calc(var(--edge) + 10px);}}
+@media(min-width:761px){html .title-block.title-block.title-block{bottom:calc(var(--foot) + 26px);}}
 
 /* tap cards: small, with the labels in one column and the answers lined up beside them */
 html .leaflet-popup-content{font-size:calc(13px*var(--fs));line-height:1.35;margin:10px 12px!important;min-width:196px;}
@@ -1535,16 +1540,18 @@ const last=locked||(()=>{try{return JSON.parse(sessionStorage.getItem('metroLive
 const map=L.map('map',{center:last?.c||T.center,zoom:last?.z||13,zoomControl:false,minZoom:9,zoomSnap:.5,wheelPxPerZoomLevel:90});
 map.createPane('river').style.zIndex=150;
 map.attributionControl.setPrefix(false); // Leaflet's licence notice travels with its code
-// Phones show the short form (two lines at most); tapping the line or "More" opens the rest (.cr-x in paper.css)
+// The credits are always one line: all of them where they fit, else the short form (.cr-x hidden, in paper.css),
+// and tapping the line opens the rest. Feeds switched on later (boats, planes) are extras, part of "the rest".
+map.attributionControl._update=function(){
+  const [base,...more]=Object.keys(this._attributions).filter(k=>this._attributions[k]);
+  this._container.innerHTML=(base||'')+more.map(m=>`<span class="cr-x">, ${m}</span>`).join('');
+};
 map.attributionControl.addAttribution('Trains: WMATA<span class="cr-x">. Map: Open Data DC, MWCOG, US Census, Mapzen/USGS,</span><span class="cr-p"> ·</span><span class="cr-x"> Overture Maps,</span> © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a><span class="cr-x"> contributors. Not affiliated with WMATA</span>');
-map.attributionControl.getContainer().addEventListener('click',e=>{if(!e.target.closest('a')){e.currentTarget.classList.toggle('all');fitCredits()}});
-// large phone text or many live feeds: step the type down until the short form fits in two lines
 function fitCredits(){
-  const el=map.attributionControl.getContainer();el.style.removeProperty('font-size');
-  if(!matchMedia('(max-width:760px)').matches||el.classList.contains('all'))return;
-  const c=getComputedStyle(el);let fs=parseFloat(c.fontSize);const k=parseFloat(c.lineHeight)/fs,pad=parseFloat(c.paddingTop)+parseFloat(c.paddingBottom);
-  while(el.offsetHeight-pad>fs*k*2.5&&fs>7)el.style.setProperty('font-size',(fs-=.25)+'px','important');
+  const el=map.attributionControl.getContainer(),c=el.classList;c.remove('short');
+  if(!c.contains('all')&&(matchMedia('(max-width:760px)').matches||el.scrollWidth>el.clientWidth+1))c.add('short');
 }
+map.attributionControl.getContainer().addEventListener('click',e=>{const c=e.currentTarget.classList;if(!e.target.closest('a')&&(c.contains('short')||c.contains('all'))){c.toggle('all');fitCredits()}});
 new MutationObserver(fitCredits).observe(map.attributionControl.getContainer(),{childList:true});
 addEventListener('resize',fitCredits);document.fonts?.ready.then(fitCredits);fitCredits();
 map.createPane('casing').style.cssText+='z-index:390;pointer-events:none';
