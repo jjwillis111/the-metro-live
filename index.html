@@ -4262,7 +4262,7 @@ async function nextRoute(){ // one at a time, well inside WMATA's ten calls a se
   while(busQueue.length){
     const id=busQueue[0];let lines=[];
     try{
-      const r=await fetch(RELAY+'buses?stops=1&route='+encodeURIComponent(id),{signal:AbortSignal.timeout(9000)});
+      const r=await fetch(RELAY+'buses?stops=2&route='+encodeURIComponent(id),{signal:AbortSignal.timeout(9000)});
       if(r.ok){const j=await r.json();lines=j.shapes.map((s,i)=>{const L=s.length>1?busLine(s.map(p=>map.project(p,0))):null;if(L)L.stops=stopsOn(L,j.stops?.[i]||[]);return L})}
       else if(r.status>=500)setTimeout(()=>busRoutes.delete(id),60000); // asked again later; until then its buses go straight
     }catch{setTimeout(()=>busRoutes.delete(id),60000)}
