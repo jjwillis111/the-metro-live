@@ -3497,16 +3497,35 @@ function pathOf(p){
   const seen=p.trail||[],last=p.track?.at(-1),after=last?seen.filter(q=>q[0]>last[0]):seen;
   return[...(p.track||[]),...after].map(q=>[q[1],q[2]]);
 }
+// Where the icon is at this instant. It glides between steps, and waits when a report puts the plane behind it, so
+// the line ends where the icon is drawn, not where the plane is reckoned to be.
+function drawnAt(p){
+  const el=p.marker.getElement(),t=el&&getComputedStyle(el).transform;if(!t||t==='none')return p.marker.getLatLng();
+  const m=new DOMMatrixReadOnly(t);return map.layerPointToLatLng([m.m41,m.m42]);
+}
 function drawPath(){
   if(!flownOf||!planes.has(flownOf.a.hex))return clearPath();
   if(!flownOf.traced)return; // nothing until then, rather than a guess that jumps
-  const line=[...pathOf(flownOf),planeAt(flownOf)];
+  const line=[...pathOf(flownOf),drawnAt(flownOf)];
   if(!flown){flown=[L.polyline(line,{pane:'flown',weight:6,color:NIGHT||LOOK==='modern'?'#000':'#fff',opacity:.7,interactive:false}),L.polyline(line,{pane:'flown',weight:2.5,color:NIGHT||LOOK==='modern'?'#ffd479':'#8a1f5c',interactive:false})].map(l=>l.addTo(map));
     // the path draws itself out toward the plane
     if(!calm)flown.forEach(l=>{const e=l.getElement();if(!e)return;e.setAttribute('pathLength',1);
-      e.animate({strokeDasharray:['1 1','1 1'],strokeDashoffset:[1,0]},{duration:1100,easing:'ease-in-out'})})}
+      e.animate({strokeDasharray:['1 1','1 1'],strokeDashoffset:[1,0]},{duration:1100,easing:'ease-in-out'})});
+    requestAnimationFrame(holdEnd)}
   else flown.forEach(l=>l.setLatLngs(line));
+  // Mid-zoom Leaflet only stretches the drawing it has, so new points would land in the wrong place: lay the
+  // whole drawing out again for the zoom as it is now.
+  if(zooming()){const r=flown[0]._renderer,was=map._animatingZoom;map._animatingZoom=false;r._reset();map._animatingZoom=was}
 }
+// keeps the end of the line on the icon, redrawing only when one has moved against the other
+let endAt='';
+function tieEnd(){
+  if(!flown||!flownOf||!planes.has(flownOf.a.hex))return;
+  const e=map.latLngToLayerPoint(drawnAt(flownOf)),now=`${map.getZoom()} ${Math.round(e.x*2)} ${Math.round(e.y*2)}`;
+  if(now!==endAt){endAt=now;drawPath()}
+}
+function holdEnd(){if(flown){tieEnd();requestAnimationFrame(holdEnd)}}
+map.on('zoom',tieEnd);
 function clearPath(){flown?.forEach(l=>fade(l.getElement(),0,()=>l.remove()));flown=null;flownOf=null}
 map.on('popupopen',e=>{const p=[...planes.values()].find(p=>p.marker===e.popup._source);if(!p)return;clearPath();flownOf=p;fetchTrack(p);drawPath()});
 map.on('popupclose',e=>{if(flownOf&&e.popup._source===flownOf.marker)clearPath()});
@@ -3535,7 +3554,7 @@ function onward(marker,to,heading,slack){
   marker.setLatLng(to);
 }
 // fast enough to have a forward: a helicopter hovering or backing up is left to do as it does
-const nudge=p=>{onward(p.marker,planeAt(p),p.a.gs>40?p.a.track:NaN,600);if(p===flownOf&&flown)drawPath()};
+const nudge=p=>onward(p.marker,planeAt(p),p.a.gs>40?p.a.track:NaN,600);
 // Planes and boats step along a few times a second and glide between the steps (.gliding in paper.css). A zoom or a
 // jump of the view moves everything at once, so the gliding is off until that has settled.
 let glideTimer=0;
