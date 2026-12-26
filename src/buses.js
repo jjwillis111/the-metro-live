@@ -412,8 +412,9 @@ busStrip.lastChild.onclick=()=>map.closePopup(busCard);
 
 // ── The trip a tapped bus is on ──
 // Metro's route line can be a short version of the route, and its stop list can be empty, so a tapped bus gets the stops
-// of its own trip from today's schedule. The path is Metro's own line wherever that runs from one stop to the next, and
-// the shortest way along the streets elsewhere (tried on 1,642 stretches where Metro's line is known, 94% were the same).
+// of its own trip from today's schedule. The path is Metro's own line wherever that runs from one stop to the next.
+// Its gaps were checked against OpenStreetMap's bus routes, which are kept in data/busgaps.json where they go another way
+// than the shortest way along the streets, the choice for the rest.
 let stopsKnown=null;const tripsKnown=new Map(),tripLines=new Map();
 const fromRelay=async q=>{const r=await fetch(RELAY+'buses?'+q,{signal:AbortSignal.timeout(12000)});if(!r.ok)throw new Error(r.status);return r.json()};
 const allStops=()=>stopsKnown||=fromRelay('near=38.95,-77.05,40000').then(j=>new Map(j.Stops.map(s=>[s.StopID,{name:s.Name,lat:s.Lat,lng:s.Lon,routes:s.Routes,...xy(map.project([s.Lat,s.Lon],0))}]))).catch(e=>{stopsKnown=null;throw e});
@@ -477,14 +478,16 @@ function alongStreets(a,b){
   return out.reverse();
 }
 const allStreets=pts=>pts.every(p=>streetsKnown(map.unproject([p.x,p.y],0)));
-async function tripLine(own,other,ids,stops){
-  const at=ids.map(i=>stops.get(i)).filter(Boolean),out=[],late=performance.now()+7000;if(at.length<2)return null;
+const gapWay=k=>{const v=GEO.BUSGAPS[k];if(!v)return null;let a=0,o=0;const p=[];for(let i=0;i<v.length;i+=2){a+=v[i];o+=v[i+1];p.push(xy(map.project([a/1e5,o/1e5],0)))}return p};
+async function tripLine(way,own,other,ids,stops){ // way: route/direction
+  ids=ids.filter(i=>stops.has(i));const at=ids.map(i=>stops.get(i)),out=[],late=performance.now()+7000;if(at.length<2)return null;
   const rest=()=>new Promise(r=>setTimeout(r,0));let since=performance.now(),whole=!!own;
   const add=pts=>{for(const p of pts)if(!out.length||apart(p,out.at(-1))>1)out.push(p)};
   for(let i=1;i<at.length;i++){
     if(performance.now()-since>6){await rest();since=performance.now()}
     const a=at[i-1],b=at[i];if(a===b)continue;let piece=alongLine(own,a,b,30)||(apart(a,b)>800?alongLine(own,a,b,250):null);if(piece){add(piece);continue}
-    whole=false;
+    whole=false;if(piece=gapWay(way+'/'+ids[i-1]+'/'+ids[i])){add(piece);continue}
+    
     sidesUnder(Math.min(a.lat,b.lat)-.002,Math.min(a.lng,b.lng)-.002,Math.max(a.lat,b.lat)+.002,Math.max(a.lng,b.lng)+.002);
     for(gatherStreets();!allStreets([a,b])&&performance.now()<late;gatherStreets())await new Promise(r=>setTimeout(r,80));
     piece=(apart(a,b)<3000?alongStreets(a,b):null)||alongLine(other,a,b,60,true)||[a,b];add(piece);
@@ -497,7 +500,7 @@ async function askTrip(b){ // then its route is drawn, from the schedule or, fai
   const trip=b.trip;if(b.asked===trip)return;b.asked=trip;let line=null;
   try{
     const[trips,stops]=await Promise.all([tripsOf(b.route),allStops()]),ids=tripFor(b,trips,stops),key=ids&&b.route+b.dir+ids.join(),lines=busRoutes.get(b.route)||[];
-    if(ids)tripLines.set(key,line=tripLines.get(key)||await tripLine(lines[b.dir],lines[1-b.dir],ids,stops));
+    if(ids)tripLines.set(key,line=tripLines.get(key)||await tripLine(b.route+'/'+b.dir,lines[b.dir],lines[1-b.dir],ids,stops));
   }catch{}
   if(line){const q=map.project(b.ll,0),L=busRoutes.get(b.route)?.[b.dir];if(onLine(line,q.x,q.y)===null&&L&&onLine(L,q.x,q.y)!==null)line=null} // on Metro's line but not this one: not its trip
   if(b.trip!==trip||buses.get(b.id)!==b)return;
