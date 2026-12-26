@@ -1,4 +1,4 @@
-// Relay for the DC Metro map (flights, and at /wmata arrival predictions, alerts and elevator outages), deployed as the Cloudflare Worker "metro-planes".
+// Relay for the DC Metro map (flights; at /wmata arrival predictions, alerts and elevator outages; at /buses live buses), deployed as the Cloudflare Worker "metro-planes".
 // The flight feeds don't let a web page read them directly. On 2026-12-24 a FlyItalyADSB key (the
 // secret FLYITALY_KEY, never in this file) answered dependably but heard fewer aircraft around
 // Washington than adsb.lol, and adsb.lol answers from Cloudflare only while its daily quota lasts
@@ -60,12 +60,36 @@ async function track(request, env, url, headers) {
   return new Response(JSON.stringify({ points: pts.filter((p, i) => i % step === 0 || i === pts.length - 1).map(p => p.slice(0, 4)) }), { headers });
 }
 
+// Every Metrobus WMATA can see, trimmed to what the map draws: [vehicle, lat, lng, route, headsign, minutes late, trip, direction, seconds since it was heard].
+async function buses(request, env, url, headers) {
+  if (request.headers.get('origin') !== SITE) return new Response('{"error":"not for this caller"}', { status: 403, headers });
+  if (!env.WMATA_KEY) return new Response('{"error":"no WMATA key yet"}', { status: 503, headers });
+  const ask = (path, ttl) => fetch('https://api.wmata.com/Bus.svc/json/' + path, { headers: { api_key: env.WMATA_KEY }, signal: AbortSignal.timeout(8000), cf: { cacheTtlByStatus: { '200-299': ttl, '300-599': 0 }, cacheEverything: true } });
+  try {
+    const route = url.searchParams.get('route');
+    if (route !== null) { // the streets one route follows, which change only with the timetable
+      if (!/^[A-Z0-9]{1,6}$/.test(route)) return new Response('{"error":"bad route"}', { status: 400, headers });
+      const r = await ask('jRouteDetails?RouteID=' + route, 43200);
+      if (!r.ok) return new Response(JSON.stringify({ error: 'WMATA ' + r.status }), { status: 502, headers });
+      const j = await r.json(), line = d => (d?.Shape || []).map(p => [+p.Lat.toFixed(5), +p.Lon.toFixed(5)]);
+      return new Response(JSON.stringify({ name: j.Name, shapes: [line(j.Direction0), line(j.Direction1)] }), { headers: { ...headers, 'cache-control': 'max-age=43200' } });
+    }
+    const r = await ask('jBusPositions', 8);
+    if (!r.ok) return new Response(JSON.stringify({ error: 'WMATA ' + r.status }), { status: 502, headers });
+    // WMATA gives times on Washington's clock, without saying so
+    const now = Date.now(), east = now - Date.parse(new Date(now).toLocaleString('en-US', { timeZone: 'America/New_York' }) + ' UTC');
+    const list = (await r.json()).BusPositions.map(b => [b.VehicleID, b.Lat, b.Lon, b.RouteID, b.TripHeadsign, Math.round(b.Deviation), b.TripID, b.DirectionNum, Math.round((now - Date.parse(b.DateTime + 'Z') - east) / 1000)]);
+    return new Response(JSON.stringify({ at: now, buses: list }), { headers: { ...headers, 'cache-control': 'max-age=5' } });
+  } catch (e) { return new Response('{"error":"WMATA did not answer"}', { status: 502, headers }); }
+}
+
 export default {
   async fetch(request, env) {
     const headers = { 'access-control-allow-origin': SITE, 'content-type': 'application/json', 'cache-control': 'max-age=10' };
     if (new URL(request.url).pathname === '/wmata') return wmata(request, env, headers);
     const url = new URL(request.url);
     if (url.pathname === '/track') return track(request, env, url, headers);
+    if (url.pathname === '/buses') return buses(request, env, url, headers);
     const tried = [];
     const ask = async (source, url, extra) => {
       try {

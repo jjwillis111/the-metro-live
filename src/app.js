@@ -702,6 +702,7 @@ $('keyForm').onsubmit=e=>{e.preventDefault();key=$('keyInput').value.trim();stor
 /*LABELS*/
 /*PLANES*/
 /*BOATLIVE*/
+/*BUSES*/
 /*BEASTS*/
 /*EXTRAS*/
 /*CLOSURES*/
