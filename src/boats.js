@@ -10,7 +10,10 @@ const BOATS=[[0,42,.04,'sail'],[0,55,.36,'tour'],[0,38,.68,'sail'],[1,18,.3,'tou
 map.createPane('boats').style.cssText+='z-index:420;pointer-events:none';
 const bcv=map.getPane('boats').appendChild(document.createElement('canvas')),bx=bcv.getContext('2d');
 let boatShow=0,boatAt=0,realBoats=false; // set while the live boats are showing in place of the drawn ones
+let boatTurn=0;
 function drawBoats(){
+  if(bcv.width===tcv.width&&bcv.at===origin&&boatTurn++%2)return; // slow enough for every other drawing
+  bcv.at=origin;
   if(bcv.width!==tcv.width||bcv.height!==tcv.height){bcv.width=tcv.width;bcv.height=tcv.height;bcv.style.width=tcv.style.width;bcv.style.height=tcv.style.height}
   L.DomUtil.setPosition(bcv,origin);bcv.style.opacity=tcv.style.opacity;
   const g=bx,z=map.getZoom();g.setTransform(tdpr,0,0,tdpr,0,0);g.clearRect(0,0,tcv.width/tdpr,tcv.height/tdpr);

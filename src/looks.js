@@ -93,7 +93,7 @@ function steam(each,l,w,color,ring,beat,z,t){
   const ink=NIGHT?'#000':'#22160d',turn=t.turn||0; // the wheels go round only as far as the train has gone
   if(ring)each(()=>{tx.fillStyle=`rgba(${ring},${(.35+beat*.3)*t.glow})`;tx.beginPath();tx.roundRect(-l/2-4,-w*.62-2,l+8,w*1.2+4,6);tx.fill()});
   if(z>=12)each(c=>{if(!c.nose)return; // smoke, drifting back over the coaches
-    for(let i=0;i<4;i++){const[f,a]=puffOf(t,'smoke',i,4,.5,t.run||0),k=a*thin(f);if(k<.02)continue;tx.fillStyle=NIGHT?`rgba(190,170,140,${.5*k})`:`rgba(250,244,228,${.95*k})`;tx.beginPath();tx.arc(l*.27-f*l*.7,-w*.74-f*w*.45,w*(.13+f*.24),0,7);tx.fill();if(!NIGHT){tx.strokeStyle=`rgba(51,36,26,${.45*k})`;tx.lineWidth=.7;tx.stroke()}}});
+    for(let i=0;i<4;i++){const[f,a]=puffOf(t,'smoke',i,4,.5,t.run||0),k=a*thin(f);puff(l*.27-f*l*.7,-w*.74-f*w*.45,w*(.13+f*.24),k,NIGHT?'rgba(190,170,140,.5)':'rgba(250,244,228,.95)',NIGHT?'':'rgba(51,36,26,.45)')}});
   const spin=Math.floor((turn%(Math.PI/3))/(Math.PI/36));
   each(c=>stamp([color,c.nose,c.tail,z>=14?spin:0,z>=14],l,w,()=>{
     tx.strokeStyle=ink;tx.lineWidth=z>=14?1.3:1.1;tx.lineJoin='round';tx.fillStyle=color;
@@ -116,10 +116,10 @@ function steam(each,l,w,color,ring,beat,z,t){
     }
   }));
   each(c=>{if(!c.nose)return; // standing at the platform: steam rises from the stack and hisses out by the wheels
-    const puff=(x,y,r,a)=>{tx.beginPath();tx.arc(x,y,r,0,7);tx.fillStyle=NIGHT?`rgba(215,205,185,${a*.7})`:`rgba(255,252,242,${a})`;tx.fill();tx.strokeStyle=`rgba(51,36,26,${a*.55})`;tx.lineWidth=.8;tx.stroke()};
-    for(let i=0;i<3;i++){const[f,a]=puffOf(t,'blow',i,3,.5,soft(t.halt||0)),k=a*Math.min(1,f*7)*(1-f*f);if(k<.02)continue;
-      puff(l*.27+Math.sin(i*2.1)*w*.12*f,-w*.8-f*w*.85,w*(.15+f*.3),k);
-      for(const s of[-1,1])puff(l*.2+s*f*l*.3,w*.42+f*w*.14,w*(.1+f*.2),k*.95)}
+    const blow=(x,y,r,a)=>puff(x,y,r,a,NIGHT?'rgba(215,205,185,.7)':'rgb(255,252,242)','rgba(51,36,26,.55)');
+    for(let i=0;i<3;i++){const[f,a]=puffOf(t,'blow',i,3,.5,soft(t.halt||0)),k=a*Math.min(1,f*7)*(1-f*f);
+      blow(l*.27+Math.sin(i*2.1)*w*.12*f,-w*.8-f*w*.85,w*(.15+f*.3),k);
+      for(const s of[-1,1])blow(l*.2+s*f*l*.3,w*.42+f*w*.14,w*(.1+f*.2),k*.95)}
   });
 }
 

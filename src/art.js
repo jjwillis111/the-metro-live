@@ -111,6 +111,17 @@ function puffOf(t,plume,i,n,rate,strength){
   if(kept.k!==k){kept.k=k;kept.a=strength}
   return[p-k,kept.a];
 }
+// a puff is inked once at each size and stamped: hundreds of little circles a frame were the slowest thing on the page
+function puff(x,y,r,a,fill,edge){
+  if(a<.02)return;const true_=r;r=Math.max(1,Math.round(r));
+  const key=['puff',r,fill,tdpr].join();let c=shades.get(key);
+  if(!c){
+    c=document.createElement('canvas');c.width=c.height=Math.ceil((r+1)*2*tdpr);const g=c.getContext('2d');g.scale(tdpr,tdpr);
+    g.beginPath();g.arc(r+1,r+1,r,0,7);g.fillStyle=fill;g.fill();if(edge){g.strokeStyle=edge;g.lineWidth=.8;g.stroke()}
+    shades.set(key,c);
+  }
+  const was=tx.globalAlpha;tx.globalAlpha=was*a;const k=true_/r;tx.drawImage(c,x-(r+1)*k,y-(r+1)*k,c.width/tdpr*k,c.height/tdpr*k);tx.globalAlpha=was;
+}
 const thin=f=>Math.min(1,f*7)*(1-f)*(1+f*.5); // in quickly from nothing, then slowly out
 function drawTrains(){
   if(!origin)return;
