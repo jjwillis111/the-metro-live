@@ -90,6 +90,7 @@ const visible=Object.assign(Object.fromEntries(Object.keys(LINES).map(l=>[l,true
 const slots=[0,1,2].map(i=>{const s=store.get('slots',[])[i]||{};return{st:stations.find(x=>x.name===s.name)||null,dirs:s.dirs||[true,true],open:false}});
 let timing=store.get('timing',{y:7,r:5});
 let key=PREVIEW?'':store.get('key','');
+let riding=null; // the train being followed (extras.js); a remembered view can move trains before that file runs
 let mode='',trains=new Map(),predictions=null,predAt=0,keyError='',alerts={},selected=null,feedTime=0,movedAt=0;
 
 // ── Map ───────────────────────────────────────────────────────────
@@ -165,6 +166,8 @@ function arrivals(st){
 const minText=r=>r.word||(r.here?'Here':r.min<=0?'Now':r.min+' min');
 const minClass=r=>r.here||r.min<=0?'now':r.min<=2?'soon':'';
 const shortName=n=>n.replace('Franconia-Springfield','Franconia').replace(/\/Fairfax-GMU$/,'').replace(/^Downtown /,'');
+// a station's name without its second name, so it sits on one line in a card
+const niceName=n=>shortName(n).replace(/ \((DCA|IAD)\)|-(GWU|CUA|UDC|AU|GMU|MU|Howard U|Gallaudet U|Brentwood|U of Md|Ballpark|Seat Pleasant|Merrifield)$/,'').replace('Gallery Pl-Chinatown','Gallery Place');
 function dirLabel(st,dir){
   // only the ends of the line that lie ahead: from Landover, Silver trains can't be going to Largo
   const ahead=(l,n)=>PATHS.some(p=>{if(p.line!==l)return false;const a=stopOn(p,st),b=p.stops.find(s=>s.st.name.includes(n));return a&&b&&(b.d-a.d)*(dir?1:-1)>0});
@@ -250,9 +253,13 @@ function whereIs(t){
   const next=t.dir?t.path.stops.find(s=>s.d>t.d):t.path.stops.findLast(s=>s.d<t.d);
   return next?`Next: ${next.st.name}`:'On the Line';
 }
+function placeRow(t,row){
+  const w=whereIs(t),m=w.match(/^(At|Next:) (.*?)(, Doors Open)?$/);
+  return m?row(m[1]==='At'?(m[3]?'Doors Open':'At'):'Next Stop',niceName(m[2])):row('Where',w);
+}
 function popupHtml(t){
   const row=(a,b)=>`<div class="popup-row"><span>${a}</span><span>${esc(b)}</span></div>`,a=alerts[t.id];
-  return`<div class="popup-title">${LINES[t.line].name}</div>`+(t.destName?row('To',shortName(t.destName)):'')+row('Where',whereIs(t))+row('Speed',speedOf(t))+(t.cars?row('Cars',t.cars):'')+row('Train',t.id)+(a?a.rows.map(r=>row(esc(r[0]),r[1])).join(''):'');
+  return`<div class="popup-title">${LINES[t.line].name}</div>`+(t.destName?row('To',shortName(t.destName)):'')+placeRow(t,row)+row('Speed',speedOf(t))+(t.cars?row('Cars',t.cars):'')+row('Train',t.id)+(a?a.rows.map(r=>row(esc(r[0]),r[1])).join(''):'');
 }
 function drawTrain(t){ // the drawing is on the canvas; this unseen marker takes the taps
   if(!t.marker)t.marker=L.marker([0,0],{zIndexOffset:500,alt:'Train',icon:L.divIcon({className:'',iconSize:[34,34],iconAnchor:[17,17],popupAnchor:[0,-14],html:'<div class="train-hit"></div>'})}).bindPopup(()=>popupHtml(t),{offset:[0,-4],autoPan:false});
@@ -278,7 +285,7 @@ function moveTrains(force){ // a steady run to the latest reported spot, never p
     }
     place(t);
   }
-  drawTrains();
+  drawTrains();followRide();
 }
 
 function refreshView(){

@@ -1,5 +1,5 @@
 // ── Find a station (also the map read as a list), service alerts, elevator outages, riding along ──
-let incidents=[],elevators=[],found=null,riding=null;
+let incidents=[],elevators=[],found=null;
 const finder=document.createElement('section');finder.className='finder';finder.id='finder';finder.hidden=true;finder.setAttribute('aria-label','Stations and Arrivals');
 finder.innerHTML='<div class="f-top"><input class="sinput" type="search" placeholder="Search Any Station" aria-label="Search Any Station" autocomplete="off"><button class="small-btn f-close">Close</button></div><div class="f-body" aria-live="polite"></div>';
 document.body.append(finder);
@@ -94,22 +94,31 @@ function bigText(){const r=document.documentElement;r.style.removeProperty('--fs
 $('labelRows').addEventListener('click',bigText);bigText();
 
 // Ride along: the map stays with one train and names each stop
-const rideBar=document.createElement('div');rideBar.className='ride-bar';rideBar.hidden=true;rideBar.innerHTML='<span role="status"></span><button class="small-btn">Stop</button>';document.body.append(rideBar);
+const rideBar=document.createElement('div');rideBar.className='ride-bar';rideBar.hidden=true;rideBar.innerHTML='<span role="status"><b></b><span></span></span><button class="small-btn">Stop</button>';document.body.append(rideBar);
 const[rideText,rideStop]=rideBar.children;
 const popupPlain=popupHtml;popupHtml=t=>popupPlain(t)+`<button class="small-btn ride-btn" data-ride="${esc(t.id)}">Ride Along</button>`;
-let rideTimer=0;
-function stopRide(){riding=null;clearInterval(rideTimer);rideBar.hidden=true}
+let rideTimer=0,rideDrift=0;
+function stopRide(){if(riding!==null&&rideDrift)map.fire('moveend');rideDrift=0;riding=null;clearInterval(rideTimer);rideBar.hidden=true}
 function rideStep(){
   const t=trains.get(riding);if(!t?.marker){rideText.textContent='That train has left the map.';clearInterval(rideTimer);return}
-  const text=`${LINES[t.line].name}${t.destName?' to '+shortName(t.destName):''}. ${whereIs(t)}`;
-  if(rideText.textContent!==text)rideText.textContent=text;
-  const p=map.latLngToContainerPoint(t.marker.getLatLng());
-  if(p.distanceTo(map.getSize().divideBy(2))>25)map.panTo(t.marker.getLatLng(),{duration:1.8,easeLinearity:1});
+  const[top,under]=rideText.children,w=whereIs(t).match(/^(At|Next:) (.*?)(, Doors Open)?$/);
+  const head=`${LINES[t.line].name}${t.destName?' to '+niceName(t.destName):''}`,where=w?`${w[1]==='At'?(w[3]?'Doors Open at':'At'):'Next:'} ${niceName(w[2]).replace(/ /g,'\u00a0')}`:whereIs(t);
+  if(top.textContent!==head)top.textContent=head;
+  if(under.textContent!==where)under.textContent=where;
+}
+// every time the train moves, the map moves with it; names are redrawn once it has come a fair way
+function followRide(){
+  if(riding===null||map._animatingZoom||map.touchZoom?._zooming)return;
+  const t=trains.get(riding);if(!t?.marker)return;
+  const off=map.latLngToContainerPoint(t.marker.getLatLng()).subtract(map.getSize().divideBy(2)).round();
+  if(!off.x&&!off.y)return;
+  map._rawPanBy(off);map.fire('move');rideDrift+=Math.hypot(off.x,off.y);
+  if(rideDrift>Math.min(map.getSize().x,map.getSize().y)*.2){rideDrift=0;map.fire('moveend')}
 }
 document.addEventListener('click',e=>{
   const b=e.target.closest?.('[data-ride]');if(!b)return;
   const t=trains.get(b.dataset.ride);if(!t?.marker)return;
   if(locked)setLock(false);openFinder(false);map.closePopup();stopRide();riding=t.id;rideBar.hidden=false;
-  map.setView(t.marker.getLatLng(),Math.max(15,map.getZoom()),{animate:false});rideStep();rideTimer=setInterval(rideStep,2000);
+  map.setView(t.marker.getLatLng(),Math.max(15,map.getZoom()),{animate:false});rideStep();rideTimer=setInterval(rideStep,1000);
 },true);
 rideStop.onclick=stopRide;map.on('dragstart',stopRide);

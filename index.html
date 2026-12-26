@@ -1092,6 +1092,21 @@ body.finding .alert-chip,body.panel-open .alert-chip,body.sheet-open .alert-chip
 html .leaflet-control-attribution.leaflet-control-attribution{position:fixed;left:var(--edge);right:var(--edge);bottom:var(--foot);width:fit-content;max-width:min(760px,calc(100% - 2*var(--edge)))!important;margin:0 auto!important;padding:1px 6px;text-align:center;font-size:8.5px!important;line-height:1.25;border-radius:4px;}
 .leaflet-bottom.leaflet-right{padding-bottom:calc(var(--foot) + 20px);}
 @media(max-width:760px){html .title-block.title-block.title-block{bottom:calc(var(--foot) + 30px);}.leaflet-bottom.leaflet-right{padding-bottom:calc(var(--foot) + 26px);}}
+
+/* tap cards: small, with the labels in one column and the answers lined up beside them */
+html .leaflet-popup-content{font-size:calc(13px*var(--fs));line-height:1.35;margin:10px 12px!important;min-width:196px;}
+html .popup-title{font-size:calc(14.5px*var(--fs));margin:0 22px 6px 0;}
+.popup-row{display:grid;grid-template-columns:6.4em minmax(0,1fr);gap:8px;margin:2px 0;}
+html .popup-row span:last-child{text-align:left;text-wrap:balance;}
+.popup-link{margin-top:6px;}
+.leaflet-popup.docked{max-width:320px;}
+.ride-btn{margin-top:7px;padding-top:5px;padding-bottom:5px;}
+.stop-tooltip{min-width:200px;padding:8px 10px!important;}
+.tt-name{font-size:calc(14.5px*var(--fs));margin-bottom:4px;padding-bottom:4px;white-space:nowrap;}
+.dir-lbl{display:flex;align-items:flex-start;text-wrap:balance;white-space:normal;}.dir-lbl .shade{flex:none;margin-top:3px;}
+.row{margin:3px 0;}
+.ride-bar>span{display:flex;flex-direction:column;line-height:1.3;}.ride-bar>span>span{font-weight:400;}
+.leave .pl p .step{display:block;text-wrap:balance;}
 </style>
 </head>
 <body>
@@ -1432,6 +1447,7 @@ const visible=Object.assign(Object.fromEntries(Object.keys(LINES).map(l=>[l,true
 const slots=[0,1,2].map(i=>{const s=store.get('slots',[])[i]||{};return{st:stations.find(x=>x.name===s.name)||null,dirs:s.dirs||[true,true],open:false}});
 let timing=store.get('timing',{y:7,r:5});
 let key=PREVIEW?'':store.get('key','');
+let riding=null; // the train being followed (extras.js); a remembered view can move trains before that file runs
 let mode='',trains=new Map(),predictions=null,predAt=0,keyError='',alerts={},selected=null,feedTime=0,movedAt=0;
 
 // ── Map ───────────────────────────────────────────────────────────
@@ -1507,6 +1523,8 @@ function arrivals(st){
 const minText=r=>r.word||(r.here?'Here':r.min<=0?'Now':r.min+' min');
 const minClass=r=>r.here||r.min<=0?'now':r.min<=2?'soon':'';
 const shortName=n=>n.replace('Franconia-Springfield','Franconia').replace(/\/Fairfax-GMU$/,'').replace(/^Downtown /,'');
+// a station's name without its second name, so it sits on one line in a card
+const niceName=n=>shortName(n).replace(/ \((DCA|IAD)\)|-(GWU|CUA|UDC|AU|GMU|MU|Howard U|Gallaudet U|Brentwood|U of Md|Ballpark|Seat Pleasant|Merrifield)$/,'').replace('Gallery Pl-Chinatown','Gallery Place');
 function dirLabel(st,dir){
   // only the ends of the line that lie ahead: from Landover, Silver trains can't be going to Largo
   const ahead=(l,n)=>PATHS.some(p=>{if(p.line!==l)return false;const a=stopOn(p,st),b=p.stops.find(s=>s.st.name.includes(n));return a&&b&&(b.d-a.d)*(dir?1:-1)>0});
@@ -1592,9 +1610,13 @@ function whereIs(t){
   const next=t.dir?t.path.stops.find(s=>s.d>t.d):t.path.stops.findLast(s=>s.d<t.d);
   return next?`Next: ${next.st.name}`:'On the Line';
 }
+function placeRow(t,row){
+  const w=whereIs(t),m=w.match(/^(At|Next:) (.*?)(, Doors Open)?$/);
+  return m?row(m[1]==='At'?(m[3]?'Doors Open':'At'):'Next Stop',niceName(m[2])):row('Where',w);
+}
 function popupHtml(t){
   const row=(a,b)=>`<div class="popup-row"><span>${a}</span><span>${esc(b)}</span></div>`,a=alerts[t.id];
-  return`<div class="popup-title">${LINES[t.line].name}</div>`+(t.destName?row('To',shortName(t.destName)):'')+row('Where',whereIs(t))+row('Speed',speedOf(t))+(t.cars?row('Cars',t.cars):'')+row('Train',t.id)+(a?a.rows.map(r=>row(esc(r[0]),r[1])).join(''):'');
+  return`<div class="popup-title">${LINES[t.line].name}</div>`+(t.destName?row('To',shortName(t.destName)):'')+placeRow(t,row)+row('Speed',speedOf(t))+(t.cars?row('Cars',t.cars):'')+row('Train',t.id)+(a?a.rows.map(r=>row(esc(r[0]),r[1])).join(''):'');
 }
 function drawTrain(t){ // the drawing is on the canvas; this unseen marker takes the taps
   if(!t.marker)t.marker=L.marker([0,0],{zIndexOffset:500,alt:'Train',icon:L.divIcon({className:'',iconSize:[34,34],iconAnchor:[17,17],popupAnchor:[0,-14],html:'<div class="train-hit"></div>'})}).bindPopup(()=>popupHtml(t),{offset:[0,-4],autoPan:false});
@@ -1620,7 +1642,7 @@ function moveTrains(force){ // a steady run to the latest reported spot, never p
     }
     place(t);
   }
-  drawTrains();
+  drawTrains();followRide();
 }
 
 function refreshView(){
@@ -1954,8 +1976,12 @@ function card(pl,i){
   const go=r.leave===null?null:Math.floor(r.leave);
   const big=r.late?`Leave Now, ${r.late} min Late`:go===null?(r.foot===r.total&&!r.st?`${r.foot} min Walk`:`About ${Math.round(r.total)} min`):go<=0?'Leave Now':go<90?`Leave in ${go} min`:`Leave at ${clock(go)}`;
   let how;
-  if(!r.st)how=`Walk the whole way, ${r.foot} min. Arrive ${clock((go&&go>0?go:0)+r.foot)}.`;
-  else how=`${r.walk} min walk to ${esc(r.st.name)}, ${dirBadge(r.line,r.dir)} ${r.train===null?'':`at ${clock(r.train).replace(/ ?[AP]M/,'')}`}${r.changes?`, ${r.changes} change${r.changes>1?'s':''}`:''}, off at ${esc(r.end.name)}, ${r.off} min walk. ${Math.round(r.total)} min in all${go===null?'':`, arrive ${clock((go>0?go:0)+r.total)}`}.`;
+  const step=t=>`<span class="step">${t}</span>`; // one step of the trip to a line
+  if(!r.st)how=step(`Walk the whole way, ${r.foot} min`)+step(`Arrive ${clock((go&&go>0?go:0)+r.foot)}`);
+  else how=step(`Walk ${r.walk} min to ${esc(niceName(r.st.name))}`)+
+    step(`${dirBadge(r.line,r.dir)} ${r.train===null?'Train':`${clock(r.train).replace(/ ?[AP]M/,'')} train`}${r.changes?`, ${r.changes} change${r.changes>1?'s':''}`:''}`)+
+    step(`Off at ${esc(niceName(r.end.name))}, walk ${r.off} min`)+
+    step(`${Math.round(r.total)} min in all${go===null?'':`, arrive ${clock((go>0?go:0)+r.total)}`}`);
   const note=r.waiting?'Its train is not in sight yet, so this is the usual time.':r.guess?'That train is too far off to see, so this uses the usual wait.':r.after?`Next chance: leave in ${Math.floor(r.after.leave)} min.`:'';
   return`<div class="pl">${head}<div class="lv-go${go!==null&&go<=1?' now':go!==null&&go<=4?' soon':''}">${big}</div><p>${how}</p>${note?`<p class="pl-note">${note}</p>`:''}${managing?`<div class="pl-tools"><button data-edit="${i}">Edit</button><button data-del="${i}">Remove</button></div>`:''}</div>`;
 }
@@ -3198,7 +3224,7 @@ map.on('zoom zoomend resize',shadeEdges);shadeEdges();
 edgesReady=true;
 
 // ── Find a station (also the map read as a list), service alerts, elevator outages, riding along ──
-let incidents=[],elevators=[],found=null,riding=null;
+let incidents=[],elevators=[],found=null;
 const finder=document.createElement('section');finder.className='finder';finder.id='finder';finder.hidden=true;finder.setAttribute('aria-label','Stations and Arrivals');
 finder.innerHTML='<div class="f-top"><input class="sinput" type="search" placeholder="Search Any Station" aria-label="Search Any Station" autocomplete="off"><button class="small-btn f-close">Close</button></div><div class="f-body" aria-live="polite"></div>';
 document.body.append(finder);
@@ -3293,23 +3319,32 @@ function bigText(){const r=document.documentElement;r.style.removeProperty('--fs
 $('labelRows').addEventListener('click',bigText);bigText();
 
 // Ride along: the map stays with one train and names each stop
-const rideBar=document.createElement('div');rideBar.className='ride-bar';rideBar.hidden=true;rideBar.innerHTML='<span role="status"></span><button class="small-btn">Stop</button>';document.body.append(rideBar);
+const rideBar=document.createElement('div');rideBar.className='ride-bar';rideBar.hidden=true;rideBar.innerHTML='<span role="status"><b></b><span></span></span><button class="small-btn">Stop</button>';document.body.append(rideBar);
 const[rideText,rideStop]=rideBar.children;
 const popupPlain=popupHtml;popupHtml=t=>popupPlain(t)+`<button class="small-btn ride-btn" data-ride="${esc(t.id)}">Ride Along</button>`;
-let rideTimer=0;
-function stopRide(){riding=null;clearInterval(rideTimer);rideBar.hidden=true}
+let rideTimer=0,rideDrift=0;
+function stopRide(){if(riding!==null&&rideDrift)map.fire('moveend');rideDrift=0;riding=null;clearInterval(rideTimer);rideBar.hidden=true}
 function rideStep(){
   const t=trains.get(riding);if(!t?.marker){rideText.textContent='That train has left the map.';clearInterval(rideTimer);return}
-  const text=`${LINES[t.line].name}${t.destName?' to '+shortName(t.destName):''}. ${whereIs(t)}`;
-  if(rideText.textContent!==text)rideText.textContent=text;
-  const p=map.latLngToContainerPoint(t.marker.getLatLng());
-  if(p.distanceTo(map.getSize().divideBy(2))>25)map.panTo(t.marker.getLatLng(),{duration:1.8,easeLinearity:1});
+  const[top,under]=rideText.children,w=whereIs(t).match(/^(At|Next:) (.*?)(, Doors Open)?$/);
+  const head=`${LINES[t.line].name}${t.destName?' to '+niceName(t.destName):''}`,where=w?`${w[1]==='At'?(w[3]?'Doors Open at':'At'):'Next:'} ${niceName(w[2]).replace(/ /g,'\u00a0')}`:whereIs(t);
+  if(top.textContent!==head)top.textContent=head;
+  if(under.textContent!==where)under.textContent=where;
+}
+// every time the train moves, the map moves with it; names are redrawn once it has come a fair way
+function followRide(){
+  if(riding===null||map._animatingZoom||map.touchZoom?._zooming)return;
+  const t=trains.get(riding);if(!t?.marker)return;
+  const off=map.latLngToContainerPoint(t.marker.getLatLng()).subtract(map.getSize().divideBy(2)).round();
+  if(!off.x&&!off.y)return;
+  map._rawPanBy(off);map.fire('move');rideDrift+=Math.hypot(off.x,off.y);
+  if(rideDrift>Math.min(map.getSize().x,map.getSize().y)*.2){rideDrift=0;map.fire('moveend')}
 }
 document.addEventListener('click',e=>{
   const b=e.target.closest?.('[data-ride]');if(!b)return;
   const t=trains.get(b.dataset.ride);if(!t?.marker)return;
   if(locked)setLock(false);openFinder(false);map.closePopup();stopRide();riding=t.id;rideBar.hidden=false;
-  map.setView(t.marker.getLatLng(),Math.max(15,map.getZoom()),{animate:false});rideStep();rideTimer=setInterval(rideStep,2000);
+  map.setView(t.marker.getLatLng(),Math.max(15,map.getZoom()),{animate:false});rideStep();rideTimer=setInterval(rideStep,1000);
 },true);
 rideStop.onclick=stopRide;map.on('dragstart',stopRide);
 

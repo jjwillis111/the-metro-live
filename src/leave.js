@@ -140,8 +140,12 @@ function card(pl,i){
   const go=r.leave===null?null:Math.floor(r.leave);
   const big=r.late?`Leave Now, ${r.late} min Late`:go===null?(r.foot===r.total&&!r.st?`${r.foot} min Walk`:`About ${Math.round(r.total)} min`):go<=0?'Leave Now':go<90?`Leave in ${go} min`:`Leave at ${clock(go)}`;
   let how;
-  if(!r.st)how=`Walk the whole way, ${r.foot} min. Arrive ${clock((go&&go>0?go:0)+r.foot)}.`;
-  else how=`${r.walk} min walk to ${esc(r.st.name)}, ${dirBadge(r.line,r.dir)} ${r.train===null?'':`at ${clock(r.train).replace(/ ?[AP]M/,'')}`}${r.changes?`, ${r.changes} change${r.changes>1?'s':''}`:''}, off at ${esc(r.end.name)}, ${r.off} min walk. ${Math.round(r.total)} min in all${go===null?'':`, arrive ${clock((go>0?go:0)+r.total)}`}.`;
+  const step=t=>`<span class="step">${t}</span>`; // one step of the trip to a line
+  if(!r.st)how=step(`Walk the whole way, ${r.foot} min`)+step(`Arrive ${clock((go&&go>0?go:0)+r.foot)}`);
+  else how=step(`Walk ${r.walk} min to ${esc(niceName(r.st.name))}`)+
+    step(`${dirBadge(r.line,r.dir)} ${r.train===null?'Train':`${clock(r.train).replace(/ ?[AP]M/,'')} train`}${r.changes?`, ${r.changes} change${r.changes>1?'s':''}`:''}`)+
+    step(`Off at ${esc(niceName(r.end.name))}, walk ${r.off} min`)+
+    step(`${Math.round(r.total)} min in all${go===null?'':`, arrive ${clock((go>0?go:0)+r.total)}`}`);
   const note=r.waiting?'Its train is not in sight yet, so this is the usual time.':r.guess?'That train is too far off to see, so this uses the usual wait.':r.after?`Next chance: leave in ${Math.floor(r.after.leave)} min.`:'';
   return`<div class="pl">${head}<div class="lv-go${go!==null&&go<=1?' now':go!==null&&go<=4?' soon':''}">${big}</div><p>${how}</p>${note?`<p class="pl-note">${note}</p>`:''}${managing?`<div class="pl-tools"><button data-edit="${i}">Edit</button><button data-del="${i}">Remove</button></div>`:''}</div>`;
 }
