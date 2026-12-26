@@ -3,7 +3,9 @@
 name: Street closures
 on:
   schedule:
-    - cron: '11,41 * * * *'
+    # GitHub skips most scheduled runs (about 4 a day came through for 48 asked), so ask more often;
+    # a run that finds a list under 25 minutes old stops at once.
+    - cron: '1,11,21,31,41,51 * * * *'
   workflow_dispatch:
   push:
     branches: [main]
@@ -19,12 +21,19 @@ jobs:
       - uses: actions/checkout@v4
       - name: Fetch the last result
         run: mkdir out && (git fetch --depth 1 origin closures && git show FETCH_HEAD:closures.json > out/closures.json || rm -f out/closures.json)
+      - name: Skip a timed run if the list is fresh
+        if: github.event_name == 'schedule'
+        run: |
+          at=$(jq -r '.updated // empty' out/closures.json 2>/dev/null || true)
+          if [ -n "$at" ] && [ $(( $(date +%s) - $(date -d "$at" +%s) )) -lt 1500 ]; then echo "FRESH=1" >> "$GITHUB_ENV"; fi
       - name: Read the notices
+        if: env.FRESH != '1'
         env:
           PAGES: ${{ github.event_name == 'push' && '6' || '2' }}
           DUMP: ${{ github.event_name == 'push' && '1' || '' }}
         run: python3 tools/closures.py out/closures.json
       - name: Save to the closures branch
+        if: env.FRESH != '1'
         run: |
           cd out && git init -q -b closures && git add -A
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Street closures'

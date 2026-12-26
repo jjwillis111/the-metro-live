@@ -221,7 +221,7 @@ function* labelling(){
     if(pinned||settle(o,r*.92)){mark(o.p[0]-r*.92,o.p[1]-r*.92,o.p[0]+r*.92,o.p[1]+r*.92,2);o.held=true}}};
   const named=[],rivers=()=>riverNames({g:lx,z,at,W,H,view:[px,py,px+size.x,py+size.y],test,mark});
   const closures=closedSigns.map(c=>({...c,p:at(...c.pos)})).filter(c=>inside(...c.p));
-  for(const c of closures){const r=c.size/2+1;mark(c.p[0]-r,c.p[1]-r,c.p[0]+r,c.p[1]+r,2)}
+  for(const c of closures){const r=c.size/2+1,x=(c.wide||c.size)/2+1,y=c.p[1]+(c.dy||0);mark(c.p[0]-x,y-r,c.p[0]+x,y+r,2)}
   // each district's sign takes the clearest spot nearest its bars
   const signs=function*(){
     if(!labelsOn.bars)return;

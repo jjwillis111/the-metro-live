@@ -174,6 +174,16 @@ async function rail(request, headers) {
 }
 
 export default {
+  // GitHub's own timer runs the closures job only every few hours, so this Worker's cron trigger starts it on time.
+  // Needs the secret GITHUB_TOKEN (fine-grained: this repository only, Actions read and write) and the trigger 11,41 * * * *.
+  async scheduled(event, env) {
+    if (!env.GITHUB_TOKEN) return;
+    const r = await fetch('https://api.github.com/repos/jjwillis111/the-metro-live/actions/workflows/closures.yml/dispatches', {
+      method: 'POST', body: '{"ref":"main"}',
+      headers: { authorization: 'Bearer ' + env.GITHUB_TOKEN, accept: 'application/vnd.github+json', 'user-agent': 'metro-planes-relay' },
+    });
+    if (!r.ok) throw new Error('GitHub answered ' + r.status);
+  },
   async fetch(request, env) {
     const headers = { 'access-control-allow-origin': SITE, 'content-type': 'application/json', 'cache-control': 'max-age=10' };
     if (new URL(request.url).pathname === '/wmata') return wmata(request, env, headers);
