@@ -5840,8 +5840,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollClosed
 // the map calm), in plum, because green, orange and red would read as Metro lines. Their terms forbid repainting
 // their picture tiles, so we take the data.
 // Needs a free TomTom key, limited to this site's address (a key used by a web page is always visible).
-// Until it is filled in, there is no traffic button or switch.
-const TOMTOM='';
+// Without one there is no traffic button or switch.
+const TOMTOM='PERZ1spCkkVJAjEs0xpx6oMVNzrnwoYy';
 if(TOMTOM){
   const DARK=NIGHT||LOOK==='modern';
   // slow, heavy, standing: darker by day and brighter on black, so the worst always stands out
