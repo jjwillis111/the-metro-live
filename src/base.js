@@ -201,7 +201,7 @@ function* ground(g,z,W,H,at,sides){
   yield;fill(GEO.WATER,MOD.water,'evenodd');yield;
   if(z>=14)fill([poolRing()],MOD.water);
   if(z>=13){g.strokeStyle=MOD.water;g.lineWidth=z<14?1:z<15?1.6:z<16?2.5:4;g.stroke(trace(GEO.STREAMS))}
-  if(sidesOn(z))yield*drawSides(g,z,at,W,H,sides,MOD.side);
+  if(sidesOn(z))inkSides(g,z,yield*sidePaths(z,at,W,H,sides),MOD.side);
   if(labelsOn.streets){yield*drawRoads(g,z,at,W,H,look,false);chart(W,H,at,z,'roads')}
   yield;
 }
@@ -223,6 +223,7 @@ function paperBase(){
 const dc=map.createPane('decor').appendChild(document.createElement('canvas')),dx=inker(dc);
 map.getPane('decor').style.cssText+='z-index:160;pointer-events:none';
 function styleRoads(){} // roads are part of the engraving
+const OLD_CITY=GEO.OLDCITY.map(([x,y])=>[y,x]);
 const BLOCKS=GEO.BLOCKS.map(r=>{let y=0,x=0;const o=[];for(let i=0;i<r.length;i+=2)o.push([(y+=r[i])/1e5,(x+=r[i+1])/1e5]);return o});
 const within=(rings,y,x)=>{let c=false;for(const r of rings)for(let i=0,j=r.length-1;i<r.length;j=i++)if(r[i][0]>y!==r[j][0]>y&&x<(r[j][1]-r[i][1])*(y-r[i][0])/(r[j][0]-r[i][0])+r[i][1])c=!c;return c};
 let rn=7;const rnd=()=>(rn=rn*16807%2147483647)/2147483647;
@@ -256,7 +257,7 @@ function atom(g,x,y,r){ // a starburst, straight off a motel sign
   g.fillStyle=C.cream;g.beginPath();g.arc(x,y,r*.16,0,7);g.fill();g.stroke();
   g.fillStyle=C.ink;g.textAlign='center';g.textBaseline='middle';g.font=`700 ${Math.max(11,r*.4)}px ${JOST}`;g.fillText('N',x,y-r*1.42);g.restore();
 }
-function* drawDecor(W,H,dpr,at){
+function* drawDecor(W,H,dpr,at,sides){
   dx.begin();dx.setTransform(dpr,0,0,dpr,0,0);
   const g=dx,z=map.getZoom(),k=2**(z-13);
   g.lineJoin=g.lineCap='round';g.fillStyle=C.land;g.fillRect(0,0,W,H);
@@ -265,6 +266,10 @@ function* drawDecor(W,H,dpr,at){
   const parks=path(GEO.PARKS.flat(),true);yield;const water=path(z>=14?[...GEO.WATER,poolRing()]:GEO.WATER,true);
   // blocks first, then every street as an ink line with a paper line laid inside it
   yield;const blocks=path(BLOCKS,true),close=z>=14,sw=close?2.2:Math.max(.7,2.1*k);
+  // Side streets, up close. Inside the old city the gaps between the blocks are the streets already, so there they
+  // lie bare under the blocks (showing only where there are none); outside it they are inked like any street.
+  const small=sidesOn(z)?yield*sidePaths(z,at,W,H,sides):null;
+  if(small)inkSides(g,z,small,C.street);
   g.fillStyle=C.block;g.fill(blocks);yield;
   if(z>=12){airPath(g,at,[AIR.field],true);g.fillStyle=C.park;g.fill()}
   if(z>=12){g.strokeStyle=C.ink;g.lineWidth=sw+(close?.7:z>=13?1.1:.5);g.globalAlpha=close?T.outline*.3:z>=13?T.outline:T.outline/2;g.stroke(blocks);g.globalAlpha=1}
@@ -289,6 +294,8 @@ function* drawDecor(W,H,dpr,at){
       g.fillStyle=C.park;g.strokeStyle=C.tree;g.lineWidth=.9;g.beginPath();g.moveTo(x-r,y);g.arc(x,y-r*.5,r,Math.PI*.9,Math.PI*2.1);g.fill();g.stroke();
       g.beginPath();g.moveTo(x+r*.45,y-r*1.1);g.lineTo(x+r*.45,y-r*.1);g.moveTo(x+r*.05,y-r*.7);g.lineTo(x+r*.05,y);g.moveTo(x,y);g.lineTo(x,y+r*.6);g.stroke()}
   }
+  if(small){g.save();const outside=path([OLD_CITY],true);outside.moveTo(-99,-99);outside.lineTo(W+99,-99);outside.lineTo(W+99,H+99);outside.lineTo(-99,H+99);outside.lineTo(-99,-99);
+    g.clip(outside,'evenodd');inkSides(g,z,small,C.street,{color:NIGHT?C.soft:C.ink,alpha:NIGHT?.45:C.road?.3:.5,w:1});g.restore()}
   yield;if(labelsOn.streets){yield*drawRoads(g,z,at,W,H,look,false);chart(W,H,at,z,'roads')}
   drawAirfield(g,z,at,{apron:C.street,edge:C.ink,lead:C.faint,runway:C.ink,paint:C.cream,building:C.red,wall:C.ink,text:C.ink,halo:C.land,font:'Georgia,serif'});
   yield;

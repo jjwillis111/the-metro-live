@@ -14,6 +14,7 @@ geo.STATES=JSON.parse(r('data/states.json'));
 const wtr=JSON.parse(r('data/water.json'));geo.WATER=wtr.water;geo.STREAMS=wtr.streams; // every pond, pool, river and creek (tools/water.py)
 geo.RIVERS=JSON.parse(r('data/rivers.json')); // middle lines the river names follow (tools/rivers.js)
 geo.BLOCKS=JSON.parse(r('data/blocks.json'));
+geo.OLDCITY=r('tools/oldcity.py').match(/CITY=ring\("""([^"]+)"""\)/)[1].trim().split(/\s+/).map(p=>p.split(',').map(Number)); // the old city's outline, as longitude,latitude
 geo.AIR=JSON.parse(r('data/airport.json')); // Reagan National (tools/airport.py)
 const app=[['/*THEME*/','looks.js'],['/*ART*/','art.js'],['/*LANDMARKS*/','landmarks.js'],['/*BARS*/','bars.js'],['/*VEHICLES*/','vehicles.js'],['/*BOATS*/','boats.js'],['/*LABELS*/','labels.js'],['/*SIDES*/','sides.js'],['/*BASE*/','base.js'],['/*LEAVE*/','leave.js'],['/*PLANES*/','planes.js'],['/*BOATLIVE*/','boatlive.js'],['/*BEASTS*/','beasts.js'],['/*EXTRAS*/','extras.js'],['/*CLOSURES*/','closures.js']].reduce((h,[k,f])=>put(h,k,S(f)),S('app.js').trim());
 const h=[['/*LEAFLET_CSS*/',css],['/*PAPER_CSS*/',S('paper.css')],['<!--TITLES-->',S('titles.html')],['/*LEAFLET_JS*/',js],['/*GEO*/',JSON.stringify(geo)],['/*APP*/',app]].reduce((h,[k,v])=>put(h,k,v),S('page.html'));

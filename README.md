@@ -23,7 +23,7 @@ To change the site, edit `src/`, then run `npm install` and `npm run build`.
 - Parks and city blocks: Open Data DC and MWCOG, by way of [benbalter/dc-maps](https://github.com/benbalter/dc-maps)
 - Streets, bridges, tunnels and water: [Overture Maps](https://overturemaps.org), from OpenStreetMap data (`tools/network.py`, `tools/water.py`)
 
-Side streets (modern map, close up) are not in the page: `streets/` holds them in squares that are fetched only when needed.
+Side streets (every map, close up) are not in the page: `streets/` holds them in squares that are fetched only when needed.
 - Map library: [Leaflet](https://leafletjs.com) 1.9.4, BSD 2-Clause
 
 Not affiliated with WMATA.
