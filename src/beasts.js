@@ -276,9 +276,9 @@ function marginalia(g,at,z,mark,test){
 // does it become a sheet along the bottom.
 function besidePopup(popup,el){
   const o=popup.options,m=map.getContainer(),box=m.getBoundingClientRect(),src=popup._source,icon=src&&(src._icon||src._path);
-  o.home??=o.offset;o.offset=o.home;el.classList.remove('side');
+  o.home??=o.offset;o.offset=o.home;el.classList.remove('side','wide');
   const p=map.latLngToContainerPoint(popup.getLatLng()),a=icon?icon.getBoundingClientRect():{left:box.left+p.x-12,right:box.left+p.x+12,top:box.top+p.y-12,bottom:box.top+p.y+12};
-  const avoid=['#leave','#panel:not(.hidden)','.leaflet-bottom.leaflet-right'].map(q=>document.querySelector(q)?.getBoundingClientRect()).filter(r=>r&&r.width);
+  const avoid=['#leave','#panel:not(.hidden)','.leaflet-bottom.leaflet-right','.title-block'].map(q=>document.querySelector(q)?.getBoundingClientRect()).filter(r=>r&&r.width);
   for(const way of[1,-1]){
     const room=(way>0?box.right-a.right:a.left-box.left)-16;if(room<170)continue;
     el.style.setProperty('--side',Math.min(270,room)-30+'px');el.classList.add('side');popup._containerWidth=el.offsetWidth;popup._updatePosition();
@@ -296,6 +296,7 @@ function dockPopup(popup){
   if(!el.classList.contains('docked')&&besidePopup(popup,el))return;
   const m=map.getContainer();el.classList.remove('side');el.classList.add('docked');if(el.parentNode!==m)m.append(el);
   document.body.classList.add('sheet-open');
+  el.classList.remove('wide');if(el.offsetHeight>m.clientHeight-20)el.classList.add('wide');
 }
 let shown=null; // the open box, checked again whenever the map or the thing it belongs to moves
 const replace=()=>{if(shown)dockPopup(shown)};
