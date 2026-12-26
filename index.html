@@ -4932,7 +4932,7 @@ const riders=new Map(),ridersGone=new Set();
 const RAIL_HUE={amtrak:'#2463ad',marc:'#f28c1c',vre:'#c9303c'},RAIL_NAME={amtrak:'Amtrak',marc:'MARC',vre:'VRE'};
 const AMTRAKER='https://api.amtraker.com/v3/trains';
 map.createPane('rails').style.cssText+='z-index:384;pointer-events:none'; // the track, under Metro's lines
-map.createPane('railtrains').style.cssText+='z-index:630;pointer-events:none'; // the trains, under Metro's trains
+map.createPane('railtrains').style.cssText+='z-index:445;pointer-events:none'; // under the names and landmarks, so Union Station stands in front of its trains
 const trackCv=map.getPane('rails').appendChild(document.createElement('canvas')),trackInk=trackCv.getContext('2d');
 const railCv=map.getPane('railtrains').appendChild(document.createElement('canvas')),railInk=railCv.getContext('2d');
 let trackShow=0;
@@ -5237,11 +5237,12 @@ function ridersAt(x,y,slack){
   return hits.sort((a,b)=>a[0]-b[0]).map(h=>h[1]);
 }
 const pickCard=L.popup({autoPan:false,offset:[0,-6]});
-function choose(list,station,at){ // several things under one finger: ask which
+function choose(list,station,at,first){ // several things under one finger: ask which
   const box=document.createElement('div');box.innerHTML='<div class="popup-title">Which One?</div>';
   const add=(text,go)=>{const b=document.createElement('button');b.className='small-btn';b.style.cssText='display:block;width:100%;margin-top:6px';b.textContent=text;b.onclick=ev=>{ev.stopPropagation();map.closePopup(pickCard);go()};box.append(b)};
+  const there=()=>{if(station)add(station.name,()=>station.marker.fire('click'))};if(first)there();
   for(const r of list.slice(0,6))add(`${RAIL_NAME[r.sys]} ${r.number}${r.to?` to ${r.sys==='amtrak'?r.to:fullStop(r.sys,r.to).split(',')[0]}`:''}`,()=>openRider(r));
-  if(station)add(station.name,()=>station.marker.fire('click'));
+  if(!first)there();
   L.DomEvent.disableClickPropagation(box);pickCard.setLatLng(at).setContent(box).openOn(map);
 }
 let railDown=null;
@@ -5250,6 +5251,13 @@ map.getContainer().addEventListener('click',e=>{
   if(!railOn||e.target.closest?.('.leaflet-control,.leaflet-popup')||$('leave').classList.contains('picking'))return;
   if(railDown&&Math.hypot(e.clientX-railDown[0],e.clientY-railDown[1])>8)return; // the end of a drag
   const box=map.getContainer().getBoundingClientRect(),x=e.clientX-box.left,y=e.clientY-box.top,list=ridersAt(x,y,fine(e)?5:13);
+  // on the Union Station building, which hides whatever stands behind it, those trains are offered along with the station
+  const union=stations.find(s=>s.name==='Union Station'),icon=union.marker._icon,art=icon?.querySelector('.under-landmark')&&icon.getBoundingClientRect();
+  if(art&&e.clientX>=art.left&&e.clientX<=art.right&&e.clientY>=art.top&&e.clientY<=art.bottom){
+    for(const r of riders.values())if(r.set&&r.show&&!list.includes(r)&&r.cars?.some(([wx,wy])=>{const p=map.latLngToContainerPoint(map.unproject([wx,wy],0)),cx=p.x+box.left,cy=p.y+box.top;return cx>=art.left&&cx<=art.right&&cy>=art.top&&cy<=art.bottom}))list.push(r);
+    if(!list.length)return;
+    e.stopPropagation();e.preventDefault();choose(list,union,map.containerPointToLatLng([x,y]),true);return;
+  }
   if(!list.length)return;
   e.stopPropagation();e.preventDefault();
   const station=stations.find(s=>{const p=map.latLngToContainerPoint(s.marker.getLatLng());return Math.hypot(p.x-x,p.y-y)<(fine(e)?9:15)});
