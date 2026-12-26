@@ -113,11 +113,35 @@ function doublesBack(a,b,c){
   if(!a||!b)return false;const k=Math.cos(b[0]*Math.PI/180);
   return(b[0]-a[0])*(c[0]-b[0])+(b[1]-a[1])*k*(c[1]-b[1])*k<0&&metres(b,c)<3000;
 }
-function pathOf(p){
-  const seen=p.trail||[],kept=p.track||[],track=kept.length&&(p.heard??Date.now())/1000-kept.at(-1)[0]>1200?[]:kept,last=track.at(-1),line=track.map(q=>[q[1],q[2]]);
+// the recorded track, unless it stopped long before the plane was last heard: then it is some earlier flight's
+const recent=p=>{const k=p.track||[];return k.length&&(p.heard??Date.now())/1000-k.at(-1)[0]>1200?[]:k};
+function pathOf(p,until=Infinity){
+  const seen=p.trail||[],track=recent(p).filter(q=>q[0]<until),last=track.at(-1),line=track.map(q=>[q[1],q[2]]);
   // The two sources time their reports a little differently, so one "after" the track can lie back along it.
   for(const q of last?seen.filter(q=>q[0]>last[0]):seen)if(!doublesBack(line.at(-2),line.at(-1),[q[1],q[2]]))line.push([q[1],q[2]]);
   return line;
+}
+// The line drawn. Its end has to be on the picture, which is up to a few seconds' guess ahead of the reports and a little to
+// either side of them, and hopping from report to picture made the end wobble. So the last stretch is where the picture
+// went, and as reports come in each point settles, too slowly to see, onto the way really flown.
+function lineOf(p){
+  const d=p.drawn||[],from=d[0]?.t??Infinity,now=Date.now()/1000,cut=l=>(l||[]).filter(q=>q[0]<from);
+  return[...pathOf({...p,trail:cut(p.trail)},from),...d.map(q=>{
+    if(!q.real)return q.at;const k=soft(Math.min(1,(now-q.known)/25));
+    return[q.at[0]+(q.real[0]-q.at[0])*k,q.at[1]+(q.real[1]-q.at[1])*k];
+  })];
+}
+// notes each second where the picture is, and, once the reports have passed that moment, the way it really went
+function trace(p){
+  const now=Date.now()/1000,d=p.drawn??=[];if(!p.at||p.hop||now-d.at(-1)?.t<1)return;
+  d.push({t:now,at:p.at});if(d.length>900)d.shift();
+  const last=p.log.at(-1).t/1000,first=p.log[0].t/1000;
+  for(let i=d.length-1;i>=0&&!d[i].real;i--){
+    const q=d[i];if(q.t+8>last||q.t<first)continue;
+    // the nearest spot on the way flown, not where it was that second: the picture can be ahead or behind along it
+    let best=null,off=Infinity;for(let k=-8;k<=8;k++){const g=poseOf(p,(q.t+k)*1000),m=metres(g[0],q.at);if(q.t+k>=first&&m<off){off=m;best=g}}
+    const on=onward(best[0],q.at,best[1]);q.real=Math.abs(on)<150?carryTo(best[0],on,best[1]):best[0];q.known=now;
+  }
 }
 // Dotted like a journey marked on an old map: short sepia pen strokes on 1801, brown dots edged in cream on the
 // 1926 and road maps, cream dots on the modern one. Layers go bottom first.
@@ -139,20 +163,18 @@ function firstPart(line,k){
 }
 function growPath(){
   const began=performance.now(),mine=flownOf;grown=0;
-  const step=now=>{if(flownOf!==mine||!flown)return;const t=Math.min(1,Math.max(0,(now-began)/1100));grown=t<.5?2*t*t:1-2*(1-t)*(1-t);drawPath();if(t<1)requestAnimationFrame(step)};
+  const step=now=>{if(flownOf!==mine||!flown)return;const t=Math.min(1,Math.max(0,(now-began)/1500));grown=t<.5?2*t*t:1-2*(1-t)*(1-t);drawPath();if(t<1)requestAnimationFrame(step)};
   requestAnimationFrame(step);
 }
+// Leaflet lays a line out on whole pixels, which made a row of close points jagged; this keeps the fractions.
+function unrounded(lls,out,bounds){const o=map.getPixelOrigin();out.push(lls.map(q=>{const at=map.project(q)._subtract(o);bounds.extend(at);return at}))}
 function drawPath(){
   if(!flownOf||!planes.has(flownOf.a.hex))return clearPath();
   if(!flownOf.traced)return; // nothing until then, rather than a guess that jumps
-  // The newest reports can lie ahead of an icon still easing toward them; going out to them and back drew a hook.
-  const end=flownOf.marker.getLatLng(),past=pathOf(flownOf),h=(wayOf(flownOf.a)??NaN)*DEG;
-  const ahead=q=>(q[0]-end.lat)*Math.cos(h)+(q[1]-end.lng)*Math.cos(end.lat*Math.PI/180)*Math.sin(h)>0&&metres([end.lat,end.lng],q)<1500;
-  if(flownOf.a.gs>40&&Number.isFinite(h))while(past.length&&ahead(past.at(-1)))past.pop();
-  const line=[...past,end];
+  const end=flownOf.marker.getLatLng(),line=[...lineOf(flownOf),end];
   const first=!flown;if(first)grown=calm?1:0;
   const shown=grown<1?firstPart(line,grown):line;
-  if(!flown)flown=PATH_STYLE.map(o=>L.polyline(shown,{pane:'flown',lineCap:'round',smoothFactor:0,noClip:true,interactive:false,...o}).addTo(map)); // noClip: clipping at the screen's edge made the dots crawl on a drag
+  if(!flown)flown=PATH_STYLE.map(o=>L.polyline(shown,{pane:'flown',lineCap:'round',smoothFactor:0,noClip:true,interactive:false,...o})).map(l=>(l._projectLatlngs=unrounded,l.addTo(map))); // noClip: clipping at the screen's edge made the dots crawl on a drag
   else flown.forEach(l=>l.setLatLngs(shown));
   if(first&&!calm)growPath();
   // Mid-zoom Leaflet only stretches the drawing it has, so new points would land in the wrong place: lay the
@@ -248,10 +270,10 @@ function poseOf(p,t=Date.now()){ // where it is at that time, and which way it p
   const log=p.log,i=log.findLastIndex(q=>q.t<=t),q=log[Math.max(i,0)],next=i<0?null:log[i+1];
   if(next){next.from??=curveOf(q,next);return next.from(Math.min(1,(t-q.t)/(next.t-q.t)))}
   // in a turn it goes on turning at the rate it has been, for a while: carried straight on, it ran wide of every bend
-  const s=(t-q.t)/1000,bend=grounded(q.a)?0:(q.bend||0)*Math.max(0,Math.min(s,12)),h=bend/2*DEG;
+  const s=(t-q.t)/1000,bend=grounded(q.a)?0:(q.bend||0)*6*(1-Math.exp(-Math.max(0,s)/6)),h=bend/2*DEG;
   return[carryTo(q.ll,carried(q.a,s)*(h?Math.sin(h)/h:1),q.way+bend/2),q.way+bend];
 }
-const planeAt=p=>poseOf(p)[0];
+const planeAt=(p,t)=>poseOf(p,t)[0];
 // Take in a report heard at time t. False if it is one already known, or older than what is known.
 function hear(p,a,t){
   const L=p.log?.at(-1),ll=[a.lat,a.lon],way=wayOf(a)??L?.way??0;
@@ -304,27 +326,33 @@ function move(v,to,dt,speed,least){ // least: metres a second it may ease by eve
 // it steers back and speeds up or slows, as a real one would; sliding it over looked like drifting sideways.
 function steer(p,to,way,dt){
   const here=p.at||to,[n,e]=north(here,to),q=p.log.at(-1),v=(q.a.gs||0)*KT;
-  if(calm||!p.at||Math.hypot(n,e)>3000){p.at=to;move(p,to,0,0,0);p.way=way;turnPlane(p,way,0);return}
+  // Far out of place, as when the tab was in the background for a while, chasing the real one looked like flying the
+  // wrong way: fade it out there and in where it belongs.
+  if(p.at&&!calm&&Math.hypot(n,e)>500){p.hop=true;return}
+  if(calm||!p.at){p.at=to;move(p,to,0,0,0);p.way=way;turnPlane(p,way,0);return}
   const ahead=n*Math.cos(way*DEG)+e*Math.sin(way*DEG),right=e*Math.cos(way*DEG)-n*Math.sin(way*DEG);
   const now=braking(q.a)?Math.max(0,v-2.3*Math.max(0,Date.now()-q.t)/1000):v;
-  const aim=way+Math.max(-35,Math.min(35,Math.atan2(right,Math.max(now,15)*6)/DEG));
-  p.way+=turnTo(p.way,aim)*(1-Math.exp(-dt/1.2));
+  const aim=way+Math.max(-35,Math.min(35,Math.atan2(right,Math.max(now,15)*4)/DEG));
+  p.way+=turnTo(p.way,aim)*(1-Math.exp(-dt/.9));
   const pace=now+Math.max(-.5*now,Math.min(.5*now,ahead/5));
   p.at=carryTo(here,pace*dt,p.way);move(p,p.at,0,0,0);turnPlane(p,p.way,0);
 }
 function fly(p,dt){
   if(p.hop){
-    if(p.hop===true){p.hop=1;fade(p.marker.getElement(),0,()=>{p.hop=0;p.way=p.at=undefined;current(p);dress(p);fly(p,0);fade(p.marker.getElement(),1)})}
+    if(p.hop===true){p.hop=1;fade(p.marker.getElement(),0,()=>{p.hop=0;p.way=p.at=p.drawn=undefined;current(p);dress(p);fly(p,0);fade(p.marker.getElement(),1)})}
     return;
   }
   if(current(p)){dress(p);if(p.marker.isPopupOpen())p.marker.getPopup().update()}
   const[to,way]=poseOf(p);
   if(grounded(p.a)){p.at=to;move(p,to,dt,0,0);turnPlane(p,way,dt)}else steer(p,to,way,dt);
+  trace(p);
 }
 let stepped=0;
 function moveAll(now){
   requestAnimationFrame(moveAll);
-  const dt=Math.max(0,Math.min((now-stepped)/1000,calm?2:.5));if(calm&&dt<2)return;stepped=now;
+  const dt=Math.max(0,Math.min((now-stepped)/1000,calm?2:.5));if(calm&&dt<2)return;
+  if(now-stepped>1500)for(const p of planes.values())p.at=p.drawn=null; // nothing was drawn meanwhile: start from where each should be
+  stepped=now;
   for(const p of planes.values())fly(p,dt);
   for(const s of ships.values())move(s,shipAt(s),dt,(s.a.sog||0)*.514444,2);
   rideCard(dt);tieEnd();
@@ -363,7 +391,7 @@ function takePlanes(list,feeds){
     p.listed=now;
     if(hear(p,a,now-ageOf(a,feeds)*1000)){
       const trail=p.trail??=[],q=p.log.at(-1);p.heard=q.raw;
-      if(p.hop)trail.length=0; // the way between isn't known, so no line is drawn through it
+      if(p.log.length<2)trail.length=0; // the way between isn't known, so no line is drawn through it
       if(trail.at(-1)?.[1]!==a.lat||trail.at(-1)?.[2]!==a.lon){trail.push([q.raw/1000,a.lat,a.lon]);if(trail.length>500)trail.shift()}
     }
     if(fresh){current(p);p.marker=L.marker(planeAt(p),{pane:'planes',icon:planeIcon(p),alt:'Plane'}).bindPopup(()=>planeHtml(p),{autoPan:false}).addTo(map);dress(p);fade(p.marker.getElement(),1)}
