@@ -32,19 +32,21 @@ shapely.prepare(water)
 # ── what each street is called, and how much it matters ──
 SHORT={'Avenue':'Ave','Street':'St','Road':'Rd','Boulevard':'Blvd','Parkway':'Pkwy','Highway':'Hwy','Drive':'Dr','Freeway':'Fwy','Turnpike':'Tpke','Expressway':'Expy','Place':'Pl','Lane':'Ln','Court':'Ct','Terrace':'Ter'}
 ALIAS={'George Washington Memorial Pkwy':'George Washington Pkwy','Rock Creek and Potomac Pkwy':'Rock Creek & Potomac Pkwy','Baltimore-Washington Pkwy':'Baltimore-Washington Pkwy','Francis Scott Key Bridge':'Key Bridge','Arlington Memorial Bridge':'Memorial Bridge','Marion Barry Avenue':'Marion Barry Ave','Dulles Greenway':'Dulles Greenway','Custis Memorial Pkwy':'I-66','US 50 Bridge':'US 50'}
-def called(r):
+def called(r,whole=False): # whole: keep North, South, East, West, as side streets are named
     n=(r['names'] or {}).get('primary') or ''
     ref={(x['network'] or '',x['ref'] or '') for x in r['routes'] or []}
     for net,k in sorted(ref):
         if net in('US:I','US:I:Express','US:I:Spur') and k and r['class']=='motorway' :
             big=[q for m,q in ref if m.startswith('US:I') and q];return 'I-'+max(big,key=lambda q:(len(q),q))
-    n=re.sub(r' (Northwest|Northeast|Southwest|Southeast)$','',n);n=re.sub(r'^(North|South|East|West) (?!Capitol|Dakota|Virginia|Carolina)(?=\w+ (Street|Avenue|Road|Boulevard|Drive|Highway)$)','',n)
-    n=re.sub(r'^(North|South) (?=George Mason|Glebe|Washington|Van Dorn|Fairfax)','',n)
+    n=re.sub(r' (Northwest|Northeast|Southwest|Southeast|Soutwest)$','',n)
+    if whole:n=re.sub(r'^(North|South|East|West) (?!Capitol )(?=.+ \w+$)',lambda m:m[1][0]+' ',n)
+    else:n=re.sub(r'^(North|South|East|West) (?!Capitol|Dakota|Virginia|Carolina)(?=\w+ (Street|Avenue|Road|Boulevard|Drive|Highway)$)','',n)
+    if not whole:n=re.sub(r'^(North|South) (?=George Mason|Glebe|Washington|Van Dorn|Fairfax)','',n)
     n=re.sub(r' \((Local|Express|Inner Loop|Outer Loop)\)$','',n)
     w=n.split(' ')
     if len(w)>1:w=w[:1]+[SHORT.get(q,q) for q in w[1:]]
     n=' '.join(w).replace(' Junior ',' Jr ').replace('Jr. ','Jr ').replace('Saint ','St ');n=ALIAS.get(n,n)
-    if r['class']=='motorway' and ('US:US','50') in ref:n='US 50'
+    if r['class']=='motorway' and ('US:US','50') in ref and not n.startswith(('New York','Constitution')):n='US 50'
     if ('US:VA','110') in ref:n='VA 110'
     return n
 PARK=re.compile(r'^(George Washington|Clara Barton|Rock Creek & Potomac|Suitland|Baltimore-Washington) Pkwy$|^(Whitehurst Fwy|VA 110|E St Expy|Dulles)')
@@ -155,13 +157,15 @@ print(len(out),os.path.getsize('data/network.json'),sorted(stat.items()))
 # ── side streets: every other street, in squares that the modern map fetches only up close (streets/) ──
 TS,TW=.04,.05 # one square, in degrees of latitude and longitude
 side=collections.defaultdict(list)
-for r in pq.read_table(SEG,filters=[('subtype','=','road'),('class','in',['motorway','trunk','primary','secondary','tertiary','residential','unclassified','living_street'])]).to_pylist():
+for r in pq.read_table(SEG,filters=[('subtype','=','road'),('class','in',['motorway','trunk','primary','secondary','tertiary','residential','unclassified','living_street','service'])]).to_pylist():
     if r['subclass']=='link':continue
     g=shapely.from_wkb(r['geometry']);g=LineString([xy(y,x) for x,y in g.coords])
     if not g.intersects(BOX):continue
-    n=called(r)
-    if r['class'] not in('residential','unclassified','living_street') and rank(r,n,g) is not None:continue # already a large street
-    tier=int(r['class'] not in('residential','living_street')) # 1: a street that leads somewhere, drawn a little wider
+    n=called(r,True)
+    if r['class']=='service': # only those with a street's name: no alleys, driveways or parking, nothing shut to all
+        if not n or r['subclass'] or any(a['access_type']=='denied' and not a.get('when') for a in r['access_restrictions'] or []):continue
+    elif r['class'] not in('residential','unclassified','living_street') and rank(r,n,g) is not None:continue # already a large street
+    tier=int(r['class'] not in('residential','living_street','service')) # 1: a street that leads somewhere, drawn a little wider
     for s,kind,z in cuts(r,g):
         if kind!=2:side[(n,tier)].append(s)
 tiles=collections.defaultdict(lambda:collections.defaultdict(list))
