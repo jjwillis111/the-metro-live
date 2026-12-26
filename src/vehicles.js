@@ -36,7 +36,7 @@ const paintParts=(parts,ink,width)=>parts.map(([c,d,move])=>{const[how,x,y]=(mov
   return`<path d="${d}" fill="${c&&ink[c]||'none'}" stroke="${ink.line}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"${how?` class="${how}" style="transform-origin:${x}px ${y}px"`:''}/>`}).join('');
 // balloons and the air screw stand upright, with a pennant trailing to show which way they're going
 function planeSvg(a,s){
-  const art=planeArt(a),way=Math.round(a.track??a.true_heading??0),w=130/s;
+  const art=planeArt(a),way=Math.round(wayOf(a)??0),w=130/s;
   const body=art.upright?`${paintParts(art.upright,PLANE_INK,w)}<path class="turn" style="transform:rotate(${way}deg)" d="M50 96L42 116L50 110L58 116Z" fill="${PLANE_INK.wing}" stroke="${PLANE_INK.line}" stroke-width="${w}"/>`
     :`<g class="turn" style="transform:rotate(${way}deg)">${paintParts(art,PLANE_INK,w)}</g>`;
   return`<svg viewBox="0 0 100 100" width="${s}" height="${s}" overflow="visible">${body}</svg>`;

@@ -110,7 +110,8 @@ function doublesBack(a,b,c){
   return(b[0]-a[0])*(c[0]-b[0])+(b[1]-a[1])*k*(c[1]-b[1])*k<0&&metres(b,c)<3000;
 }
 function pathOf(p){
-  const track=p.track||[],seen=p.trail||[],last=track.at(-1),line=track.map(q=>[q[1],q[2]]);
+  const upTo=p.lag>1?clockOf(p)/1000:Infinity; // not past where it is drawn
+  const track=(p.track||[]).filter(q=>q[0]<=upTo),seen=(p.trail||[]).filter(q=>q[0]<=upTo),last=track.at(-1),line=track.map(q=>[q[1],q[2]]);
   // The two sources time their reports a little differently, so one "after" the track can lie back along it.
   for(const q of last?seen.filter(q=>q[0]>last[0]):seen)if(!doublesBack(line.at(-2),line.at(-1),[q[1],q[2]]))line.push([q[1],q[2]]);
   return line;
@@ -142,7 +143,7 @@ function drawPath(){
   if(!flownOf||!planes.has(flownOf.a.hex))return clearPath();
   if(!flownOf.traced)return; // nothing until then, rather than a guess that jumps
   // The newest reports can lie ahead of an icon still easing toward them; going out to them and back drew a hook.
-  const end=flownOf.marker.getLatLng(),past=pathOf(flownOf),h=flownOf.a.track*Math.PI/180;
+  const end=flownOf.marker.getLatLng(),past=pathOf(flownOf),h=(wayOf(flownOf.a)??NaN)*DEG;
   const ahead=q=>(q[0]-end.lat)*Math.cos(h)+(q[1]-end.lng)*Math.cos(end.lat*Math.PI/180)*Math.sin(h)>0&&metres([end.lat,end.lng],q)<1500;
   if(flownOf.a.gs>40&&Number.isFinite(h))while(past.length&&ahead(past.at(-1)))past.pop();
   const line=[...past,end];
@@ -173,17 +174,109 @@ function planeIcon(p){
 }
 // a plane that sends no flight or tail number is called by what it does send, and the card says so; nothing is guessed
 const KINDS={A1:'Light Aircraft',A2:'Small Aircraft',A3:'Large Aircraft',A4:'Large Aircraft',A5:'Heavy Aircraft',A6:'High-Performance Aircraft',B1:'Glider',B2:'Balloon or Blimp',B4:'Ultralight',B6:'Drone'};
+// Planes send their altitude as if the air pressure were always 29.92 inches, so near the ground it can be hundreds of
+// feet out, even below zero. As pilots do under 18,000 ft, it is put right with Reagan's own pressure: the National
+// Weather Service's reading, or until that comes, the setting most planes here have dialled in themselves.
+let pressure=0,pressureAt=0,dialled=0; // hPa
+async function askPressure(){
+  if(Date.now()-pressureAt<900000)return;pressureAt=Date.now();
+  try{
+    const r=await fetch('https://api.weather.gov/stations/KDCA/observations?limit=8',{signal:AbortSignal.timeout(10000)});if(!r.ok)throw new Error(r.status);
+    const o=(await r.json()).features.map(f=>f.properties).filter(o=>o.barometricPressure?.value>90000&&Date.now()-Date.parse(o.timestamp)<10800000).sort((a,b)=>Date.parse(b.timestamp)-Date.parse(a.timestamp))[0];
+    pressure=o?o.barometricPressure.value/100:0;
+  }catch{pressureAt-=780000} // again in two minutes
+}
+function noteDialled(list){
+  const q=list.filter(a=>a.nav_qnh>940&&a.nav_qnh<1060&&a.alt_baro<10000&&metres(DCA,[a.lat,a.lon])<40000).map(a=>a.nav_qnh).sort((a,b)=>a-b);
+  if(q.length>2)dialled=q[q.length>>1];
+}
+function feet(a){
+  if(!Number.isFinite(a.alt_baro))return NaN;const q=pressure||dialled;
+  return a.alt_baro>=18000||!q?a.alt_baro:a.alt_baro+145366*(1-(1013.25/q)**.190284);
+}
+const heightOf=a=>{const f=Math.round(feet(a)/25)*25;return f<100?'Under 100 ft':f.toLocaleString()+' ft'};
 function planeHtml(p){
   const a=p.a,flight=(a.flight||'').trim(),type=a.desc||a.t,named=flight||a.r,kind=type||(isCopter(a)?'Helicopter':KINDS[a.category]);
   const row=(k,v)=>`<div class="popup-row"><span>${k}</span><span>${esc(String(v))}</span></div>`,climb=a.baro_rate>200?', Climbing':a.baro_rate<-200?', Descending':'';
   return`<div class="popup-title">${esc(named||kind||'Unidentified Aircraft')}</div>`+(named?'':`<div class="popup-note">No flight or tail number is being sent.${/^tisb/.test(a.type||'')?' Its position comes from FAA ground stations.':''}</div>`)+(p.route?.either?row('Route',`${p.route.either[0].name} and ${p.route.either[1].name}, Direction Unknown`):p.route?row('From',p.route.from.name)+row('To',p.route.to.name):p.route===null&&flight?row('Route','Not in the Free List'):'')+(type&&named?row('Aircraft',type):'')+(a.r?row('Tail Number',a.r):'')+
-    (grounded(a)?row('Altitude','On the Ground'):'')+(Number.isFinite(a.alt_baro)?row('Altitude',a.alt_baro.toLocaleString()+' ft'+climb):'')+(a.gs?row('Speed',Math.round(a.gs*1.15078)+' mph'):'')+(!p.traced?row('Path','Loading'):pathOf(p).length>1?row('Path',p.track?.length?'This Flight So Far':'Since You Opened the Site'):'')+
+    (grounded(a)?row('Altitude','On the Ground'):'')+(Number.isFinite(a.alt_baro)?row('Altitude',heightOf(a)+climb):'')+(a.gs?row('Speed',Math.round(a.gs*1.15078)+' mph'):'')+(!p.traced?row('Path','Loading'):pathOf(p).length>1?row('Path',p.track?.length?'This Flight So Far':'Since You Opened the Site'):'')+
     // private and charter flights file plans that only the trackers publish
     (p.route===null&&(a.flight||a.r)?`<a class="popup-link" href="https://www.flightaware.com/live/flight/${encodeURIComponent((a.flight||a.r).trim())}" target="_blank" rel="noopener">Look It Up on FlightAware ›</a>`:'');
 }
-function planeAt(p){ // carry it forward along its heading since it was last heard
-  const t=grounded(p.a)?0:Math.min((Date.now()-p.heard)/1000,30),d=(p.a.gs||0)*.514444*t,h=(p.a.track||0)*Math.PI/180;
-  return[p.a.lat+d*Math.cos(h)/111320,p.a.lon+d*Math.sin(h)/(111320*Math.cos(p.a.lat*Math.PI/180))];
+// ── Where each plane is drawn ──
+// In the air, a plane is carried forward from its last report to where it should be by now. That can't work at the
+// airport, where a plane brakes hard, turns off and stops: carried forward, it ran on past the turn and had to back
+// up. So near the ground a plane is drawn LAG seconds late, along the positions it really reported, and one coming
+// in to land drops back to that little by little.
+const LAG=14,KT=.514444,DEG=Math.PI/180;
+// Which way it points. A plane that has landed goes on sending the runway's "track" for up to a minute while it taxis
+// off another way, so on the ground its own heading comes first.
+const wayOf=a=>grounded(a)?a.true_heading??a.track:a.track??a.true_heading;
+const nearField=a=>grounded(a)||a.alt_baro<2500&&metres(DCA,[a.lat,a.lon])<12000;
+const braking=a=>grounded(a)||nearField(a)&&feet(a)<60&&!(a.baro_rate>100||a.geom_rate>100);
+const carryTo=(ll,m,way)=>[ll[0]+m*Math.cos(way*DEG)/111320,ll[1]+m*Math.sin(way*DEG)/(111320*Math.cos(ll[0]*DEG))];
+const north=(a,b)=>[(b[0]-a[0])*111320,(b[1]-a[1])*111320*Math.cos(a[0]*DEG)]; // metres north and east from a to b
+const onward=(a,b,way)=>{const[n,e]=north(a,b);return n*Math.cos(way*DEG)+e*Math.sin(way*DEG)};
+const turnTo=(from,to)=>((to-from)%360+540)%360-180;
+// the metres covered in t seconds from a report: steady in the air, slowing to a stop on the ground
+function carried(a,t){
+  const v=(a.gs||0)*KT;if(!braking(a))return v*Math.min(t,30);
+  const b=v>20?2.3:1,x=Math.min(Math.abs(t),v/b);return Math.sign(t)*(v*x-b*x*x/2);
+}
+// One stretch between two reports: a curve that leaves and arrives pointing the way the plane said it pointed, and
+// a pace that starts and ends at the speeds it gave, never backwards.
+function curveOf(A,B){
+  const[n,e]=north(A.ll,B.ll),len=Math.hypot(n,e),swing=turnTo(A.way,B.way);
+  if(len<3)return u=>[[A.ll[0]+(B.ll[0]-A.ll[0])*u,A.ll[1]+(B.ll[1]-A.ll[1])*u],A.way+swing*u];
+  const dir=w=>[Math.cos(w*DEG),Math.sin(w*DEG)],a=dir(A.way),b=dir(B.way);
+  // pushed back from a gate, a plane really does move tail first
+  const back=n*(a[0]+b[0])+e*(a[1]+b[1])<0&&(A.a.gs||0)<15&&(B.a.gs||0)<15?-1:1,m=len*back;
+  const at=u=>{const p=u*u*(3-2*u),q=u*(1-u)*(1-u)*m,r=u*u*(u-1)*m;return[p*n+q*a[0]+r*b[0],p*e+q*a[1]+r*b[1]]};
+  const sum=[0];let was=[0,0];for(let i=1;i<=16;i++){const q=at(i/16);sum.push(sum[i-1]+Math.hypot(q[0]-was[0],q[1]-was[1]));was=q}
+  const all=sum[16],dt=(B.t-A.t)/1000,pace=x=>Math.min(3,(x.a.gs||0)*KT*dt/all),v0=pace(A),v1=pace(B);
+  return x=>{
+    const d=all*(x*x*(3-2*x)+x*(1-x)*(1-x)*v0+x*x*(x-1)*v1);
+    let i=1;while(i<16&&sum[i]<d)i++;
+    const u=(i-1+(d-sum[i-1])/(sum[i]-sum[i-1]||1))/16,q=at(u),k=at(Math.min(1,u+.01)),h=at(Math.max(0,u-.01));
+    const way=Math.atan2((k[1]-h[1])*back,(k[0]-h[0])*back)/DEG;
+    return[[A.ll[0]+q[0]/111320,A.ll[1]+q[1]/(111320*Math.cos(A.ll[0]*DEG))],way];
+  };
+}
+const clockOf=p=>Date.now()-p.lag*1000;
+function poseOf(p,t=clockOf(p)){ // where it is at that time, and which way it points
+  const log=p.log,i=log.findLastIndex(q=>q.t<=t),q=log[Math.max(i,0)],next=i<0?null:log[i+1];
+  if(next){next.from??=curveOf(q,next);return next.from(Math.min(1,(t-q.t)/(next.t-q.t)))}
+  return[carryTo(q.ll,carried(q.a,(t-q.t)/1000),q.way),q.way];
+}
+const planeAt=p=>poseOf(p)[0];
+// Take in a report heard at time t. False if it is one already known, or older than what is known.
+function hear(p,a,t){
+  const L=p.log?.at(-1),ll=[a.lat,a.lon],way=wayOf(a)??L?.way??0;
+  if(!L){p.log=[{t,raw:t,real:ll,ll,way,a}];p.lag=nearField(a)?LAG:0;return true}
+  const still=ll[0]===L.real[0]&&ll[1]===L.real[1],far=metres(L.real,ll),gap=(t-L.raw)/1000;
+  if(gap<=0||gap<1.5&&!grounded(a)||still&&(!grounded(a)||a.gs===L.a.gs&&way===L.way&&grounded(L.a)))return false;
+  if(a.gs>40&&grounded(a)===grounded(L.a)&&far<3000&&gap<20&&onward(L.real,ll,way)<0)return false; // the other feed running late
+  // The airport is heard only every couple of minutes at times. What happened between isn't known, so rather than
+  // slide straight across the grass and buildings, it fades out where it was and in where it is.
+  const fast=Math.max(a.gs||0,L.a.gs||0)*KT;
+  if((grounded(a)||grounded(L.a))&&gap>30&&far>60||far>1.6*fast*gap+150){
+    p.log=[{t,raw:t,real:ll,ll,way,a}];p.off=[0,0];if(nearField(a))p.lag=LAG;p.hop=true;return true;
+  }
+  const now=clockOf(p),B={t,raw:t,real:ll,ll,way,a};
+  if(now>L.t&&grounded(a)){ // already past the last report: go on from where it is drawn (in the air, correct() eases the difference)
+    const[at,w]=poseOf(p,now),spot=p.marker?.getLatLng(),here=spot?[spot.lat,spot.lng]:at,was=carried(L.a,(now-L.t)/1000)-carried(L.a,(now-L.t)/1000-.5);
+    // it has slowed more than expected and hasn't come this far yet: wait for it
+    if(onward(L.real,ll,way)>0&&onward(here,ll,way)<0)B.ll=here;
+    p.log[p.log.length-1]={...L,t:now,ll:here,way:w,a:{...L.a,gs:was/.5/KT}};p.off=[0,0];
+    B.t=Math.max(t,now+1000+metres(here,B.ll)/Math.max(5,fast)*1000);
+  }else if(grounded(a))B.t=Math.max(t,L.t+1000);
+  p.log.push(B);if(p.log.length>12)p.log.shift();
+  return true;
+}
+// the report that goes with where it is drawn, so its card, size and speed keep step with the picture
+function current(p){
+  const t=clockOf(p),q=p.log.findLast(q=>q.t<=t)||p.log[0];
+  if(p.a?.raw===q.raw)return false;p.a={...q.a,raw:q.raw};return true;
 }
 // Planes and boats move every frame: where the last report puts them by now, plus what was left over when that
 // report came in. The leftover eases away, so a report never makes one jump, stop or slide backwards.
@@ -191,7 +284,7 @@ function correct(v,to){ // call with the new reckoning, before the icon is next 
   const at=v.marker.getLatLng(),n=(at.lat-to[0])*111320,e=(at.lng-to[1])*111320*Math.cos(to[0]*Math.PI/180);
   v.off=Math.hypot(n,e)<3000?[n,e]:[0,0]; // further than that, as after a tab left hidden, start afresh
 }
-function move(v,to,dt,speed,least){
+function move(v,to,dt,speed,least){ // least: metres a second it may ease by even when slow
   const icon=v.marker._icon;if(!icon)return;
   let[n,e]=v.off||[0,0];const left=Math.hypot(n,e);
   if(left>.3){ // no faster than a part of its own speed, so one that is ahead only slows down
@@ -203,24 +296,39 @@ function move(v,to,dt,speed,least){
   if(at.distanceTo(L.DomUtil.getPosition(icon))<.05)return;
   v.marker._latlng=ll;L.DomUtil.setPosition(icon,at);
 }
+function fly(p,dt){
+  if(p.hop){
+    if(p.hop===true){p.hop=1;fade(p.marker.getElement(),0,()=>{p.hop=0;p.way=undefined;current(p);dress(p);fly(p,0);fade(p.marker.getElement(),1)})}
+    return;
+  }
+  // near the airport it drops back to LAG, flying a little slower; climbing away it makes that up again
+  p.lag=nearField(p.log.at(-1).a)?Math.min(LAG,p.lag+.15*dt):Math.max(0,p.lag-.25*dt);
+  if(current(p)){dress(p);if(p.marker.isPopupOpen())p.marker.getPopup().update()}
+  const[to,way]=poseOf(p);
+  move(p,to,dt,(p.a.gs||0)*KT,grounded(p.a)?0:15);
+  turnPlane(p,way,dt);
+}
 let stepped=0;
 function moveAll(now){
   requestAnimationFrame(moveAll);
   const dt=Math.min((now-stepped)/1000,calm?2:.5);if(calm&&dt<2)return;stepped=now;
-  for(const p of planes.values())move(p,planeAt(p),dt,(p.a.gs||0)*.514444,15);
+  for(const p of planes.values())fly(p,dt);
   for(const s of ships.values())move(s,shipAt(s),dt,(s.a.sog||0)*.514444,2);
   rideCard(dt);tieEnd();
 }
 requestAnimationFrame(moveAll);
 // a new picture only when it has changed, so nothing already moving starts over
 function wear(v,icon){const h=icon.options.html+icon.options.iconSize;if(v.worn===h)return false;v.worn=h;v.marker.setIcon(icon);return true}
+function turnPlane(p,way,dt){ // the short way round, and never all at once
+  p.way=p.way===undefined||calm?way:p.way+turnTo(p.way,way)*(1-Math.exp(-dt/.5));
+  if(Math.abs(p.way-p.shown)<.3)return;
+  p.shown=p.way;const e=(p.turn??=p.marker.getElement()?.querySelector('.turn'));if(e)e.style.transform=`rotate(${p.way.toFixed(1)}deg)`;
+}
 function dress(p){
-  const way=Math.round(p.a.track??p.a.true_heading??0);
-  p.way=p.way===undefined?way:p.way+((way-p.way)%360+540)%360-180; // the short way round
-  const icon=planeIcon(p),look=icon.options.html.replace(/rotate\(-?\d+deg\)/,'')+icon.options.iconSize,el=p.marker.getElement();
-  const turn=()=>{const e=el?.querySelector('.turn');if(e)e.style.transform=`rotate(${p.way}deg)`};
-  if(look===p.worn)return turn();
-  p.worn=look;p.marker.setIcon(icon);turn();spin(p);
+  p.way??=poseOf(p)[1];
+  const icon=planeIcon(p),look=icon.options.html.replace(/rotate\(-?[\d.]+deg\)/,'')+icon.options.iconSize;
+  if(look===p.worn)return;
+  p.worn=look;p.marker.setIcon(icon);p.turn=null;p.shown=NaN;turnPlane(p,p.way,0);spin(p);
 }
 // rotors run up to speed on leaving the ground and wind down after landing
 function spin(p){
@@ -229,26 +337,32 @@ function spin(p){
   const set=()=>p.marker.getElement()?.querySelectorAll('.rotor,.screw').forEach(e=>e.getAnimations().forEach(a=>a.playbackRate=p.spun));
   set();if(p.spun!==to)p.spinning=setInterval(()=>{p.spun=ease(p.spun,to,.025);set();if(p.spun===to)clearInterval(p.spinning)},100);
 }
-function takePlanes(list){
-  const seen=new Set();
+// How old a report is. The relay's two feeds are not equally fresh: adsb.lol's copy can be 2 minutes old, and its
+// planes, unlike the other feed's, carry their distance from the middle ("dst").
+const ageOf=(a,feeds)=>(a.seen_pos||0)+((a.dst===undefined?feeds?.flyitalyadsb:feeds?.['adsb.lol'])?.age||0);
+function dropPlane(k,p){planes.delete(k);clearInterval(p.spinning);fade(p.marker.getElement(),0,()=>p.marker.remove())}
+function takePlanes(list,feeds){
+  const now=Date.now(),listed=new Set();
+  // (braking: one just touching down that is heard no more fades while it rolls, not after a minute stopped on the runway)
   for(const a of list){
-    if(!a.hex||!Number.isFinite(a.lat)||!Number.isFinite(a.lon)||a.seen_pos>(grounded(a)?60:90)||/^C/.test(a.category||'')||!wanted(a))continue;
-    seen.add(a.hex);let p=planes.get(a.hex);const fresh=!p;if(fresh)planes.set(a.hex,p={});
-    let heard=Date.now()-(a.seen_pos||0)*1000;const was=p.a;
-    // A repeat of the same position is a cached copy, and one that lies behind the last is the other feed running
-    // late: keep the newer position and its time.
-    if(was){
-      const h=a.track*Math.PI/180,back=a.gs>40&&!grounded(a)&&(a.lat-was.lat)*Math.cos(h)+(a.lon-was.lon)*Math.cos(a.lat*Math.PI/180)*Math.sin(h)<0&&metres([was.lat,was.lon],[a.lat,a.lon])<3000&&Date.now()-p.heard<20000;
-      if(back||a.lat===was.lat&&a.lon===was.lon){a.lat=was.lat;a.lon=was.lon;heard=Math.min(heard,p.heard)}
+    if(!a.hex||!Number.isFinite(a.lat)||!Number.isFinite(a.lon)||a.seen_pos>(grounded(a)?60:braking(a)?24:90)||/^C/.test(a.category||'')||!wanted(a))continue;
+    listed.add(a.hex);let p=planes.get(a.hex);const fresh=!p,was=p?.log&&!p.hop&&planeAt(p);if(fresh)planes.set(a.hex,p={});
+    p.listed=now;
+    if(hear(p,a,now-ageOf(a,feeds)*1000)){
+      const trail=p.trail??=[],q=p.log.at(-1);p.heard=q.raw;
+      if(p.hop)trail.length=0; // the way between isn't known, so no line is drawn through it
+      if(trail.at(-1)?.[1]!==a.lat||trail.at(-1)?.[2]!==a.lon){trail.push([q.raw/1000,a.lat,a.lon]);if(trail.length>500)trail.shift()}
     }
-    p.a=a;p.heard=heard;
-    const trail=p.trail??=[],spot=[p.heard/1000,a.lat,a.lon];
-    if(trail.at(-1)?.[1]!==a.lat||trail.at(-1)?.[2]!==a.lon){trail.push(spot);if(trail.length>500)trail.shift()}
-    if(fresh)p.marker=L.marker(planeAt(p),{pane:'planes',icon:planeIcon(p),alt:'Plane'}).bindPopup(()=>planeHtml(p),{autoPan:false}).addTo(map),dress(p),fade(p.marker.getElement(),1);
-    else{correct(p,planeAt(p));dress(p);if(p.marker.isPopupOpen())p.marker.getPopup().update()}
+    if(fresh){current(p);p.marker=L.marker(planeAt(p),{pane:'planes',icon:planeIcon(p),alt:'Plane'}).bindPopup(()=>planeHtml(p),{autoPan:false}).addTo(map);dress(p);fade(p.marker.getElement(),1)}
+    else if(was&&!p.hop){const[n,e]=north(was,planeAt(p));if(Math.hypot(n,e)>.5)correct(p,planeAt(p))}
     findRoute(p);
   }
-  for(const[k,p]of planes)if(!seen.has(k)){planes.delete(k);clearInterval(p.spinning);fade(p.marker.getElement(),0,()=>p.marker.remove())}
+  // One missing from the list is gone, but at the airport the picture runs behind the news and the feeds come and go:
+  // let it finish what it was doing, and leave a parked one a while.
+  for(const[k,p]of planes)if(!listed.has(k)){
+    const q=p.log.at(-1),stay=planesOn&&nearField(q.a)&&!list.some(a=>a.hex===k)&&(grounded(q.a)&&!(q.a.gs>30)?now-p.listed<150000:clockOf(p)<q.t+8000);
+    if(!stay)dropPlane(k,p);
+  }
   if(flownOf)drawPath();
 }
 function creditSky(source){
@@ -263,9 +377,9 @@ async function pollSky(){
   if(!document.hidden){
     skyBusy=true;
     try{
-      const r=await fetch(RELAY,{signal:AbortSignal.timeout(8000)});if(!r.ok)throw new Error(r.status);
+      const r=await fetch(RELAY,{cache:'no-store',signal:AbortSignal.timeout(8000)});if(!r.ok)throw new Error(r.status);
       const j=await r.json();if(!Array.isArray(j.ac))throw new Error('unexpected reply');
-      if(planesOn){takePlanes(j.ac);creditSky(j.source);showPlanes(`${planes.size} Planes`)}
+      if(planesOn){askPressure();noteDialled(j.ac);takePlanes(j.ac,j.feeds);creditSky(j.source);showPlanes(`${planes.size} Planes`)}
     }catch{if(planesOn){creditSky();if([...planes.values()].every(p=>Date.now()-p.heard>60000))takePlanes([]);showPlanes('No Plane Data')}}
     skyBusy=false;
   }

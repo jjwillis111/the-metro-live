@@ -336,7 +336,6 @@ body.sheet-open :is(.title-block,.notice,.leaflet-bottom){opacity:0;}
 :is(.leaflet-trains-pane,.leaflet-boats-pane,.leaflet-labels-pane)>canvas[style*="opacity: 0"]{transition-duration:.1s;}
 .stop-dot{transition:width .25s ease,height .25s ease,border-width .25s ease,transform .25s ease;}
 .plane,.ship{will-change:transform;}
-.plane .turn{transition:transform 1.2s ease-in-out;}
 }
 .plane .turn{transform-box:view-box;transform-origin:50px 50px;}
 
