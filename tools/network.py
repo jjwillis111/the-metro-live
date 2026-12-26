@@ -43,7 +43,7 @@ def called(r):
     n=re.sub(r' \((Local|Express|Inner Loop|Outer Loop)\)$','',n)
     w=n.split(' ')
     if len(w)>1:w=w[:1]+[SHORT.get(q,q) for q in w[1:]]
-    n=' '.join(w).replace('Jr. ','Jr ').replace('Saint ','St ');n=ALIAS.get(n,n)
+    n=' '.join(w).replace(' Junior ',' Jr ').replace('Jr. ','Jr ').replace('Saint ','St ');n=ALIAS.get(n,n)
     if r['class']=='motorway' and ('US:US','50') in ref:n='US 50'
     if ('US:VA','110') in ref:n='VA 110'
     return n
