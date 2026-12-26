@@ -77,19 +77,21 @@ const decksOf=p=>p.decks??=(()=>{ // where along a line its bridges are
   return out})();
 function drawMetroDecks(g,z,at,W,H,color){
   if(z<12)return;
-  const wide=T.stroke[0].weight*(z>=14?1.55:1)+(z>=14?7:4),px=2**z/121800,runs=[];
+  // the deck shows as a slim edge on either side of the line and its casing
+  const near=Math.max(0,Math.min(1,(z-12)/4)),wide=T.stroke[0].weight*(z>=14?1.55:1)+1.8+near*2,px=2**z/121800,runs=[];
   for(const p of PATHS){if(!visible[p.line])continue;
-    for(const[a,b]of decksOf(p)){const n=Math.max(2,Math.ceil((b-a)*px/5)),q=[];for(let i=0;i<=n;i++)q.push(at(...placeOn(p,a+(b-a)*i/n)));
-      if(q.some(c=>c[0]>-40&&c[1]>-40&&c[0]<W+40&&c[1]<H+40))runs.push({q,m:b-a})}}
+    for(const[a,b]of decksOf(p)){const q=[at(...placeOn(p,a))]; // the line's own points, so the deck bends only where it does
+      p.dist.forEach((d,i)=>{if(d>a+1&&d<b-1)q.push(at(p.xy[i].lat,p.xy[i].lng))});q.push(at(...placeOn(p,b)));
+      if(q.some(c=>c[0]>-40&&c[1]>-40&&c[0]<W+40&&c[1]<H+40))runs.push({q,p,a,m:b-a})}}
   if(!runs.length)return;
   const deck=new Trace(),piers=new Trace();
-  for(const{q,m}of runs){q.forEach((c,i)=>i?deck.lineTo(...c):deck.moveTo(...c));
+  for(const{q,p,a,m}of runs){q.forEach((c,i)=>i?deck.lineTo(...c):deck.moveTo(...c));
     if(z<13.5)continue;
-    const n=Math.max(2,Math.round(m*px/46)),arm=wide/2+(z>=15?5.5:4);
-    for(let k=0;k<n;k++){const i=Math.max(1,Math.min(q.length-2,Math.round((k+.5)/n*(q.length-1)))),dx=q[i+1][0]-q[i-1][0],dy=q[i+1][1]-q[i-1][1],l=Math.hypot(dx,dy)||1;
-      piers.moveTo(q[i][0]-dy/l*arm,q[i][1]+dx/l*arm);piers.lineTo(q[i][0]+dy/l*arm,q[i][1]-dx/l*arm)}}
+    const n=Math.max(2,Math.round(m*px/40)),arm=wide/2+2+near*1.6;
+    for(let k=0;k<n;k++){const d=a+m*(k+.5)/n,[c,u,v]=[d,d-8,d+8].map(e=>at(...placeOn(p,e))),dx=v[0]-u[0],dy=v[1]-u[1],l=Math.hypot(dx,dy)||1;
+      piers.moveTo(c[0]-dy/l*arm,c[1]+dx/l*arm);piers.lineTo(c[0]+dy/l*arm,c[1]-dx/l*arm)}}
   g.lineJoin='round';g.lineCap='butt';g.strokeStyle=color;
-  g.lineWidth=z>=15?7:5;g.stroke(piers);g.lineWidth=wide;g.stroke(deck);g.lineCap='round';
+  g.lineWidth=2.4+near*2;g.stroke(piers);g.lineWidth=wide;g.stroke(deck);g.lineCap='round';
 }
 // ── Reagan National, drawn like an airfield on a street map (data: tools/airport.py) ──
 const AIR=(()=>{const a=GEO.AIR,all=k=>a[k].map(unpackWater);return{field:unpackWater(a.field),aprons:all('aprons'),taxi:all('taxi'),buildings:all('buildings'),
@@ -187,7 +189,7 @@ function* ground(g,z,W,H,at){
   if(MOD.dcFill)fill([dcLine()],MOD.dcFill);
   fill(GEO.PARKS.flat(),MOD.park,'evenodd');
   chart(W,H,at,z,'land');
-  const look={slim:.8,fill:r=>r<3?MOD.road[0]:MOD.road[1],lift:{color:MOD.land,w:2,alpha:.8},deck:{color:MOD.deck,w:z<13?1.2:2.4,alpha:1},dash:{color:MOD.road[0],alpha:1}};
+  const look={slim:.8,fill:r=>r<3?MOD.road[0]:MOD.road[1],lift:{color:MOD.land,w:2,alpha:.8},deck:{color:MOD.deck,w:z<13?1:z<14.5?1.7:2.2,alpha:1},dash:{color:MOD.road[0],alpha:1}};
   if(labelsOn.streets&&z>=13)yield*drawRoads(g,z,at,W,H,look,true);
   yield;fill(GEO.WATER,MOD.water,'evenodd');yield;
   if(z>=14)fill([poolRing()],MOD.water);
@@ -261,7 +263,7 @@ function* drawDecor(W,H,dpr,at){
   if(z>=12){g.strokeStyle=C.street;g.lineWidth=sw;g.stroke(blocks)}
   g.fillStyle=C.park;g.fill(parks,'evenodd');g.strokeStyle=C.faint;g.lineWidth=.8;g.stroke(parks);
   chart(W,H,at,z,'land');
-  const look={slim:1,fill:r=>r<2&&C.road||r===4&&C.ramp||C.street,edge:{color:C.ink,alpha:C.road?.3:.75,w:z<12?.8:1.2},deck:{color:C.ink,alpha:1,w:z<13?1.4:2.4},dash:{color:C.road||C.ink,alpha:C.road?.6:.3}};
+  const look={slim:1,fill:r=>r<2&&C.road||r===4&&C.ramp||C.street,edge:{color:C.ink,alpha:C.road?.3:.75,w:z<12?.8:1.2},deck:{color:C.ink,alpha:1,w:z<13?1:z<14.5?1.7:2.2},dash:{color:C.road||C.ink,alpha:C.road?.6:.3}};
   if(labelsOn.streets&&z>=13)yield*drawRoads(g,z,at,W,H,look,true); // before the water, so that pools and rivers lie over them
   yield;
   // water, with engraver's lines echoing the shore

@@ -116,8 +116,10 @@ function* labelling(){
   // the map's own sum, written out: asking Leaflet for each of many thousands of points was a good part of the wait
   const world=256*2**z,origin_=map.getPixelOrigin(),shift=map.layerPointToContainerPoint([0,0]),ox=shift.x-origin_.x+px,oy=shift.y-origin_.y+py;
   const at=(a,b)=>{const s=Math.sin(a*Math.PI/180);return[Math.round((b+180)/360*world)+ox,Math.round((.5-Math.log((1+s)/(1-s))/(4*Math.PI))*world)+oy]};
+  // the streets, shores and bridges keep their fractions: rounded to whole pixels, a straight line wavers
+  const fine=(a,b)=>{const s=Math.sin(a*Math.PI/180);return[(b+180)/360*world+ox,(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*world+oy]};
   drawnView={z,w:size.x,h:size.y,at:map.project(map.getCenter(),z)};
-  yield*drawDecor(W,H,dpr,at);yield;chart(W,H,at,z,'line');baseInk.end(W,H,dpr,corner);yield;
+  yield*drawDecor(W,H,dpr,fine);yield;chart(W,H,fine,z,'line');baseInk.end(W,H,dpr,corner);yield;
   // occupancy grid: 1 = a Metro line runs here, 2 = taken
   const C=4,gw=Math.ceil(W/C),gh=Math.ceil(H/C),G=new Uint8Array(gw*gh);
   const mark=(x0,y0,x1,y1,v)=>{for(let y=Math.max(0,y0/C|0);y<=Math.min(gh-1,y1/C|0);y++)for(let x=Math.max(0,x0/C|0);x<=Math.min(gw-1,x1/C|0);x++)if(G[y*gw+x]<v)G[y*gw+x]=v};

@@ -143,6 +143,8 @@ function placeOn(p,d){
 PATHS.forEach(p=>{
   p.from=PATHS.find(q=>q.line===p.line)===p?0:p.stops.find(s=>s.st===byCode.D08).i;
   p.poly=L.layerGroup(T.stroke.map(o=>L.polyline([],{color:LINES[p.line].line,smoothFactor:.6,interactive:false,...o})));
+  // Leaflet rounds every point to a whole pixel, which makes a straight line waver
+  p.poly.eachLayer(l=>{l._projectLatlngs=function(c,out,b){const o=map.getPixelOrigin(),z=map.getZoom(),q=c.map(e=>map.project(e,z).subtract(o));q.forEach(e=>b.extend(e));out.push(q)}});
   p.els=()=>p.poly.getLayers().map(l=>l.getElement());
   if(visible[p.line])p.poly.addTo(map);
 });
