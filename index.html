@@ -4600,7 +4600,7 @@ async function tripLine(own,other,ids,stops){
   const add=pts=>{for(const p of pts)if(!out.length||apart(p,out.at(-1))>1)out.push(p)};
   for(let i=1;i<at.length;i++){
     if(performance.now()-since>6){await rest();since=performance.now()}
-    const a=at[i-1],b=at[i];if(a===b)continue;let piece=alongLine(own,a,b,30);if(piece){add(piece);continue}
+    const a=at[i-1],b=at[i];if(a===b)continue;let piece=alongLine(own,a,b,30)||(apart(a,b)>800?alongLine(own,a,b,250):null);if(piece){add(piece);continue}
     whole=false;
     sidesUnder(Math.min(a.lat,b.lat)-.002,Math.min(a.lng,b.lng)-.002,Math.max(a.lat,b.lat)+.002,Math.max(a.lng,b.lng)+.002);
     for(gatherStreets();!allStreets([a,b])&&performance.now()<late;gatherStreets())await new Promise(r=>setTimeout(r,80));
@@ -4616,6 +4616,7 @@ async function askTrip(b){ // then its route is drawn, from the schedule or, fai
     const[trips,stops]=await Promise.all([tripsOf(b.route),allStops()]),ids=tripFor(b,trips,stops),key=ids&&b.route+b.dir+ids.join(),lines=busRoutes.get(b.route)||[];
     if(ids)tripLines.set(key,line=tripLines.get(key)||await tripLine(lines[b.dir],lines[1-b.dir],ids,stops));
   }catch{}
+  if(line){const q=map.project(b.ll,0),L=busRoutes.get(b.route)?.[b.dir];if(onLine(line,q.x,q.y)===null&&L&&onLine(L,q.x,q.y)!==null)line=null} // on Metro's line but not this one: not its trip
   if(b.trip!==trip||buses.get(b.id)!==b)return;
   b.own=line;b.told=true;if(line)setBus(b);if(busOpen===b){openWay(b);busCard.setContent(busHtml(b))}
 }
