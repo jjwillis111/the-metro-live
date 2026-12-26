@@ -1,11 +1,13 @@
 // ── Live Metrobuses, off until switched on ────────────────────────
 // Every bus WMATA can see, by way of relay/worker.js. There are hundreds, so they show only from zoom 14 in, faded up
-// by 14.5, on a sheet of their own under the names, stations and trains. WMATA hears from each bus every 20 to 30 seconds, long enough to
-// turn a corner, so a bus runs along its route's own line from one report to the next instead of cutting across blocks.
+// by 14.5, on a sheet of their own over the names, icons and stations but under the trains. WMATA hears from each bus
+// every 20 to 30 seconds, long enough to turn a corner, so a bus runs along its route's own line from one report to
+// the next instead of cutting across blocks. That line is laid onto the streets as this map draws them (layLine), so
+// a bus always sits on its street and points along it.
 let busesOn=!!RELAY&&store.get('buses',false),busTimer=0,busBusy=false,busAt=0,busGot=0,busList=[],busNote='',busCredit=false;
 const buses=new Map(),busGone=new Set(),busRoutes=new Map(),busQueue=[];
 const busZoom=()=>Math.max(0,Math.min(1,(map.getZoom()-14)*2));
-map.createPane('buses').style.cssText+='z-index:440;pointer-events:none';
+map.createPane('buses').style.cssText+='z-index:625;pointer-events:none';
 const busCv=map.getPane('buses').appendChild(document.createElement('canvas')),busInk=busCv.getContext('2d');
 const WORLD=156543.03*Math.cos(38.9*Math.PI/180); // metres in one pixel of the whole world at zoom 0
 
@@ -35,11 +37,78 @@ function busPic(l,dpr){ // inked once at each size, then stamped
 }
 
 // ── The line each route follows ──
-function busLine(pts){
-  const n=pts.length,x=new Float64Array(n),y=new Float64Array(n),d=new Float64Array(n);
-  pts.forEach((p,i)=>{const q=map.project(p,0);x[i]=q.x;y[i]=q.y;if(i)d[i]=d[i-1]+Math.hypot(x[i]-x[i-1],y[i]-y[i-1])*WORLD});
-  return{x,y,d,n};
+const STEP=8/WORLD; // a point every 8 metres
+function busLine(q,temp){ // q: points in pixels of the whole world at zoom 0
+  const x=[q[0].x],y=[q[0].y];
+  for(let i=1;i<q.length;i++){const X=q[i].x-q[i-1].x,Y=q[i].y-q[i-1].y,k=Math.max(1,Math.ceil(Math.hypot(X,Y)/STEP));for(let j=1;j<=k;j++){x.push(q[i-1].x+X*j/k);y.push(q[i-1].y+Y*j/k)}}
+  const n=x.length,d=new Float64Array(n);for(let i=1;i<n;i++)d[i]=d[i-1]+Math.hypot(x[i]-x[i-1],y[i]-y[i-1])*WORLD;
+  return{x,y,d,n,temp,mx:Float64Array.from(x),my:Float64Array.from(y),ma:new Float64Array(n).fill(NaN),street:new Array(n)};
 }
+const lineWay=(L,i)=>{const a=Math.max(0,i-2),b=Math.min(L.n-1,i+2);return Math.atan2(L.y[b]-L.y[a],L.x[b]-L.x[a])};
+
+// ── The streets as drawn, kept in squares for quick looking up ──
+const PLOT=80/WORLD,plots=new Map(),plotted=new Set();let loose=0;
+function plotStreets(roads){
+  for(const r of roads)for(const l of r.lines){const name=r.name||'#'+ ++loose;let a=null;
+    for(const c of l.pts){const b=map.project(c,0);
+      if(a&&(a.x!==b.x||a.y!==b.y)){const s=[a.x,a.y,b.x,b.y,name];
+        for(let i=Math.floor(Math.min(a.x,b.x)/PLOT);i<=Math.floor(Math.max(a.x,b.x)/PLOT);i++)for(let j=Math.floor(Math.min(a.y,b.y)/PLOT);j<=Math.floor(Math.max(a.y,b.y)/PLOT);j++){const k=i*1e6+j;(plots.get(k)||plots.set(k,[]).get(k)).push(s)}}
+      a=b}}
+}
+function gatherStreets(){ // the large streets once, then each square of side streets as it comes
+  if(!plotted.has(ROADS)){plotted.add(ROADS);plotStreets(ROADS)}
+  const b=map.getBounds().pad(.35);sidesUnder(b.getSouth(),b.getWest(),b.getNorth(),b.getEast());
+  for(const[k,t]of sideGot)if(!plotted.has(k)){plotted.add(k);plotStreets(t)}
+}
+function streetsKnown(ll){const S=GEO.SIDES,k=Math.floor((ll.lat-S.s)/S.ds)+'_'+Math.floor((ll.lng-S.w)/S.dw);return plotted.has(k)||!S.keys.includes(k)}
+// the streets within reach of a spot, each at its best fit: [cost, x, y, angle, metres off], by name
+function streetsBy(x,y,way,reach=35){
+  const by=new Map(),i0=Math.floor(x/PLOT),j0=Math.floor(y/PLOT);
+  for(let i=i0-1;i<=i0+1;i++)for(let j=j0-1;j<=j0+1;j++)for(const s of plots.get(i*1e6+j)||[]){
+    const X=s[2]-s[0],Y=s[3]-s[1],t=Math.max(0,Math.min(1,((x-s[0])*X+(y-s[1])*Y)/(X*X+Y*Y))),px=s[0]+t*X,py=s[1]+t*Y,off=Math.hypot(x-px,y-py)*WORLD;
+    if(off>reach)continue;
+    let a=Math.atan2(Y,X),turn=way===undefined?0:Math.cos(a-way);if(turn<0)a+=Math.PI;
+    const bend=way===undefined?0:Math.acos(Math.min(1,Math.abs(turn)))*180/Math.PI;if(bend>55)continue;
+    const cost=off+bend*.6,b=by.get(s[4]);if(!b||cost<b[0])by.set(s[4],[cost,px,py,a,off]);
+  }
+  return by;
+}
+// Lays a stretch of a line onto the streets. Changing street costs something, so a line rounding a corner goes from
+// one street to the other and doesn't try the avenue that happens to slant between them.
+const SWAP=45,OFFROAD=40;
+function layLine(L,from,to){
+  const trail=[];let was=new Map([[from&&L.street[from-1]||'',0]]);
+  for(let i=from;i<to;i++){
+    const at=streetsBy(L.x[i],L.y[i],lineWay(L,i));at.set('',[OFFROAD]);
+    let low='',lowest=1e9;for(const[k,c]of was)if(c<lowest){lowest=c;low=k}
+    const now=new Map(),back=new Map();
+    for(const[k,v]of at){const stay=was.get(k)??1e9,move=lowest+(low===''||k===''?SWAP/2:SWAP);now.set(k,v[0]+Math.min(stay,move));back.set(k,stay<=move?k:low)}
+    trail.push([at,back]);was=now;
+  }
+  let k='',least=1e9;for(const[n,c]of was)if(c<least){least=c;k=n}
+  for(let i=to-1;i>=from;i--){
+    const[at,back]=trail[i-from],v=at.get(k);L.street[i]=k;
+    if(k){L.mx[i]=v[1];L.my[i]=v[2];L.ma[i]=v[3]}else L.ma[i]=lineWay(L,i);
+    k=back.get(k);
+  }
+}
+let layFrom=0; // which line to go on with
+function layLines(ms){ // a little at a time, and only what is near the view and has its streets in hand
+  const lines=[...new Set([busWay?.line,...[...buses.values()].map(b=>b.line)].filter(Boolean))],until=performance.now()+ms;if(!lines.length)return;
+  const box=map.getBounds().pad(.35),a=map.project(box.getNorthWest(),0),c=map.project(box.getSouthEast(),0);
+  for(let k=0;k<lines.length;k++){
+    const L=lines[(layFrom+k)%lines.length],all=L===busWay?.line;if(L.seen===busLook)continue;
+    for(let i=L.next||0;i<L.n;){
+      const ready=i=>isNaN(L.ma[i])&&(all||L.x[i]>a.x&&L.x[i]<c.x&&L.y[i]>a.y&&L.y[i]<c.y)&&(i%4||streetsKnown(map.unproject([L.x[i],L.y[i]],0)));
+      if(!ready(i)){i++;continue}
+      let j=i+1;while(j<L.n&&j<i+150&&ready(j))j++;
+      layLine(L,i,j);i=j;if(performance.now()>until){L.next=i;layFrom=(layFrom+k)%lines.length;return}
+    }
+    L.next=0;L.seen=busLook;
+  }
+}
+let busLook=0; // counts up when the view moves or more streets arrive
+
 function askRoute(id){
   if(busRoutes.has(id))return;busRoutes.set(id,null);busQueue.push(id);if(busQueue.length===1)nextRoute();
 }
@@ -47,8 +116,8 @@ async function nextRoute(){ // one at a time, well inside WMATA's ten calls a se
   while(busQueue.length){
     const id=busQueue[0];let lines=[];
     try{
-      const r=await fetch(RELAY+'buses?route='+encodeURIComponent(id),{signal:AbortSignal.timeout(9000)});
-      if(r.ok)lines=(await r.json()).shapes.map(s=>s.length>1?busLine(s):null);
+      const r=await fetch(RELAY+'buses?stops=1&route='+encodeURIComponent(id),{signal:AbortSignal.timeout(9000)});
+      if(r.ok){const j=await r.json();lines=j.shapes.map((s,i)=>{const L=s.length>1?busLine(s.map(p=>map.project(p,0))):null;if(L)L.stops=stopsOn(L,j.stops?.[i]||[]);return L})}
       else if(r.status>=500)setTimeout(()=>busRoutes.delete(id),60000); // asked again later; until then its buses go straight
     }catch{setTimeout(()=>busRoutes.delete(id),60000)}
     busRoutes.set(id,lines);busQueue.shift();
@@ -56,9 +125,18 @@ async function nextRoute(){ // one at a time, well inside WMATA's ten calls a se
     countBuses();
   }
 }
-function lineAt(L,d){
+// each stop's place along the line. They come in order, so one is looked for from the last one on
+function stopsOn(L,list){
+  let from=0;return list.map(([name,lat,lng])=>{
+    const q=map.project([lat,lng],0);let best=-1,off=60/WORLD;
+    for(let i=from;i<L.n;i++){const o=Math.hypot(L.x[i]-q.x,L.y[i]-q.y);if(o<off){off=o;best=i}else if(best>=0&&(i-best)*8>400)break}
+    if(best>=0)from=best;return{name:signName(name),i:best,x:q.x,y:q.y};
+  });
+}
+function lineAt(L,d){ // where that is on the street, which way the street runs there, and whether the streets are known yet
   let lo=0,hi=L.n-1;while(hi-lo>1){const m=lo+hi>>1;L.d[m]<=d?lo=m:hi=m}
-  const f=Math.max(0,Math.min(1,(d-L.d[lo])/(L.d[hi]-L.d[lo]||1)));return[L.x[lo]+(L.x[hi]-L.x[lo])*f,L.y[lo]+(L.y[hi]-L.y[lo])*f];
+  const f=Math.max(0,Math.min(1,(d-L.d[lo])/(L.d[hi]-L.d[lo]||1))),i=f<.5?lo:hi,laid=!isNaN(L.ma[i]);
+  return[L.mx[lo]+(L.mx[hi]-L.mx[lo])*f,L.my[lo]+(L.my[hi]-L.my[lo])*f,laid?L.ma[i]:lineWay(L,i),laid];
 }
 // Where on the line a report falls. Routes double back and cross themselves, so with a last known spot to go on, the
 // choice is the place a bus could have reached since. Nothing within 45 m means it is off its route.
@@ -73,38 +151,68 @@ function onLine(L,x,y,from){
   return best;
 }
 
+// A bus off its route has no line to follow, so it is given one: along the street it is on, or by way of the corner
+// where its street meets the next. Where neither fits there is no telling how it went: null, and it fades across.
+function wayOver(x0,y0,x1,y1){
+  const far=Math.hypot(x1-x0,y1-y0)*WORLD,A=streetsBy(x0,y0),B=streetsBy(x1,y1),p={x:x0,y:y0},q={x:x1,y:y1};
+  if(far<20||!A.size&&!B.size)return[p,q];
+  for(const k of A.keys())if(B.has(k))return[p,q];
+  const first=m=>[...m].sort((a,b)=>a[1][0]-b[1][0]).slice(0,3).map(e=>e[0]),as=first(A),bs=first(B),sa=new Set(),sb=new Set(),pad=150/WORLD;
+  for(let i=Math.floor((Math.min(x0,x1)-pad)/PLOT);i<=Math.floor((Math.max(x0,x1)+pad)/PLOT);i++)for(let j=Math.floor((Math.min(y0,y1)-pad)/PLOT);j<=Math.floor((Math.max(y0,y1)+pad)/PLOT);j++)
+    for(const s of plots.get(i*1e6+j)||[]){if(as.includes(s[4]))sa.add(s);if(bs.includes(s[4]))sb.add(s)}
+  let best=null,least=far*1.7+60;
+  for(const s of sa)for(const t of sb){
+    const X=s[2]-s[0],Y=s[3]-s[1],U=t[2]-t[0],V=t[3]-t[1],D=X*V-Y*U;if(!D)continue;
+    const f=((t[0]-s[0])*V-(t[1]-s[1])*U)/D,g=((t[0]-s[0])*Y-(t[1]-s[1])*X)/D,e=15/WORLD,ef=e/Math.hypot(X,Y),eg=e/Math.hypot(U,V);
+    if(f<-ef||f>1+ef||g<-eg||g>1+eg)continue;
+    const c={x:s[0]+f*X,y:s[1]+f*Y},l=(Math.hypot(c.x-x0,c.y-y0)+Math.hypot(x1-c.x,y1-c.y))*WORLD;if(l<least){least=l;best=[p,c,q]}
+  }
+  return best;
+}
+
 // ── Each bus ──
-function busSpot(b){ // where it is drawn, in pixels of the whole world at zoom 0, and which way it points
+function busSpot(b){ // where its journey has got to, in pixels of the whole world at zoom 0, and which way it points
   const u=b.takes?Math.min(1,(performance.now()-b.left)/b.takes):1,f=.6*u+.4*soft(u);b.going=u<1;
-  if(b.line){
-    b.d=b.d0+(b.d1-b.d0)*f;const a=lineAt(b.line,Math.max(0,b.d-9)),c=lineAt(b.line,Math.min(b.line.d[b.line.n-1],b.d+9)),p=lineAt(b.line,b.d);
-    b.x=p[0];b.y=p[1];if(a[0]!==c[0]||a[1]!==c[1])b.want=Math.atan2(c[1]-a[1],c[0]-a[0]);
-  }else{b.x=b.x0+(b.x1-b.x0)*f;b.y=b.y0+(b.y1-b.y0)*f;if(Math.hypot(b.x1-b.x0,b.y1-b.y0)*WORLD>15)b.want=Math.atan2(b.y1-b.y0,b.x1-b.x0)}
+  if(b.line){b.d=b.d0+(b.d1-b.d0)*f;[b.nx,b.ny,b.want,b.laid]=lineAt(b.line,b.d);return}
+  b.laid=streetsKnown(map.unproject([b.x1,b.y1],0));b.nx=b.x1;b.ny=b.y1; // seen once, away from its route: on the nearest street
+  let near=null;for(const v of streetsBy(b.x1,b.y1).values())if(!near||v[0]<near[0])near=v;
+  if(near){b.nx=near[1];b.ny=near[2];b.want=near[3];if(b.g!==undefined&&Math.cos(b.want-b.g)<0)b.want+=Math.PI}
 }
 function setBus(b){ // a new report, or its route's line has come
   const lines=busRoutes.get(b.route);if(!lines)return; // hold it back until it can face the right way
-  const q=map.project(b.ll,0),was=b.set?b.line:null,now=performance.now();
-  let line=null,d=null;
+  const q=map.project(b.ll,0),was=b.set&&b.line&&!b.line.temp?b.line:null,now=performance.now();
+  let line=null,d=null,d0=null;
   for(const L of[was,lines[b.dir],lines[1-b.dir]]){if(!L||L===was&&was!==lines[b.dir])continue;d=onLine(L,q.x,q.y,L===was?b.d1:undefined);if(d!==null){line=L;break}}
-  if(b.set){busSpot(b);
-    const far=Math.hypot(q.x-b.x,q.y-b.y)*WORLD,back=line&&line===was?b.d-d:0;
-    b.takes=Math.max(8000,Math.min(32000,b.gap||20000));b.left=now;
-    if(far>1500||back>150){b.show=0;b.takes=0} // somewhere else altogether: fade up there
-    else if(back>0)d=b.d; // a step back is the noise in its position, so it waits
-    if(line&&line!==was&&b.takes){ // onto its line from off it, or over to the other direction
-      const s=onLine(line,b.x,b.y);if(s!==null&&s<=d&&d-s<2500)b.d=s;else line=null;
+  let glide=b.set&&b.show>0&&Math.hypot(q.x-b.x,q.y-b.y)*WORLD<1500;
+  if(glide){
+    busSpot(b);
+    if(line&&line===was){d0=b.d;if(b.d-d>150)glide=false;else d=Math.max(d,b.d)} // a step back is the noise in its position, so it waits
+    else{
+      if(line){d0=onLine(line,b.x,b.y);if(d0===null||d0>d||d-d0>2500)line=null} // onto its line from off it, or over to the other direction
+      if(!line){const way=wayOver(b.x,b.y,q.x,q.y);if(way){line=busLine(way,true);d0=0;d=line.d[line.n-1]}else glide=false}
     }
-  }else b.takes=0;
-  b.line=line;
-  if(line){b.d0=b.takes?b.d:d;b.d1=d}
-  else{b.x0=b.takes?b.x:q.x;b.y0=b.takes?b.y:q.y;b.x1=q.x;b.y1=q.y}
-  if(!b.set){b.set=true;b.show=0;b.left=now}
+  }
+  if(!glide){ // new here, or somewhere else altogether: fade up there
+    line=null;for(const L of[lines[b.dir],lines[1-b.dir]])if(L&&(d=onLine(L,q.x,q.y))!==null){line=L;break}
+    if(b.show>0){const g={...b,lost:true};busGone.add(g)}
+    b.show=0;b.ox=b.oy=0;b.px=undefined;b.since=now;d0=d;
+  }
+  b.takes=glide?Math.max(8000,Math.min(32000,b.gap||20000)):0;b.left=now;b.set=true;b.line=line;
+  if(line){b.d0=d0;b.d1=d}else{b.x1=q.x;b.y1=q.y}
+  if(line&&line.temp)layLine(line,0,line.n);else busLook++;
+  busSpot(b);if(!glide){b.x=b.nx;b.y=b.ny}
+}
+// Anything that would make it hop (its line laid onto the street, a change of line) is let go smoothly instead.
+function moveBus(b,s){
   busSpot(b);
+  if(b.px!==undefined&&b.show>0&&Math.hypot(b.nx-b.px,b.ny-b.py)*WORLD>6+30*s){b.ox+=b.px-b.nx;b.oy+=b.py-b.ny}
+  b.px=b.nx;b.py=b.ny;const k=Math.exp(-s*2.5);b.ox=(b.ox||0)*k;b.oy=(b.oy||0)*k;b.x=b.nx+b.ox;b.y=b.ny+b.oy;
 }
 function takeBuses(){ // only those in view or just outside it are followed
   const near=map.getBounds().pad(.35),now=Date.now(),seen=new Set();
-  if(busesOn&&busZoom()>0)for(const[id,lat,lng,route,sign,late,trip,dir,age]of busList){
-    if(!near.contains([lat,lng])||now-busGot+age*1000>240000)continue;
+  const close=busZoom()>0;if(busesOn&&(close||busOpen)){gatherStreets();busLook++}
+  if(busesOn)for(const[id,lat,lng,route,sign,late,trip,dir,age]of busList){
+    if(id!==busOpen?.id&&(!close||!near.contains([lat,lng]))||now-busGot+age*1000>240000)continue;
     seen.add(id);let b=buses.get(id);if(!b)buses.set(id,b={id,show:0});
     const moved=!b.ll||b.ll[0]!==lat||b.ll[1]!==lng,turned=b.route!==route||b.dir!==dir,heard=busGot-age*1000;
     Object.assign(b,{route,sign,late,dir});
@@ -128,7 +236,7 @@ function countBuses(){
 let busOrigin=null,busDrawn=0,busFaded=false,busOpen=null;
 function drawBuses(){
   const z=map.getZoom(),a=soft(busZoom()),size=map.getSize();busDrawn=performance.now();
-  if(!a||!size.x||!buses.size&&!busGone.size){if(!busFaded){busFaded=true;busInk.setTransform(1,0,0,1,0,0);busInk.clearRect(0,0,busCv.width,busCv.height)}return}
+  if(!a&&!busOpen||!size.x||!buses.size&&!busGone.size){if(!busFaded){busFaded=true;busInk.setTransform(1,0,0,1,0,0);busInk.clearRect(0,0,busCv.width,busCv.height)}return}
   busFaded=false;
   const room=lineRoom(),W=size.x+2*room.x,H=size.y+2*room.y,dpr=Math.min(devicePixelRatio||1,2),w=Math.round(W*dpr),h=Math.round(H*dpr);
   if(busCv.width!==w||busCv.height!==h){busCv.width=w;busCv.height=h;busCv.style.width=W+'px';busCv.style.height=H+'px'}
@@ -136,9 +244,9 @@ function drawBuses(){
   const g=busInk,o=map.getPixelOrigin().add(busOrigin),s=2**z,l=Math.round(z<=14.5?17:z<=17?17+(z-14.5)*6:32),pic=busPic(l,dpr),pw=pic.width/dpr/1.5,ph=pic.height/dpr/1.5,tags=[];
   g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
   for(const b of[...busGone,...buses.values()]){
-    if(!b.set||!b.show)continue;
+    if(!b.set||!b.show||!a&&b!==busOpen)continue;
     const x=b.x*s-o.x,y=b.y*s-o.y;if(x<-40||y<-40||x>W+40||y>H+40)continue;
-    g.save();g.globalAlpha=a*soft(b.show);g.translate(x,y);g.rotate(b.g);g.scale(1,rollOf(b,b.g));g.drawImage(pic,-pw/2,-ph/2,pw,ph);g.restore();
+    g.save();g.globalAlpha=(b===busOpen?1:a)*soft(b.show);g.translate(x,y);g.rotate(b.g);g.scale(1,rollOf(b,b.g));g.drawImage(pic,-pw/2,-ph/2,pw,ph);g.restore();
     tags.push([b,x,y]);
   }
   const t=Math.max(0,Math.min(1,(z-15.5)*2)),fs=z>=16.5?11.5:10.5,taken=[]; // route numbers, once there is room for them
@@ -148,61 +256,140 @@ function drawBuses(){
     const on=b===busOpen?1:t;if(!on)continue;
     const bw=g.measureText(b.route).width+8,bh=fs+4,cx=x,cy=y-l*(.3+.2*Math.abs(Math.sin(b.g)))-bh/2-1;
     if(taken.some(q=>Math.abs(q[0]-cx)<(q[2]+bw)/2+1&&Math.abs(q[1]-cy)<bh+1))continue;taken.push([cx,cy,bw]);
-    g.globalAlpha=a*soft(b.show)*on;g.beginPath();g.roundRect(cx-bw/2,cy-bh/2,bw,bh,3);g.fillStyle=BUS_COLOR.line==='#000'?'#16100c':BUS_COLOR.line;g.fill();g.strokeStyle=BUS_COLOR.trim;g.stroke();g.fillStyle='#fff6e0';g.fillText(b.route,cx,cy+.5);
+    g.globalAlpha=(b===busOpen?1:a)*soft(b.show)*on;g.beginPath();g.roundRect(cx-bw/2,cy-bh/2,bw,bh,3);g.fillStyle=BUS_COLOR.line==='#000'?'#16100c':BUS_COLOR.line;g.fill();g.strokeStyle=BUS_COLOR.trim;g.stroke();g.fillStyle='#fff6e0';g.fillText(b.route,cx,cy+.5);
   }
+  if(busWay&&z>=16)nameStops(g,s,o,W,H,taken);
   g.globalAlpha=1;
 }
 let busTick=0,busCardAt='';
 function runBuses(now){
   if(busesOn||busGone.size||buses.size)requestAnimationFrame(runBuses);else busTick=0;
-  if(zooming()||!busZoom()&&busFaded)return;
+  runWay(now);if(zooming()||!busZoom()&&busFaded&&!busOpen)return;
   // up close they cross a few pixels a second, farther out hardly one, so they are redrawn only as often as shows
   const z=map.getZoom(),dt=now-busDrawn;let quick=busGone.size>0;
-  if(!quick)for(const b of buses.values())if(b.set&&(b.show<1||Math.abs(turnOf(b))>.02)){quick=true;break}
+  if(!quick)for(const b of buses.values())if(b.set&&(b.show<1||Math.abs(turnOf(b))>.02||Math.abs(b.ox)+Math.abs(b.oy)>1e-5)){quick=true;break}
   if(dt<(quick?15:calm?1000:Math.max(28,Math.min(110,WORLD/2**z/9*300))))return;
-  stepBuses(Math.min(dt,250)/1000);drawBuses();
+  layLines(4);stepBuses(Math.min(dt,250)/1000);drawBuses();
   if(busOpen){if(buses.get(busOpen.id)!==busOpen)map.closePopup(busCard);else{const p=map.unproject([busOpen.x,busOpen.y],0),q=map.latLngToLayerPoint(p).round()+'';if(q!==busCardAt){busCardAt=q;busCard.setLatLng(p);replace()}}}
 }
 const turnOf=b=>b.want===undefined?0:((b.want-b.g)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI;
 function stepBuses(s){
   for(const b of busGone){b.show=ease(b.show,0,s/.7);if(!b.show)busGone.delete(b)}
   for(const b of buses.values()){
-    if(!b.set)continue;busSpot(b);
+    if(!b.set)continue;moveBus(b,s);
     if(b.g===undefined||!b.show)b.g=b.want||0;else{const t=turnOf(b);b.g+=Math.sign(t)*Math.min(Math.abs(t),s*3.5)}
-    b.show=ease(b.show,1,s/.7);
+    if(b.show||b.laid||performance.now()-b.since>3000)b.show=ease(b.show,1,s/.7); // not until it is on its street
   }
 }
 const startBuses=()=>{if(!busTick)busTick=requestAnimationFrame(runBuses)};
-map.on('zoom viewreset resize',()=>{if(busesOn)drawBuses()});
+map.on('zoom viewreset resize',()=>{if(busesOn)drawBuses();drawWay()});
 map.on('move',()=>{ // draw again before a drag brings the sheet's edge into view
   if(!busesOn||!busOrigin||zooming())return;const room=lineRoom(),at=map.containerPointToLayerPoint([-room.x,-room.y]).subtract(busOrigin);
-  if(Math.abs(at.x)>room.x*.9||Math.abs(at.y)>room.y*.9)drawBuses();
+  if(Math.abs(at.x)>room.x*.9||Math.abs(at.y)>room.y*.9){drawBuses();drawWay()}
 });
-map.on('moveend',()=>{if(!busesOn)return;takeBuses();drawBuses();if(busZoom()>0&&Date.now()-busAt>9000)pollBuses()});
+map.on('moveend',()=>{if(!busesOn)return;takeBuses();drawBuses();drawWay();if(busZoom()>0&&Date.now()-busAt>9000)pollBuses()});
+
+// ── The route of the bus that was tapped, with its stops ──
+// Drawn on its own sheet under the names. What is behind the bus is fainter than what is still ahead. It waits until the
+// whole line has been laid onto the streets, then draws itself out from its start.
+map.createPane('busway').style.cssText+='z-index:395;pointer-events:none';
+const wayCv=map.getPane('busway').appendChild(document.createElement('canvas')),wayInk=wayCv.getContext('2d');
+const WAY_COLOR={modern:pick('#f0d9a6','#e6d8c9'),pictorial:pick('#6b3f1d','#e0b77c'),survey:pick('#4a2a17','#d9b182'),fifties:pick('#14636b','#7fd0ca')}[LOOK];
+let busWay=null,wayDrawn=0,wayBlank=true;
+function openWay(b){
+  const line=b.line&&!b.line.temp?b.line:busRoutes.get(b.route)?.[b.dir];if(!line)return;
+  if(busWay?.line===line&&!busWay.shut){busWay.bus=b;return}
+  busWay={bus:b,line,out:0,show:1,asked:performance.now()};busLook++;
+  const S=GEO.SIDES,seen=new Set();
+  for(let i=0;i<line.n;i+=5){const q=map.unproject([line.x[i],line.y[i]],0),k=Math.floor((q.lat-S.s)/S.ds)+'_'+Math.floor((q.lng-S.w)/S.dw);if(!seen.has(k)){seen.add(k);sidesUnder(q.lat,q.lng,q.lat,q.lng)}}
+}
+const wayReady=w=>w.ready||=!w.line.ma.some(isNaN)||performance.now()-w.asked>8000;
+// its points, with a proper corner where it turns from one street into another
+function wayPoints(w){
+  if(w.pts)return w.pts;const L=w.line,p=[];
+  for(let i=0;i<L.n;i++){
+    p.push([L.mx[i],L.my[i],L.d[i]]);
+    if(i<L.n-1&&L.street[i]&&L.street[i+1]&&L.street[i]!==L.street[i+1]){
+      const a=L.ma[i],b=L.ma[i+1],D=Math.cos(a)*Math.sin(b)-Math.sin(a)*Math.cos(b);if(Math.abs(D)<.3)continue;
+      const X=L.mx[i+1]-L.mx[i],Y=L.my[i+1]-L.my[i],f=(X*Math.sin(b)-Y*Math.cos(b))/D,c=[L.mx[i]+f*Math.cos(a),L.my[i]+f*Math.sin(a)];
+      if(Math.abs(f)*WORLD<30&&Math.hypot(c[0]-L.mx[i+1],c[1]-L.my[i+1])*WORLD<30)p.push([...c,L.d[i]]);
+    }
+  }
+  return w.pts=p;
+}
+function runWay(now){
+  if(!busWay)return;
+  if(!wayReady(busWay)){if(now-(busWay.look||0)>300){busWay.look=now;gatherStreets();busLook++}layLines(6);return}
+  const s=Math.min(.1,(now-(busWay.at||now))/1000),b=busWay;b.at=now;
+  const moving=b.out<1||b.shut;b.out=ease(b.out,1,s/1.2);if(b.shut){b.show=ease(b.show,0,s/.4);if(!b.show)busWay=null}
+  if(!zooming()&&(moving||now-wayDrawn>1000))drawWay();
+}
+function drawWay(){
+  const w=busWay&&busWay.ready?busWay:null;wayDrawn=performance.now();
+  if(!w){if(!wayBlank){wayBlank=true;wayInk.setTransform(1,0,0,1,0,0);wayInk.clearRect(0,0,wayCv.width,wayCv.height)}return}
+  const size=map.getSize(),room=lineRoom(),W=size.x+2*room.x,H=size.y+2*room.y,dpr=Math.min(devicePixelRatio||1,2),pw=Math.round(W*dpr),ph=Math.round(H*dpr);if(!size.x)return;
+  wayBlank=false;if(wayCv.width!==pw||wayCv.height!==ph){wayCv.width=pw;wayCv.height=ph;wayCv.style.width=W+'px';wayCv.style.height=H+'px'}
+  const at=map.containerPointToLayerPoint([-room.x,-room.y]);L.DomUtil.setPosition(wayCv,at);
+  const g=wayInk,z=map.getZoom(),o=map.getPixelOrigin().add(at),s=2**z,pts=wayPoints(w),end=soft(w.out)*pts.at(-1)[2],here=w.bus.line===w.line?w.bus.d:0;
+  const behind=new Path2D(),ahead=new Path2D();let ax=null,ay,was=null;
+  for(const[wx,wy,d]of pts){
+    if(d>end)break;const x=wx*s-o.x,y=wy*s-o.y,t=d<=here?behind:ahead;
+    if(ax!==null){if(t===was&&d<end-9&&Math.abs(x-ax)+Math.abs(y-ay)<.7)continue;
+      if(Math.max(x,ax)>-20&&Math.min(x,ax)<W+20&&Math.max(y,ay)>-20&&Math.min(y,ay)<H+20){t.moveTo(ax,ay);t.lineTo(x,y)}}
+    ax=x;ay=y;was=t;
+  }
+  const fat=z<13?3:z<15?3.6:z<16?4.4:5.4;
+  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,pw,ph);g.setTransform(dpr,0,0,dpr,0,0);g.lineJoin=g.lineCap='round';
+  g.strokeStyle=BUS_COLOR.line;g.lineWidth=fat+2.4;for(const t of[behind,ahead])g.stroke(t);
+  g.strokeStyle=WAY_COLOR;g.lineWidth=fat;g.stroke(ahead);
+  g.strokeStyle=BUS_COLOR.trim;g.globalAlpha=.55;g.stroke(behind);g.globalAlpha=1;
+  const r=z<12.5?0:z<14?1.9:z<15?2.8:z<16?3.6:4.6;
+  if(r){g.lineWidth=1.3;g.strokeStyle=BUS_COLOR.line;for(const p of w.line.stops||[]){
+    if(p.i>=0&&w.line.d[p.i]>end)continue;const x=(p.i<0?p.x:w.line.mx[p.i])*s-o.x,y=(p.i<0?p.y:w.line.my[p.i])*s-o.y;if(x<-9||y<-9||x>W+9||y>H+9)continue;
+    g.fillStyle='#fffaf0';g.beginPath();g.arc(x,y,r,0,7);g.fill();g.stroke()}}
+  wayCv.style.opacity=soft(w.show);
+}
+function nameStops(g,s,o,W,H,taken){ // the stops' names, once there is room for them
+  const w=busWay;if(!w.ready||!w.line.stops)return;g.font=T.street.font(12);g.textAlign='left';g.lineJoin='round';g.lineWidth=3.5;
+  const dark=LOOK==='modern'||NIGHT;
+  for(const p of w.line.stops){
+    const x=(p.i<0?p.x:w.line.mx[p.i])*s-o.x+9,y=(p.i<0?p.y:w.line.my[p.i])*s-o.y;if(x<0||y<0||x>W||y>H)continue;
+    const tw=g.measureText(p.name).width,cx=x+tw/2;if(taken.some(q=>Math.abs(q[0]-cx)<(q[2]+tw)/2+4&&Math.abs(q[1]-y)<15))continue;taken.push([cx,y,tw]);
+    g.globalAlpha=soft(w.out)*soft(w.show);g.strokeStyle=dark?'#0b1120':T.halo;g.strokeText(p.name,x,y);g.fillStyle=dark?'#f5ecd7':'#22160d';g.fillText(p.name,x,y);
+  }
+}
+function seeWay(){ // the whole route in view at once
+  if(!busWay)return;const b=wayBox(busWay.line);if(locked)setLock(false);
+  map.fitBounds(b,{paddingTopLeft:[40,40],paddingBottomRight:[70,innerWidth<=600?190:60],maxZoom:16});
+}
+const wayBox=l=>L.latLngBounds([map.unproject([Math.min(...l.x),Math.min(...l.y)],0),map.unproject([Math.max(...l.x),Math.max(...l.y)],0)]);
 
 // ── A bus's card ──
 const BUS_SIGN={AV:'Ave',ST:'St',RD:'Rd',SQ:'Square',CIR:'Circle',CTR:'Center',HTS:'Heights',XING:'Crossing',PKWY:'Parkway',PLZ:'Plaza',WASH:'Washington',IKEA:'IKEA',N:'North',E:'East',W:'West',S:'South',VIA:'via',LEDROIT:'LeDroit',MCPHERSON:'McPherson',NE:'NE',NW:'NW',SE:'SE',SW:'SW'};
-const signName=s=>String(s||'').replace(/^\d+ - /,'').replace(/[A-Za-z']+/g,w=>BUS_SIGN[w.toUpperCase()]||w.replace(/^(.)('?)(.)(.*)$/,(m,a,q,c,r)=>a.toUpperCase()+q+(q?c.toUpperCase():c.toLowerCase())+r.toLowerCase()));
-function busHtml(b){
+const signName=s=>String(s||'').replace(/^\d+ - /,'').replace(/(\d)(ST|ND|RD|TH)\b/g,(m,n,e)=>n+e.toLowerCase()).replace(/([A-Z.]) ?\+ ?(?=[A-Z0-9])(?!R\b)/g,'$1 & ').replace(/(?<!\d)[A-Za-z']+/g,w=>BUS_SIGN[w.toUpperCase()]||w.replace(/^(.)('?)(.)(.*)$/,(m,a,q,c,r)=>a.toUpperCase()+q+(q?c.toUpperCase():c.toLowerCase())+r.toLowerCase()));
+function busRows(b){
   const row=(k,v)=>`<div class="popup-row"><span>${k}</span><span>${esc(String(v))}</span></div>`,age=Math.max(0,Math.round((Date.now()-b.heard)/1000));
-  return`<div class="popup-title">${esc(b.route)} Bus</div>`+(b.sign?row('To',signName(b.sign)):'')+row('Schedule',Math.abs(b.late)<2?'On Time':`${Math.abs(b.late)} min ${b.late>0?'Late':'Early'}`)+row('Bus',b.id)+row('Last Heard',age<90?`${age} sec Ago`:`${Math.round(age/60)} min Ago`);
+  const next=b.line&&b.line.stops?.find(p=>p.i>=0&&b.line.d[p.i]>b.d+12);
+  return(b.sign?row('To',signName(b.sign)):'')+(next?row('Next Stop',next.name):'')+row('Schedule',Math.abs(b.late)<2?'On Time':`${Math.abs(b.late)} min ${b.late>0?'Late':'Early'}`)+row('Bus',b.id)+row('Last Heard',age<90?`${age} sec Ago`:`${Math.round(age/60)} min Ago`);
 }
+const busHtml=b=>`<div class="popup-title">${esc(b.route)} Bus</div><div class="bus-rows">${busRows(b)}</div>`+(busRoutes.get(b.route)?.length?'<button class="popup-link bus-fit">See the Whole Route ›</button>':'');
 const busCard=L.popup({autoPan:false,offset:[0,-4]});
-map.on('popupclose',e=>{if(e.popup===busCard)busOpen=null});
-setInterval(()=>{if(busOpen&&!document.hidden){busCard.setContent(busHtml(busOpen));replace()}},1000);
+map.on('popupclose',e=>{if(e.popup===busCard){busOpen=null;if(busWay)busWay.shut=true}});
+map.getContainer().addEventListener('click',e=>{if(e.target.closest('.bus-fit'))seeWay()});
+setInterval(()=>{if(busOpen&&!document.hidden){const el=busCard.getElement()?.querySelector('.bus-rows'),h=busRows(busOpen);if(el&&el.innerHTML!==h)el.innerHTML=h;if(busCard.isOpen())replace()}},1000);
 function busUnder(e){
   if(!busesOn||busZoom()<.5)return null;let best=null,near=e.originalEvent?.pointerType==='mouse'||matchMedia('(hover:hover)').matches?15:22;
   for(const b of buses.values()){if(!b.set||!b.show)continue;const p=busPoint(b),d=Math.hypot(p.x-e.containerPoint.x,p.y-e.containerPoint.y);if(d<near){near=d;best=b}}
   return best;
 }
 let busPicking=false;map.on('preclick',()=>busPicking=$('leave').classList.contains('picking')); // that tap is choosing a place
-map.on('click',e=>{const b=!busPicking&&busUnder(e);if(!b)return;busOpen=b;busCard.setLatLng(map.unproject([b.x,b.y],0)).setContent(busHtml(b)).openOn(map);busOpen=b});
+map.on('click',e=>{const b=!busPicking&&busUnder(e);if(!b)return;busOpen=b;busCard.setLatLng(map.unproject([b.x,b.y],0)).setContent(busHtml(b)).openOn(map);busOpen=b;openWay(b)});
 map.on('mousemove',e=>{if(busesOn)map.getContainer().style.cursor=busUnder(e)?'pointer':''});
 
 // ── The feed and the switch ──
 async function pollBuses(){
   clearTimeout(busTimer);if(!busesOn)return;
-  if(!document.hidden&&busZoom()>0&&!busBusy){
+  if(!document.hidden&&(busZoom()>0||busOpen)&&!busBusy){
     busBusy=true;busAt=Date.now();
     try{
       const r=await fetch(RELAY+'buses',{signal:AbortSignal.timeout(9000)});if(!r.ok)throw new Error(r.status);

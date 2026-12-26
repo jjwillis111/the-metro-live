@@ -67,12 +67,12 @@ async function buses(request, env, url, headers) {
   const ask = (path, ttl) => fetch('https://api.wmata.com/Bus.svc/json/' + path, { headers: { api_key: env.WMATA_KEY }, signal: AbortSignal.timeout(8000), cf: { cacheTtlByStatus: { '200-299': ttl, '300-599': 0 }, cacheEverything: true } });
   try {
     const route = url.searchParams.get('route');
-    if (route !== null) { // the streets one route follows, which change only with the timetable
+    if (route !== null) { // the streets one route follows and its stops, which change only with the timetable
       if (!/^[A-Z0-9]{1,6}$/.test(route)) return new Response('{"error":"bad route"}', { status: 400, headers });
       const r = await ask('jRouteDetails?RouteID=' + route, 43200);
       if (!r.ok) return new Response(JSON.stringify({ error: 'WMATA ' + r.status }), { status: 502, headers });
       const j = await r.json(), line = d => (d?.Shape || []).map(p => [+p.Lat.toFixed(5), +p.Lon.toFixed(5)]);
-      return new Response(JSON.stringify({ name: j.Name, shapes: [line(j.Direction0), line(j.Direction1)] }), { headers: { ...headers, 'cache-control': 'max-age=43200' } });
+      return new Response(JSON.stringify({ name: j.Name, shapes: [line(j.Direction0), line(j.Direction1)], stops: [j.Direction0, j.Direction1].map(d => (d?.Stops || []).map(p => [p.Name, +p.Lat.toFixed(5), +p.Lon.toFixed(5)])) }), { headers: { ...headers, 'cache-control': 'max-age=43200' } });
     }
     const r = await ask('jBusPositions', 8);
     if (!r.ok) return new Response(JSON.stringify({ error: 'WMATA ' + r.status }), { status: 502, headers });
