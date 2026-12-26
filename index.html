@@ -4126,7 +4126,7 @@ function fly(p,dt){
 let stepped=0;
 function moveAll(now){
   requestAnimationFrame(moveAll);
-  const dt=Math.min((now-stepped)/1000,calm?2:.5);if(calm&&dt<2)return;stepped=now;
+  const dt=Math.max(0,Math.min((now-stepped)/1000,calm?2:.5));if(calm&&dt<2)return;stepped=now;
   for(const p of planes.values())fly(p,dt);
   for(const s of ships.values())move(s,shipAt(s),dt,(s.a.sog||0)*.514444,2);
   rideCard(dt);tieEnd();
