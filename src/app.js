@@ -55,12 +55,29 @@ const PATHS=Object.keys(LINES).map(l=>makePath(l,order(l)));
   const sv=order('SV'),or=order('OR');
   PATHS.push(makePath('SV',[...sv.slice(0,sv.indexOf('D08')),...or.slice(or.indexOf('D08'))]));
 }
-{ // Lane offsets, eased where lines join and split
-  const users={};PATHS.forEach(p=>new Set(p.seg).forEach(k=>(users[k]??=new Set()).add(p.line)));
+{ // How far each line has drawn away from the lines it shares track with, in metres: none on shared track, then
+  // growing from the junction on. Tracks that part at a station often run together for a good while beyond it.
   for(const p of PATHS){
-    const raw=p.seg.map(k=>{const u=LANES.filter(l=>users[k].has(l));return u.indexOf(p.line)-(u.length-1)/2});
-    p.lane=raw.map((_,i)=>{let s=0,n=0;for(let j=Math.max(0,i-5);j<=Math.min(raw.length-1,i+5);j++){s+=raw[j];n++}return s/n});
+    p.near={};
+    for(const q of PATHS){
+      if(q.line===p.line)continue;
+      const has=new Set(q.seg),shared=p.seg.map(k=>has.has(k));if(!shared.includes(true))continue;
+      const gap=shared.map(s=>s?0:1e9);
+      for(const way of[1,-1])for(let i=way>0?1:p.pts.length-2,far=1e9;p.pts[i];i+=way){
+        if(shared[i]){far=0;continue}
+        if(far<6000)far=Math.max(far,nearest(q,p.pts[i]).off);else far=1e9;
+        gap[i]=Math.min(gap[i],far);
+      }
+      p.near[q.line]=p.near[q.line]?.map((g,i)=>Math.min(g,gap[i]))||gap;
+    }
   }
+}
+// Every neighbour pushes a line half a lane to its own side, and lets go only once the two are clear of each other
+// on the screen, so no line hides another where they join and split.
+function setLanes(p,z){
+  const lane=lanePx(z)*156543*Math.cos(38.9*Math.PI/180)/2**z,me=LANES.indexOf(p.line);
+  p.lane=p.pts.map(()=>0);
+  for(const l in p.near){const side=LANES.indexOf(l)<me?.5:-.5;p.near[l].forEach((g,i)=>{const f=Math.min(1,Math.max(0,(g/lane-.3)/1.7));p.lane[i]+=side*(1-f*f*(3-2*f))})}
 }
 const stopOn=(p,st)=>p.stops.find(s=>s.st===st);
 stations.forEach(s=>{const p=PATHS.find(p=>stopOn(p,s));s.pos=p.pts[stopOn(p,s).i]});
@@ -112,7 +129,7 @@ map.createPane('casing').style.cssText+='z-index:390;pointer-events:none';
 L.control.zoom({position:'bottomright'}).addTo(map);
 
 function layPath(p){ // screen-space lane offset, so shared track shows every line at any zoom
-  const z=map.getZoom(),q=p.pts.map(c=>map.project(c,z));
+  const z=map.getZoom(),q=p.pts.map(c=>map.project(c,z));setLanes(p,z);
   p.xy=q.map((c,i)=>{
     const a=q[Math.max(0,i-2)],b=q[Math.min(q.length-1,i+2)],l=Math.hypot(b.x-a.x,b.y-a.y)||1,o=p.lane[i]*lanePx(z);
     return map.unproject([c.x-(b.y-a.y)/l*o,c.y+(b.x-a.x)/l*o],z);

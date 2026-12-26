@@ -123,6 +123,14 @@ function puff(x,y,r,a,fill,edge){
   const was=tx.globalAlpha;tx.globalAlpha=was*a;const k=true_/r;tx.drawImage(c,x-(r+1)*k,y-(r+1)*k,c.width/tdpr*k,c.height/tdpr*k);tx.globalAlpha=was;
 }
 const thin=f=>Math.min(1,f*7)*(1-f)*(1+f*.5); // in quickly from nothing, then slowly out
+// Which way up a train is drawn: 1, or -1 when it heads left. The whole train shares it, so an engine and its car always
+// match. Near straight up and down it keeps the way it had, and when it does turn over it rolls rather than flips.
+function rollOf(t,g){
+  const now=performance.now(),c=Math.cos(g),s=Math.min(.1,(now-(t.rolled||0))/1000);t.rolled=now;
+  if(!t.up||Math.abs(c)>.17)t.up=c<-.01?-1:1;
+  t.roll=t.roll&&t.show===1?ease(t.roll,t.up,s/.2):t.up;
+  return Math.abs(t.roll)<.12?.12*t.up:t.roll;
+}
 function drawTrains(){
   if(!origin)return;
   const W=tcv.width/tdpr,H=tcv.height/tdpr,l=carL,w=carW,step=(l+1.6)*mpp,z=map.getZoom(),beat=calm?.5:(Math.sin(performance.now()/190)+1)/2;
@@ -152,7 +160,8 @@ function drawTrains(){
       }
       tx.restore();
     }
-    const each=f=>{for(const c of cars){tx.save();tx.translate(c.x,c.y);tx.rotate(c.g);if(Math.cos(c.g)<-.01)tx.scale(1,-1);f(c);tx.restore()}};
+    const roll=rollOf(t,Math.atan2(cars[0].y-cars[1].y,cars[0].x-cars[1].x));
+    const each=f=>{for(const c of cars){tx.save();tx.translate(c.x,c.y);tx.rotate(c.g);tx.scale(1,roll);f(c);tx.restore()}};
     if(T.car){T.car(each,l,w,color,ring,beat,z,t);continue}
     if(z>=14)each(c=>{if(!c.nose)return;const r=w*2.3,h=tx.createLinearGradient(l/2,0,l/2+r,0);h.addColorStop(0,'rgba(255,240,180,.6)');h.addColorStop(1,'rgba(255,240,180,0)');tx.fillStyle=h;tx.beginPath();tx.moveTo(l/2-1,w*.05);tx.lineTo(l/2+r,-w*.55);tx.lineTo(l/2+r,w*.75);tx.lineTo(l/2-1,w*.3);tx.fill()});
     each(c=>{carShape(l,w,c.nose,c.tail);tx.lineJoin='round';alertRing(ring,beat,t);if(!ring||t.glow<1){tx.strokeStyle='#000';tx.lineWidth=3;tx.stroke()}});
