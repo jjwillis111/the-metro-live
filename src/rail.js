@@ -4,7 +4,17 @@
 // (data/rail.json, tools/rail.py) from its last report to its newest and waits there; nothing is guessed ahead.
 let railOn=store.get('rail',false),railTimer=0,railBusy=false,railNote='',railCredit=false,railOpen=null,railTick=0,railDrawn=0;
 const RAIL_STOPS=GEO.RAIL.marc,trackLines={};
-for(const[k,v]of Object.entries(GEO.RAIL.lines))trackLines[k]=busLine(v); // metres along it from Union Station
+// The track's own line, not the buses': theirs is eased onto the drawn streets, which a railroad must not be.
+function trackLine(pts){ // pixels of the whole world at zoom 0, and metres along it from Union Station
+  const q=pts.map(p=>map.project(p,0)),n=q.length,x=Float64Array.from(q,p=>p.x),y=Float64Array.from(q,p=>p.y),d=new Float64Array(n);
+  for(let i=1;i<n;i++)d[i]=d[i-1]+Math.hypot(x[i]-x[i-1],y[i]-y[i-1])*WORLD;
+  return{x,y,d,n};
+}
+function along(t,d){
+  let lo=0,hi=t.n-1;while(hi-lo>1){const m=lo+hi>>1;t.d[m]<=d?lo=m:hi=m}
+  const f=Math.max(0,Math.min(1,(d-t.d[lo])/(t.d[hi]-t.d[lo]||1)));return[t.x[lo]+(t.x[hi]-t.x[lo])*f,t.y[lo]+(t.y[hi]-t.y[lo])*f];
+}
+for(const[k,v]of Object.entries(GEO.RAIL.lines))trackLines[k]=trackLine(v);
 const riders=new Map(),ridersGone=new Set();
 const RAIL_HUE={amtrak:'#2463ad',marc:'#f28c1c',vre:'#c9303c'},RAIL_NAME={amtrak:'Amtrak',marc:'MARC',vre:'VRE'};
 const AMTRAKER='https://api.amtraker.com/v3/trains';
@@ -88,7 +98,7 @@ function setRider(r){ // a new report
     if(r.takes&&key!==r.key){const s=snap(t,r.x,r.y);if(s.off<250)from=s.d;else{r.takes=0;r.show=0;from=at.d}} // on to another line
     if(r.takes&&Math.abs(at.d-from)<60)at.d=from; // a few metres either way is the noise in its position
     if(r.takes&&at.d!==from)r.way=Math.sign(at.d-from);
-    else if(r.bearing!==null&&!r.still){const p=lineAt(t,Math.max(0,at.d-30)),n=lineAt(t,at.d+30),a=Math.atan2(n[0]-p[0],p[1]-n[1]);r.way=Math.cos(a-r.bearing*Math.PI/180)>=0?1:-1}
+    else if(r.bearing!==null&&!r.still){const p=along(t,Math.max(0,at.d-30)),n=along(t,at.d+30),a=Math.atan2(n[0]-p[0],p[1]-n[1]);r.way=Math.cos(a-r.bearing*Math.PI/180)>=0?1:-1}
     r.way??=r.inbound?-1:1;r.d0=from;r.d1=at.d;r.d=from;
   }else{r.x0=r.takes?r.x:q.x;r.y0=r.takes?r.y:q.y;r.x1=q.x;r.y1=q.y}
   r.key=key;if(!r.set){r.set=true;r.show=0}
@@ -96,7 +106,7 @@ function setRider(r){ // a new report
 }
 function riderSpot(r){ // where its engine is, in pixels of the whole world at zoom 0
   const u=r.takes?Math.min(1,(performance.now()-r.left)/r.takes):1,f=.7*u+.3*soft(u);r.going=u<1&&(r.key?Math.abs(r.d1-r.d0)>5:Math.hypot(r.x1-r.x0,r.y1-r.y0)*WORLD>5);
-  if(r.key){r.d=r.d0+(r.d1-r.d0)*f;[r.x,r.y]=lineAt(trackLines[r.key],r.d)}
+  if(r.key){r.d=r.d0+(r.d1-r.d0)*f;[r.x,r.y]=along(trackLines[r.key],r.d)}
   else{r.x=r.x0+(r.x1-r.x0)*f;r.y=r.y0+(r.y1-r.y0)*f}
 }
 const railLists={amtrak:[],marc:[],vre:[]},railGot={};
@@ -157,7 +167,7 @@ function drawRail(){
       let at,a,b;
       if(r.key){
         const t=trackLines[r.key],end=t.d[t.n-1],half=(n-1)/2*gap*WORLD,mid=Math.max(half,Math.min(end-half,r.d)),d=mid+r.way*((n-1)/2-i)*gap*WORLD,reach=l*.42*mpx*r.way;
-        at=lineAt(t,d);a=lineAt(t,d+reach);b=lineAt(t,d-reach);
+        at=along(t,d);a=along(t,d+reach);b=along(t,d-reach);
       }else{const g0=(r.bearing??90)*Math.PI/180,k=((n-1)/2-i)*gap;at=[r.x+Math.sin(g0)*k,r.y-Math.cos(g0)*k];a=[at[0]+Math.sin(g0),at[1]-Math.cos(g0)];b=at}
       cars.push({x:at[0]*s-o.x,y:at[1]*s-o.y,g:Math.atan2(a[1]-b[1],a[0]-b[0])});
     }
