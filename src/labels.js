@@ -41,7 +41,7 @@ let closedSigns=[]; // where the closed-street signs stand, filled in by closure
 function* riverNames({g,z,at,W,H,view,test,mark}){
   const px=2**z/121800,taken=[]; // screen points to a metre
   // the decks of the bridges on screen, as points every few pixels: a name would rather not be cut by one
-  const decks=[];if(labelsOn.streets&&z>=12)for(const b of GEO.BRIDGES){const q=b[1].map(c=>at(c[0],c[1]));
+  const decks=[];if(labelsOn.streets&&z>=12)for(const r of ROADS)if(r.kind===BRIDGE&&z>=roadFrom[r.rank])for(const l of r.lines){const q=l.pts.map(c=>at(c[0],c[1]));
     for(let i=1;i<q.length;i++){const[x,y]=q[i-1],dx=q[i][0]-x,dy=q[i][1]-y;if(Math.max(x,x+dx)<0||Math.min(x,x+dx)>W||Math.max(y,y+dy)<0||Math.min(y,y+dy)>H)continue;
       for(let d=0,n=Math.ceil(Math.hypot(dx,dy)/6)||1;d<=n;d++)decks.push([x+dx*d/n,y+dy*d/n])}}
   for(const[name,line]of GEO.RIVERS){
@@ -117,7 +117,7 @@ function* labelling(){
   const world=256*2**z,origin_=map.getPixelOrigin(),shift=map.layerPointToContainerPoint([0,0]),ox=shift.x-origin_.x+px,oy=shift.y-origin_.y+py;
   const at=(a,b)=>{const s=Math.sin(a*Math.PI/180);return[Math.round((b+180)/360*world)+ox,Math.round((.5-Math.log((1+s)/(1-s))/(4*Math.PI))*world)+oy]};
   drawnView={z,w:size.x,h:size.y,at:map.project(map.getCenter(),z)};
-  yield*drawDecor(W,H,dpr,at);yield;chart(W,H,at,z);baseInk.end(W,H,dpr,corner);yield;
+  yield*drawDecor(W,H,dpr,at);yield;chart(W,H,at,z,'line');baseInk.end(W,H,dpr,corner);yield;
   // occupancy grid: 1 = a Metro line runs here, 2 = taken
   const C=4,gw=Math.ceil(W/C),gh=Math.ceil(H/C),G=new Uint8Array(gw*gh);
   const mark=(x0,y0,x1,y1,v)=>{for(let y=Math.max(0,y0/C|0);y<=Math.min(gh-1,y1/C|0);y++)for(let x=Math.max(0,x0/C|0);x<=Math.min(gw-1,x1/C|0);x++)if(G[y*gw+x]<v)G[y*gw+x]=v};
@@ -229,7 +229,7 @@ function* labelling(){
   for(const c of closures)if(c.name)beside(c.name,...c.p,c.size/2+3,12*big$,T.sight.color,26,T.ribbon);
   if(labelsOn.streets&&z>=11){
     const fs=(z>=14?14:11.5)*big$,cx=W/2,cy=H/2;lx.font=T.street.font(fs);
-    const roads=GEO.ROADS.filter(r=>T.showRoad(r,z));
+    const roads=STREETS.filter(r=>T.showRoad(r,z)).sort((a,b)=>a.rank-b.rank).map(r=>[r.name,r.rank?0:1,r.lines]);
     for(const[n,hw,ls]of[...roads.filter(r=>r[1]),...roads.filter(r=>!r[1])]){
       const w=lx.measureText(n).width+4,spots=[];
       for(const l of ls){

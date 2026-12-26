@@ -10,6 +10,87 @@ function poolRing(){return [[38.88964,-77.04115],[38.88952,-77.04824],[38.88908,
 // Water is stored as steps in hundred-thousandths of a degree.
 const unpackWater=r=>{let y=0,x=0;const o=[];for(let i=0;i<r.length;i+=2)o.push([(y+=r[i])/1e5,(x+=r[i+1])/1e5]);return o};
 GEO.WATER=GEO.WATER.map(unpackWater);GEO.STREAMS=GEO.STREAMS.map(unpackWater);
+// ── Streets, bridges and tunnels (data: tools/network.py) ──
+// Each carriageway is stored where it really runs, as steps packed into text. ROADS keeps the pieces to draw;
+// STREETS joins them back up by name for the lettering.
+const unpackLine=(t,q)=>{const o=[];let i=0,y=0,x=0;const step=()=>{let v=0,s=0,c;do{c=t.charCodeAt(i++)-63;v|=(c&31)<<s;s+=5}while(c>=32);return v&1?~(v>>1):v>>1};
+  while(i<t.length){y+=step();x+=step();o.push([39+y*q,-77+x*q])}return o};
+const span=r=>{let a=90,b=180,c=-90,d=-180;for(const[y,x]of r){a=Math.min(a,y);c=Math.max(c,y);b=Math.min(b,x);d=Math.max(d,x)}return[a,b,c,d]};
+const GROUND=0,OVERPASS=1,BRIDGE=2,TUNNEL=3;
+const ROADS=GEO.NET.net.map(([rank,name,kind,level,one,ls])=>({rank,name,kind,level,one,lines:ls.map(t=>{const pts=unpackLine(t,GEO.NET.q);return{pts,box:span(pts)}})}));
+// 0 freeways and parkways, 1 the grand avenues, 2 main roads, 3 other through streets, 4 freeway ramps, 5 other ramps
+const roadFrom=[0,11.5,11.5,13.5,13.5,13.5];
+const STREETS=(()=>{const by={};for(const r of ROADS)if(r.name&&r.kind!==TUNNEL)(by[r.name+(r.rank?'|':'|0')]??={name:r.name,rank:r.rank,lines:[]}).lines.push(...r.lines.map(l=>l.pts)),by[r.name+(r.rank?'|':'|0')].rank=Math.min(r.rank,by[r.name+(r.rank?'|':'|0')].rank);
+  const id=p=>p[0].toFixed(5)+','+p[1].toFixed(5);
+  for(const s of Object.values(by)){ // a street cut at its bridges is one street to letter
+    const heads=new Map(),left=new Set(s.lines),out=[];for(const l of left){const k=id(l[0]);heads.has(k)||heads.set(k,[]);heads.get(k).push(l)}
+    const tails=new Set(s.lines.map(l=>id(l.at(-1))));
+    const run=l=>{left.delete(l);const q=[...l];for(let n;n=heads.get(id(q.at(-1)))?.find(m=>left.has(m));){left.delete(n);q.push(...n.slice(1))}out.push(q)};
+    for(const l of s.lines)if(left.has(l)&&!tails.has(id(l[0])))run(l);
+    for(const l of s.lines)if(left.has(l))run(l);
+    s.lines=out}
+  return Object.values(by)})();
+// how wide a carriageway is on screen: its real width up close, and never too thin to follow further out
+const REAL=[[17,11.5],[17,11],[14,10],[10.5,8.5],[6.5,6.5],[6.5,6.5]];
+const roadWide=(rank,one,z,slim)=>{const at=[[9,.9],[11,1.5],[12,2],[13,2.9],[14,4.6],[15,6.4],[16,8.4],[17,10],[19,12]];let i=1;while(i<at.length-1&&at[i][0]<z)i++;
+  const[a,b]=[at[i-1],at[i]],f=Math.max(0,Math.min(1,(z-a[0])/(b[0]-a[0])));
+  return Math.max((a[1]+(b[1]-a[1])*f)*[1,.86,.68,.52,.46,.44][rank]*slim,REAL[rank][one]*2**z/121800)};
+/* draws the network with pen g. look: {slim, from, fill(rank), edge:{color,alpha,w}, deck:{color,alpha,w}, dash:{color,alpha}}
+   Tunnels are a call of their own, since pools and rivers lie over them. */
+function* drawRoads(g,z,at,W,H,look,tunnels){
+  const shown=ROADS.filter(r=>z>=roadFrom[r.rank]&&(r.kind===TUNNEL)===tunnels);
+  const inView=b=>{const p=at(b[2],b[1]),q=at(b[0],b[3]);return q[0]>-20&&p[0]<W+20&&q[1]>-20&&p[1]<H+20};
+  const batches=new Map(); // pieces that are drawn alike go in one path
+  let count=0;
+  for(const r of shown){
+    if((count+=r.lines.length)>1500){count=0;yield} // a wide view is many streets: let the page breathe
+    const key=[r.kind===GROUND?Math.min(0,r.level):r.level,r.rank,r.one,r.kind].join();
+    let b=batches.get(key);if(!b)batches.set(key,b={level:r.kind===GROUND?Math.min(0,r.level):r.level,rank:r.rank,kind:r.kind,wide:roadWide(r.rank,r.one,z,look.slim),t:new Trace()});
+    for(const l of r.lines){if(!inView(l.box))continue;
+      let px=1e9,py=1e9;l.pts.forEach((c,i)=>{const p=at(c[0],c[1]);if(!i)b.t.moveTo(...p);else if(i===l.pts.length-1||Math.abs(p[0]-px)+Math.abs(p[1]-py)>1.2)b.t.lineTo(...p);else return;px=p[0];py=p[1]})}
+  }
+  const all=[...batches.values()].filter(b=>b.t.lines.length).sort((a,b)=>b.rank-a.rank);
+  const ink=(b,color,w,alpha=1)=>{g.strokeStyle=color;g.lineWidth=w;g.globalAlpha=alpha;g.stroke(b.t);g.globalAlpha=1};
+  g.lineJoin='round';
+  if(tunnels){g.lineCap='butt';for(const b of all){if(b.rank>3)continue; // ramps underground would only be clutter
+    g.setLineDash([b.wide*.9+2,b.wide*.7+2]);ink(b,look.dash.color,b.wide*.8,look.dash.alpha)}g.setLineDash([]);g.lineCap='round';return}
+  g.lineCap='round';
+  const under=all.filter(b=>b.kind===GROUND&&b.level<0),ground=all.filter(b=>b.kind===GROUND&&!b.level),over=all.filter(b=>b.kind!==GROUND);
+  if(look.edge)for(const b of under)ink(b,look.edge.color,b.wide+look.edge.w,look.edge.alpha);
+  for(const b of under)ink(b,look.fill(b.rank),b.wide);
+  if(look.edge)for(const b of ground)ink(b,look.edge.color,b.wide+look.edge.w,look.edge.alpha);
+  for(const b of over)ink(b,look.fill(b.rank),b.wide); // under the decks, so that no joint shows
+  for(const b of ground)ink(b,look.fill(b.rank),b.wide);
+  g.lineCap='butt';
+  for(const level of[...new Set(over.map(b=>b.level))].sort((a,b)=>a-b)){const here=over.filter(b=>b.level===level);
+    for(const b of here){const e=b.kind===BRIDGE?look.deck:look.edge||look.lift;if(e)ink(b,e.color,b.wide+e.w,e.alpha)}
+    for(const b of here)ink(b,look.fill(b.rank),b.wide)}
+  g.lineCap='round';
+}
+// ── Metro's own bridges: a dark deck on piers, following the lines exactly as they are drawn ──
+const METRO=GEO.NET.metro.map(t=>unpackLine(t,GEO.NET.q));
+const decksOf=p=>p.decks??=(()=>{ // where along a line its bridges are
+  const at=c=>{let best=[1e9,0];for(let i=1;i<p.pts.length;i++){const a=p.pts[i-1],b=p.pts[i],kx=Math.cos(38.9*Math.PI/180),dx=(b[1]-a[1])*kx,dy=b[0]-a[0],u=(c[1]-a[1])*kx,v=c[0]-a[0],f=Math.max(0,Math.min(1,(u*dx+v*dy)/(dx*dx+dy*dy||1))),o=Math.hypot(u-dx*f,v-dy*f)*111320;
+      if(o<best[0])best=[o,p.dist[i-1]+(p.dist[i]-p.dist[i-1])*f]}return best};
+  const spans=METRO.map(m=>[at(m[0]),at(m.at(-1)),at(m[m.length>>1])]).filter(e=>e.every(q=>q[0]<60)).map(([a,b])=>[Math.min(a[1],b[1]),Math.max(a[1],b[1])]).filter(s=>s[1]-s[0]>50).sort((a,b)=>a[0]-b[0]),out=[];
+  for(const s of spans)out.length&&s[0]-out.at(-1)[1]<450?out.at(-1)[1]=Math.max(out.at(-1)[1],s[1]):out.push(s);
+  return out})();
+function drawMetroDecks(g,z,at,W,H,color){
+  if(z<12)return;
+  const wide=T.stroke[0].weight*(z>=14?1.55:1)+(z>=14?7:4),px=2**z/121800,runs=[];
+  for(const p of PATHS){if(!visible[p.line])continue;
+    for(const[a,b]of decksOf(p)){const n=Math.max(2,Math.ceil((b-a)*px/5)),q=[];for(let i=0;i<=n;i++)q.push(at(...placeOn(p,a+(b-a)*i/n)));
+      if(q.some(c=>c[0]>-40&&c[1]>-40&&c[0]<W+40&&c[1]<H+40))runs.push({q,m:b-a})}}
+  if(!runs.length)return;
+  const deck=new Trace(),piers=new Trace();
+  for(const{q,m}of runs){q.forEach((c,i)=>i?deck.lineTo(...c):deck.moveTo(...c));
+    if(z<13.5)continue;
+    const n=Math.max(2,Math.round(m*px/46)),arm=wide/2+(z>=15?5.5:4);
+    for(let k=0;k<n;k++){const i=Math.max(1,Math.min(q.length-2,Math.round((k+.5)/n*(q.length-1)))),dx=q[i+1][0]-q[i-1][0],dy=q[i+1][1]-q[i-1][1],l=Math.hypot(dx,dy)||1;
+      piers.moveTo(q[i][0]-dy/l*arm,q[i][1]+dx/l*arm);piers.lineTo(q[i][0]+dy/l*arm,q[i][1]-dx/l*arm)}}
+  g.lineJoin='round';g.lineCap='butt';g.strokeStyle=color;
+  g.lineWidth=z>=15?7:5;g.stroke(piers);g.lineWidth=wide;g.stroke(deck);g.lineCap='round';
+}
 // ── Reagan National, drawn like an airfield on a street map (data: tools/airport.py) ──
 const AIR=(()=>{const a=GEO.AIR,all=k=>a[k].map(unpackWater);return{field:unpackWater(a.field),aprons:all('aprons'),taxi:all('taxi'),buildings:all('buildings'),
   runways:a.runways.map(([one,two,r])=>({one,two,ends:unpackWater(r)})),gates:a.gates,names:a.names}})();
@@ -98,7 +179,6 @@ function blackBase(){
 // These are inked in the worker with everything else in the background: as map layers of their own they
 // were redrawn on the page at every zoom, which held it still for up to two seconds.
 function styleRoads(){} // drawn afresh with the rest each time
-const roadSets=[r=>r[1],r=>!r[1]&&GRAND.test(r[0]),r=>!r[1]&&!GRAND.test(r[0])&&MALL.test(r[0]),r=>!r[1]&&!GRAND.test(r[0])&&!MALL.test(r[0])].map((f,i)=>({least:[0,12,14,16][i],lines:GEO.ROADS.filter(f).flatMap(r=>r[2])}));
 function* ground(g,z,W,H,at){
   const trace=(rings,shut)=>{const t=new Trace();for(const r of rings){const q=r.map(c=>at(...c));let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const p of q){a=Math.min(a,p[0]);b=Math.min(b,p[1]);c=Math.max(c,p[0]);d=Math.max(d,p[1])}
     if(c<-20||d<-20||a>W+20||b>H+20)continue;q.forEach((p,i)=>i?t.lineTo(...p):t.moveTo(...p));if(shut)t.lineTo(...q[0])}return t};
@@ -106,16 +186,13 @@ function* ground(g,z,W,H,at){
   g.lineJoin=g.lineCap='round';
   if(MOD.dcFill)fill([dcLine()],MOD.dcFill);
   fill(GEO.PARKS.flat(),MOD.park,'evenodd');
-  const w=z<11?.6:z<12?.8:z<13?1:z<14?1.7:z<15?3.4:5;
-  if(labelsOn.streets&&z>=13){g.strokeStyle=MOD.road[0];g.lineWidth=w;g.setLineDash([w*1.2+2,w+3]);g.lineCap='butt';g.stroke(trace(GEO.TUNNELS));g.setLineDash([]);g.lineCap='round'}
+  chart(W,H,at,z,'land');
+  const look={slim:.8,fill:r=>r<3?MOD.road[0]:MOD.road[1],lift:{color:MOD.land,w:2,alpha:.8},deck:{color:MOD.deck,w:z<13?1.2:2.4,alpha:1},dash:{color:MOD.road[0],alpha:1}};
+  if(labelsOn.streets&&z>=13)yield*drawRoads(g,z,at,W,H,look,true);
   yield;fill(GEO.WATER,MOD.water,'evenodd');yield;
   if(z>=14)fill([poolRing()],MOD.water);
   if(z>=13){g.strokeStyle=MOD.water;g.lineWidth=z<14?1:z<15?1.6:z<16?2.5:4;g.stroke(trace(GEO.STREAMS))}
-  if(labelsOn.streets)roadSets.forEach(({least,lines},i)=>{if(z<least)return;g.strokeStyle=MOD.road[i];g.lineWidth=i?w:w*1.3;g.stroke(trace(lines))});
-  if(labelsOn.streets){g.lineCap='butt'; // bridges: a dark edge lifts the deck off the water
-    for(const hw of[0,1]){if(!hw&&z<12)continue;const t=trace(GEO.BRIDGES.filter(b=>b[0]===hw).map(b=>b[1])),d=hw?w*1.3:w;
-      g.strokeStyle=MOD.land;g.lineWidth=d+(z<13?1.2:2.4);g.stroke(t);g.strokeStyle=MOD.road[0];g.lineWidth=d;g.stroke(t)}
-    g.lineCap='round'}
+  if(labelsOn.streets){yield*drawRoads(g,z,at,W,H,look,false);chart(W,H,at,z,'roads')}
   yield;
 }
 const dc=map.createPane('decor').appendChild(document.createElement('canvas')),dx=inker(dc);
@@ -126,7 +203,8 @@ function* drawDecor(W,H,dpr,at){ // the airfield and the District line
   const s=NIGHT?{grass:'#10170d',apron:'#1c1c1c',edge:'#3a322c',lead:'#6d5a20',runway:'#3b3b3b',paint:'#cfc9c2',building:'#2e2823',wall:'#6b5a4d',text:'#d8cfc6',halo:'#000'}
     :{grass:'#1d4038',apron:'#2e3b58',edge:'#60709a',lead:'#b39a4c',runway:'#4d5976',paint:'#e8edf7',building:'#48577a',wall:'#93a2c6',text:'#fbf4e2',halo:'#121a2b'};
   if(z>=12){airPath(dx,at,[AIR.field],true);dx.globalAlpha=.5;dx.fillStyle=s.grass;dx.fill();dx.globalAlpha=1;drawAirfield(dx,z,at,{...s,font:'system-ui,sans-serif'})}
-  dx.strokeStyle=MOD.dc;dx.lineWidth=1.2;dx.setLineDash([2,6]);dx.lineCap='round';dx.beginPath();dcLine().forEach((c,i)=>{const p=at(...c);i?dx.lineTo(...p):dx.moveTo(...p)});dx.stroke();
+  dx.strokeStyle=MOD.dc;dx.lineWidth=1.2;dx.setLineDash([2,6]);dx.lineCap='round';dx.beginPath();dcLine().forEach((c,i)=>{const p=at(...c);i?dx.lineTo(...p):dx.moveTo(...p)});dx.stroke();dx.setLineDash([]);
+  drawMetroDecks(dx,z,at,W,H,MOD.pier);
 }
   return{dc,dx,styleRoads,drawDecor};
 }
@@ -179,15 +257,12 @@ function* drawDecor(W,H,dpr,at){
   yield;const blocks=path(BLOCKS,true),close=z>=14,sw=close?2.2:Math.max(.7,2.1*k);
   g.fillStyle=C.block;g.fill(blocks);yield;
   if(z>=12){airPath(g,at,[AIR.field],true);g.fillStyle=C.park;g.fill()}
-  const roads=labelsOn.streets?[0,1].map(big=>path(GEO.ROADS.filter(r=>(r[1]||GRAND.test(r[0])||close&&MALL.test(r[0])?1:0)===big&&(big||z>=12&&!close)).flatMap(r=>r[2]))):[],rw=close?6*k**.35:Math.max(1.1,2.6*k**.8);
   if(z>=12){g.strokeStyle=C.ink;g.lineWidth=sw+(close?.7:z>=13?1.1:.5);g.globalAlpha=close?T.outline*.3:z>=13?T.outline:T.outline/2;g.stroke(blocks);g.globalAlpha=1}
   if(z>=12){g.strokeStyle=C.street;g.lineWidth=sw;g.stroke(blocks)}
   g.fillStyle=C.park;g.fill(parks,'evenodd');g.strokeStyle=C.faint;g.lineWidth=.8;g.stroke(parks);
-  roads.forEach((r,i)=>{g.strokeStyle=C.ink;g.globalAlpha=C.road?.22:.7;g.lineWidth=rw*(i?1.25:.8)+1.1;g.stroke(r);g.globalAlpha=1});
-  g.strokeStyle=C.street;
-  roads.forEach((r,i)=>{g.strokeStyle=i&&C.road||C.street;g.lineWidth=rw*(i?1.25:.8);g.stroke(r)});
-  // tunnels: a broken line, drawn before the water so that pools and rivers lie over it
-  if(labelsOn.streets&&z>=13){const t=path(GEO.TUNNELS);g.lineCap='butt';g.setLineDash([rw+2,rw*.8+2]);g.strokeStyle=C.road||C.ink;g.globalAlpha=C.road?.6:.3;g.lineWidth=rw*.8;g.stroke(t);g.globalAlpha=1;g.setLineDash([]);g.lineCap='round'}
+  chart(W,H,at,z,'land');
+  const look={slim:1,fill:r=>r<2&&C.road||r===4&&C.ramp||C.street,edge:{color:C.ink,alpha:C.road?.3:.75,w:z<12?.8:1.2},deck:{color:C.ink,alpha:1,w:z<13?1.4:2.4},dash:{color:C.road||C.ink,alpha:C.road?.6:.3}};
+  if(labelsOn.streets&&z>=13)yield*drawRoads(g,z,at,W,H,look,true); // before the water, so that pools and rivers lie over them
   yield;
   // water, with engraver's lines echoing the shore
   g.fillStyle=C.water;g.fill(water,'evenodd');
@@ -197,12 +272,6 @@ function* drawDecor(W,H,dpr,at){
   for(let i=z>=12?4:2;i>0;i--){const o=i*(z>=14?5:3.6)+i*i*.5;g.strokeStyle=C.wave;g.globalAlpha=(1.05-i*.2)*T.waves;g.lineWidth=2*o+1;g.stroke(water);g.globalAlpha=1;g.strokeStyle=C.water;g.lineWidth=2*o-1;g.stroke(water)}
   g.restore();
   g.strokeStyle=C.ink;g.lineWidth=1.3;g.stroke(water);
-  if(labelsOn.streets){ // bridges go on after the water, inked on both sides
-    g.lineCap='butt';
-    for(const big of[0,1]){if(!big&&z<12)continue;const t=path(GEO.BRIDGES.filter(b=>+!!(b[0]||GRAND.test(b[2]))===big).map(b=>b[1])),d=rw*(big?1.25:.8);
-      g.strokeStyle=C.ink;g.lineWidth=d+(z<13?1.4:2.2);g.stroke(t);g.strokeStyle=big&&C.road||C.street;g.lineWidth=d;g.stroke(t)}
-    g.lineCap='round'}
-  drawAirfield(g,z,at,{apron:C.street,edge:C.ink,lead:C.faint,runway:C.ink,paint:C.cream,building:C.red,wall:C.ink,text:C.ink,halo:C.land,font:'Georgia,serif'});
   yield;
   if(z>=12){ // woods: little round trees, shaded on the right
     const s=z>=15?2.5:z>=14?1.8:z>=13?1:.7;
@@ -210,7 +279,11 @@ function* drawDecor(W,H,dpr,at){
       g.fillStyle=C.park;g.strokeStyle=C.tree;g.lineWidth=.9;g.beginPath();g.moveTo(x-r,y);g.arc(x,y-r*.5,r,Math.PI*.9,Math.PI*2.1);g.fill();g.stroke();
       g.beginPath();g.moveTo(x+r*.45,y-r*1.1);g.lineTo(x+r*.45,y-r*.1);g.moveTo(x+r*.05,y-r*.7);g.lineTo(x+r*.05,y);g.moveTo(x,y);g.lineTo(x,y+r*.6);g.stroke()}
   }
+  yield;if(labelsOn.streets){yield*drawRoads(g,z,at,W,H,look,false);chart(W,H,at,z,'roads')}
+  drawAirfield(g,z,at,{apron:C.street,edge:C.ink,lead:C.faint,runway:C.ink,paint:C.cream,building:C.red,wall:C.ink,text:C.ink,halo:C.land,font:'Georgia,serif'});
+  yield;
   g.strokeStyle=C.red;g.globalAlpha=.75;g.lineWidth=1.6;g.setLineDash([9,4,2,4]);g.stroke(path([LOOK==='survey'?DIAMOND:dcLine()],true));g.setLineDash([]);g.globalAlpha=1;
+  drawMetroDecks(g,z,at,W,H,C.pier||C.ink);
   g.fillStyle=g.createPattern(grain,'repeat');g.fillRect(0,0,W,H);
 }
   return{dc,dx,styleRoads,drawDecor,compassArt:({rose,atom,star:star8})[T.compass]};

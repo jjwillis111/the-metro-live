@@ -26,6 +26,8 @@ for r,x in zip(t,g):
         lines.append((name(r),x.intersection(METRO)))
 u=unary_union([p.buffer(2e-6) for p in polys]).buffer(-2e-6)
 u=unary_union([u.intersection(DC).simplify(2.5e-5),u.difference(DC).simplify(1.2e-4)]).buffer(1e-6).buffer(-1e-6).simplify(5e-6)
+# the two levels of detail don't quite meet along the box, which left a hairline across the Potomac: close it
+seam=DC.exterior.buffer(4e-4);u=unary_union([u,u.intersection(seam).buffer(1.5e-4,join_style='mitre').buffer(-1.5e-4,join_style='mitre').intersection(seam)])
 def pack(c):
     o=[];py=px=0
     for x,y in c:

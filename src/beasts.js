@@ -62,7 +62,9 @@ const WOODS='-374,-438 -385,-434 -382,-429 -394,-423 -425,-424 -451,-423 -452,-3
 // Beside the District the state line is the District's own line along the Potomac (the last three points
 // of dcLine close it across the land side)
 const STATELINE=[...pts('-987,535 -982,508 -955,484 -925,464 -904,418 -887,400 -851,390 -839,310 -831,200 -836,161 -827,123 -798,63 -770,38 -743,38 -720,-1 -695,-28 -667,-15 -630,-16 -599,-42 -622,-71 -632,-139 -659,-179 -669,-241 -648,-288 -625,-305 -568,-323 -526,-319 -482,-290 -454,-277 -440,-256 -407,-246 -381,-200 -365,-130 -349,-136 -315,-123 -291,-80 -274,-41'),...dcLine().slice(0,-3).reverse(),...pts('-46,-136 -32,-166 -33,-200 -17,-245 2,-256 27,-248 52,-306 62,-386 76,-462 108,-484 128,-525 149,-524 182,-506 196,-475 225,-458 281,-554 306,-566 303,-616 324,-675 318,-693 322,-708 316,-731 283,-753 256,-770 228,-782 172,-806 132,-828 343,-1158')];
-function chart(W,H,at,z){
+// Called three times: 'land' goes under the streets, 'roads' and then the state 'line' over them. The region is
+// coarser than the map's own data, so its water and roads are kept to the ground outside that.
+function chart(W,H,at,z,part){
  if(z>=13)return;
  if(!region){
   if(!loadingRegion){
@@ -76,11 +78,15 @@ function chart(W,H,at,z){
  const g=baseInk,modern=LOOK==='modern',survey=LOOK==='survey',road=LOOK==='fifties';
  const k=2**(z-11),fade=Math.min(1,13-z),[x,y]=at(39,-77);
  const ink=modern?'#80cdc9':C.ink,blue=modern?MOD.water:NIGHT?'#204559':survey?'#89aaa1':C.water;
+ const outside=()=>{const[a,b]=at(39.15,-77.55),[c,d]=at(38.70,-76.72),t=new Trace();
+  for(const[l,u,r,v]of[[-9999,-9999,9999+W,9999+H],[a,b,c,d]]){t.moveTo((l-x)/k,(u-y)/k);t.lineTo((r-x)/k,(u-y)/k);t.lineTo((r-x)/k,(v-y)/k);t.lineTo((l-x)/k,(v-y)/k);t.lineTo((l-x)/k,(u-y)/k)}g.clip(t,'evenodd')};
+ if(part!=='line'){
  g.save();g.setLineDash([]);g.lineJoin=g.lineCap='round';
  g.translate(x,y);g.scale(k,k);
  function stroke(p,color,width,a){
   g.strokeStyle=color;g.globalAlpha=a*fade;g.lineWidth=width/k;g.stroke(p);
  }
+ if(part==='land'){
  // Elevation contours, in alternating 25 metre bands.
  stroke(region.relief0,modern?'#447572':road?C.tree:ink,.75,modern?0:road?.32:.27);
  stroke(region.relief1,modern?'#457a79':road?C.tree:ink,.55,modern?0:.2);
@@ -112,6 +118,7 @@ function chart(W,H,at,z){
    }
   }
  }
+ outside();
  g.fillStyle=blue;g.globalAlpha=fade*(modern?1:.84);g.fill(region.water,'evenodd');
  stroke(region.water,modern?MOD.water:ink,1,.78);
  if(!modern){
@@ -119,13 +126,14 @@ function chart(W,H,at,z){
   for(const w of [5,10,16])stroke(region.water,C.cream,w,.14);
   g.restore();
  }
- if(labelsOn.streets){
+ }else if(labelsOn.streets){
+  outside();
   stroke(region.roads0,modern?MOD.hw0:ink,road?1.8:.85,modern?1:.43);
   if(road)stroke(region.roads0,C.street,1.1,.96);
   stroke(region.roads1,modern?MOD.land:ink,road?3:1.7,.74);
   stroke(region.roads1,modern?MOD.hw1:road?C.red:C.street,road?1.85:modern?1.6:.88,.91);
  }
- g.restore();
+ g.restore();return}
  g.save();g.beginPath();STATELINE.forEach(p=>g.lineTo(...at(...p)));
  g.strokeStyle=modern?MOD.dc:NIGHT?C.soft:C.ink;g.globalAlpha=(modern?.75:.7)*fade;g.lineWidth=1.6;g.setLineDash([10,4,2,4]);g.stroke();g.restore();
 }
