@@ -1088,9 +1088,11 @@ body.finding .alert-chip,body.panel-open .alert-chip,body.sheet-open .alert-chip
 .road-chip{max-width:min(290px,calc(100vw - 150px - var(--edge)));}
 /* data credits: small, centred along the bottom, inside each map's frame, with the sign and buttons above them */
 :root{--foot:3px;}html.pictorial{--foot:15px;}html.fifties{--foot:18px;}
-html .leaflet-control-attribution.leaflet-control-attribution{position:fixed;left:var(--edge);right:var(--edge);bottom:var(--foot);width:fit-content;max-width:min(760px,calc(100% - 2*var(--edge)))!important;margin:0 auto!important;padding:1px 6px;text-align:center;font-size:8.5px!important;line-height:1.25;border-radius:4px;}
+html .leaflet-control-attribution.leaflet-control-attribution{position:fixed;left:var(--edge);right:var(--edge);bottom:var(--foot);width:fit-content;max-width:calc(100% - 2*var(--edge))!important;margin:0 auto!important;padding:1px 6px;text-align:center;font-size:8.5px!important;line-height:1.25;border-radius:4px;}
 .leaflet-bottom.leaflet-right{padding-bottom:calc(var(--foot) + 20px);}
-@media(max-width:760px){html .title-block.title-block.title-block{bottom:calc(var(--foot) + 30px);}.leaflet-bottom.leaflet-right{padding-bottom:calc(var(--foot) + 26px);}}
+@media(max-width:760px){html .title-block.title-block.title-block{bottom:calc(var(--foot) + 42px);}.leaflet-bottom.leaflet-right{padding-bottom:calc(var(--foot) + 26px);}}
+@media(min-width:900px){html .leaflet-control-attribution.leaflet-control-attribution{white-space:nowrap;}}
+@media(min-width:761px){html:not(.fifties) .title-block.title-block.title-block{bottom:calc(var(--foot) + 26px);}}
 
 /* tap cards: small, with the labels in one column and the answers lined up beside them */
 html .leaflet-popup-content{font-size:calc(13px*var(--fs));line-height:1.35;margin:10px 12px!important;min-width:196px;}
