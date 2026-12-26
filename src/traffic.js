@@ -44,7 +44,7 @@ if(TOMTOM){
     const g=canvas.getContext('2d'),dpr=canvas.width/512,wide=(z<=12?1.6:z<=14?2.2:3.2)*dpr;
     g.clearRect(0,0,canvas.width,canvas.height);g.lineCap=g.lineJoin='round';
     for(let k=0;k<4;k++){ // the worst last, on top
-      g.strokeStyle=INK[k];g.lineWidth=wide*(1+k*.12);g.globalAlpha=k?1:.75; // clear roads sit backg.beginPath();
+      g.strokeStyle=INK[k];g.lineWidth=wide*(1+k*.12);g.globalAlpha=k?1:.75;g.beginPath(); // clear roads sit back
       for(const l of lines){if(l.shut||grade(l.level)!==k)continue;const s=canvas.width/l.extent; // closed streets have their own marks
         for(const p of l.paths)p.forEach(([x,y],i)=>i?g.lineTo(x*s,y*s):g.moveTo(x*s,y*s))}
       g.stroke();
