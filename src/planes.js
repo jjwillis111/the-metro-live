@@ -86,17 +86,20 @@ function findRoute(p){
 // took off from, and draws the path when a plane is tapped. Without it, the path is what has been seen here.
 let trackOff=false;
 async function fetchTrack(p){
-  if(trackOff||Date.now()-(p.trackAt||0)<60000)return;p.trackAt=Date.now();p.asked=true;
+  if(trackOff){p.traced=true;return}if(Date.now()-(p.trackAt||0)<60000)return;p.trackAt=Date.now();p.asked=true;
   try{
     const r=await fetch(RELAY+'track?hex='+encodeURIComponent(p.a.hex),{signal:AbortSignal.timeout(9000)});
-    if(!r.ok){trackOff=r.status===503||r.status===403;return}
-    const j=await r.json();if(!Array.isArray(j.points)){trackOff=true;return} // a relay without this route
+    if(!r.ok){trackOff=r.status===503||r.status===403;traced(p);return}
+    const j=await r.json();if(!Array.isArray(j.points)){trackOff=true;traced(p);return} // a relay without this route
     p.track=j.points;
     const first=j.points[0]; // a track that begins on the ground or just above it began at an airport
     if(first&&(first[3]==='ground'||first[3]<4000))p.origin=[first[1],first[2]];
-    if(planes.get(p.a.hex)===p){setRoute(p);if(p.marker.isPopupOpen()){p.marker.getPopup().update();drawPath()}}
+    if(planes.get(p.a.hex)===p)setRoute(p);
   }catch{}
+  traced(p);
 }
+// the recorded track has answered, one way or the other: now the path can be drawn once, in its right shape
+function traced(p){p.traced=true;if(planes.get(p.a.hex)===p&&p.marker.isPopupOpen()){p.marker.getPopup().update();drawPath()}}
 // one unconfirmed flight every few seconds, so the free feed's limit is never near
 setInterval(()=>{if(!planesOn||document.hidden)return;const p=[...planes.values()].find(p=>!p.asked&&p.stops);if(p)fetchTrack(p)},5000);
 map.createPane('flown').style.zIndex=640;
@@ -107,6 +110,7 @@ function pathOf(p){
 }
 function drawPath(){
   if(!flownOf||!planes.has(flownOf.a.hex))return clearPath();
+  if(!flownOf.traced)return; // nothing until then, rather than a guess that jumps
   const line=[...pathOf(flownOf),planeAt(flownOf)];
   if(!flown)flown=[L.polyline(line,{pane:'flown',weight:6,color:NIGHT||LOOK==='modern'?'#000':'#fff',opacity:.7,interactive:false}),L.polyline(line,{pane:'flown',weight:2.5,color:NIGHT||LOOK==='modern'?'#ffd479':'#8a1f5c',interactive:false})].map(l=>l.addTo(map));
   else flown.forEach(l=>l.setLatLngs(line));
@@ -123,7 +127,7 @@ function planeHtml(p){
   const a=p.a;
   const row=(k,v)=>`<div class="popup-row"><span>${k}</span><span>${esc(String(v))}</span></div>`,climb=a.baro_rate>200?', Climbing':a.baro_rate<-200?', Descending':'';
   return`<div class="popup-title">${esc((a.flight||'').trim()||a.r||'Aircraft')}</div>`+(p.route?.either?row('Route',`${p.route.either[0].name} and ${p.route.either[1].name}, Direction Unknown`):p.route?row('From',p.route.from.name)+row('To',p.route.to.name):p.route===null?row('Route','Not in the Free List'):'')+(a.desc||a.t?row('Aircraft',a.desc||a.t):'')+(a.r?row('Tail Number',a.r):'')+
-    (grounded(a)?row('Altitude','On the Ground'):'')+(Number.isFinite(a.alt_baro)?row('Altitude',a.alt_baro.toLocaleString()+' ft'+climb):'')+(a.gs?row('Speed',Math.round(a.gs*1.15078)+' mph'):'')+(pathOf(p).length>1?row('Path',p.track?.length?'This Flight So Far':'Since You Opened the Site'):'')+
+    (grounded(a)?row('Altitude','On the Ground'):'')+(Number.isFinite(a.alt_baro)?row('Altitude',a.alt_baro.toLocaleString()+' ft'+climb):'')+(a.gs?row('Speed',Math.round(a.gs*1.15078)+' mph'):'')+(!p.traced?row('Path','Loading'):pathOf(p).length>1?row('Path',p.track?.length?'This Flight So Far':'Since You Opened the Site'):'')+
     // private and charter flights file plans that only the trackers publish
     (p.route===null&&(a.flight||a.r)?`<a class="popup-link" href="https://www.flightaware.com/live/flight/${encodeURIComponent((a.flight||a.r).trim())}" target="_blank" rel="noopener">Look It Up on FlightAware ›</a>`:'');
 }

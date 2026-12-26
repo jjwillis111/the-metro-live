@@ -43,13 +43,13 @@ window.drawRegionData=data=>{
  for(const [key,lines] of Object.entries(data)){
   const path=new Path2D();
   for(const line of lines){
-   let lat=0,lng=0;
+   let lat=0,lng=0,first;
    for(let i=0;i<line.length;i+=2){
     lat+=line[i];lng+=line[i+1];
     const p=map.project([39+lat/10000,-77+lng/10000],11).subtract(origin);
-    if(i)path.lineTo(p.x,p.y);else path.moveTo(p.x,p.y);
+    if(i)path.lineTo(p.x,p.y);else path.moveTo((first=p).x,p.y);
    }
-   if(key==='water')path.closePath();
+   if(key==='water'&&first)path.lineTo(first.x,first.y); // not closePath: see paperBase
   }
   region[key]=path;
  }
@@ -186,7 +186,7 @@ function dryLand(at,z,r,test){
   const m=sheet.getContext('2d',{willReadFrequently:true});m.setTransform(.5,0,0,.5,MW/2,MH/2);
   m.fill(region.water,'evenodd');
   const dc=new Path2D();
-  for(const ring of GEO.WATER){ring.forEach((c,i)=>{const q=map.project(c,11).subtract(o);i?dc.lineTo(q.x,q.y):dc.moveTo(q.x,q.y)});dc.closePath()}
+  for(const ring of GEO.WATER){let first;ring.forEach((c,i)=>{const q=map.project(c,11).subtract(o);i?dc.lineTo(q.x,q.y):dc.moveTo((first=q).x,q.y)});if(first)dc.lineTo(first.x,first.y)}
   m.fill(dc,'evenodd');
   const px=m.getImageData(0,0,MW,MH).data;waterMask=new Uint8Array(MW*MH);
   for(let i=0;i<waterMask.length;i++)waterMask[i]=px[i*4+3]>40?1:0;
