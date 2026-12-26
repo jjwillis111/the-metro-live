@@ -41,7 +41,7 @@ window.drawRegionData=data=>{
  const origin=map.project([39,-77],11);
  region={};
  for(const [key,lines] of Object.entries(data)){
-  const path=new Path2D();
+  const path=new Trace();
   for(const line of lines){
    let lat=0,lng=0,first;
    for(let i=0;i<line.length;i+=2){
@@ -73,7 +73,7 @@ function chart(W,H,at,z){
   }
   return;
  }
- const g=dc.getContext('2d'),modern=LOOK==='modern',survey=LOOK==='survey',road=LOOK==='fifties';
+ const g=baseInk,modern=LOOK==='modern',survey=LOOK==='survey',road=LOOK==='fifties';
  const k=2**(z-11),fade=Math.min(1,13-z),[x,y]=at(39,-77);
  const ink=modern?'#80cdc9':C.ink,blue=modern?MOD.water:NIGHT?'#204559':survey?'#89aaa1':C.water;
  g.save();g.setLineDash([]);g.lineJoin=g.lineCap='round';
@@ -184,7 +184,7 @@ function dryLand(at,z,r,test){
  if(!waterMask){ // both shorelines painted once into a small black and white grid, so each look-up is instant
   const o=map.project([39,-77],11),sheet=document.createElement('canvas');sheet.width=MW;sheet.height=MH;
   const m=sheet.getContext('2d',{willReadFrequently:true});m.setTransform(.5,0,0,.5,MW/2,MH/2);
-  m.fill(region.water,'evenodd');
+  m.fill(region.water.real(),'evenodd');
   const dc=new Path2D();
   for(const ring of GEO.WATER){let first;ring.forEach((c,i)=>{const q=map.project(c,11).subtract(o);i?dc.lineTo(q.x,q.y):dc.moveTo((first=q).x,q.y)});if(first)dc.lineTo(first.x,first.y)}
   m.fill(dc,'evenodd');

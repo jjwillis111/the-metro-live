@@ -2170,7 +2170,7 @@ function drawTrains(){
     if(shown.some(q=>Math.abs(q[0]-x)<24&&Math.abs(q[1]-y)<h+1))continue;shown.push([x,y]);
     tx.beginPath();tx.roundRect(x-11,y-h/2,22,h,h/2);tx.fillStyle=LINES[l].line;tx.fill();tx.strokeStyle='rgba(10,6,4,.75)';tx.lineWidth=1.2;tx.stroke();tx.fillStyle=inkOn(LINES[l].line);tx.fillText(l,x,y+.5)}
 }
-map.on('zoomstart',()=>{tcv.style.opacity=0;bcv.style.opacity=0;lc.style.opacity=0;dc.style.opacity=0});
+map.on('zoomstart',()=>{tcv.style.opacity=0;bcv.style.opacity=0;lc.style.opacity=0});
 
 // ── Close-up landmark drawings, in a 100 by 100 box standing on y = 94, painted back to front ──
 const box=(x,y,w,h)=>`M${x} ${y}h${w}v${h}h${-w}Z`;
@@ -2439,6 +2439,67 @@ function drawAirfield(g,z,at,s){ // widths are the real ones in metres, turned i
     for(const[y,x,n]of AIR.names){const p=at(y,x);text(n,p[0]+(z<16?36:0),p[1],z>=16?14:11)}} // clear of the rails beside them
   g.restore();
 }
+// ── The background is inked off to one side ──
+// The background is thousands of lines, and drawing them on the page held it still for about a second at
+// every zoom. So the strokes are only noted down here, a worker draws them on a canvas of its own, on the
+// processor, and hands back the finished picture. Until then the last picture stays up, stretched to fit.
+class Trace{ // a path as plain numbers, one list for each unbroken line
+  lines=[];
+  moveTo(x,y){this.lines.push([x,y])}
+  lineTo(x,y){this.lines.at(-1)?.push(x,y)}
+  real(){const p=new Path2D();for(const l of this.lines){p.moveTo(l[0],l[1]);for(let i=2;i<l.length;i+=2)p.lineTo(l[i],l[i+1])}return p}
+}
+// plays the noted strokes back onto a real canvas; also runs inside the worker, so it must stand alone
+function replay(g,job,grain){
+  const made=job.paths.map(lines=>{const p=new Path2D();for(const l of lines){p.moveTo(l[0],l[1]);for(let i=2;i<l.length;i+=2)p.lineTo(l[i],l[i+1])}return p});
+  let paper;
+  for(const[name,...a]of job.ops){
+    if(name==='='){g[a[0]]=a[1]?.grain?(paper??=g.createPattern(grain,a[1].grain)):a[1];continue}
+    g[name](...a.map(v=>v?.path===undefined?v:made[v.path]));
+  }
+}
+function inker(canvas){
+  let ops=[],paths=[],seen=new Map(),busy=false,next=null,drawn=null,worker=null,grain=null;
+  const pen={};
+  for(const n of'save restore scale translate rotate setTransform beginPath closePath moveTo lineTo arc rect fill stroke clip fillRect strokeRect fillText strokeText setLineDash'.split(' '))
+    pen[n]=(...a)=>{ops.push([n,...a.map(v=>{if(!(v instanceof Trace))return v;if(!seen.has(v))seen.set(v,paths.push(v.lines)-1);return{path:seen.get(v)}})])};
+  for(const n of'fillStyle strokeStyle lineWidth lineJoin lineCap globalAlpha font textAlign textBaseline letterSpacing'.split(' '))
+    Object.defineProperty(pen,n,{set:v=>{ops.push(['=',n,v])}});
+  pen.createPattern=(image,repeat)=>{grain=image;return{grain:repeat}};
+  pen.begin=()=>{ops=[];paths=[];seen=new Map()};
+  // where the picture on screen belongs, at whatever zoom the map is now
+  const spot=()=>map.latLngToLayerPoint(drawn.nw);
+  const place=()=>{if(drawn)L.DomUtil.setTransform(canvas,spot().round(),map.getZoomScale(map.getZoom(),drawn.z))};
+  map.on('zoom viewreset',place);
+  map.on('zoomanim',e=>{if(drawn)L.DomUtil.setTransform(canvas,map._latLngToNewLayerPoint(drawn.nw,e.zoom,e.center),map.getZoomScale(e.zoom,drawn.z))});
+  canvas.classList.add('leaflet-zoom-animated');
+  const show=(picture,job)=>{
+    canvas.width=picture.width;canvas.height=picture.height;canvas.style.width=job.W+'px';canvas.style.height=job.H+'px';
+    canvas.getContext('2d').drawImage(picture,0,0);picture.close?.();drawn=job.at;place();canvas.dataset.inked=1;
+  };
+  const here=job=>{const c=document.createElement('canvas');c.width=job.W*job.dpr;c.height=job.H*job.dpr;replay(c.getContext('2d'),job,grain);show(c,job)};
+  const send=job=>{
+    if(!worker)return here(job);
+    busy=job;let skin=null;
+    if(grain&&!job.sentGrain)skin=grain.getContext('2d').getImageData(0,0,grain.width,grain.height);
+    worker.postMessage({W:job.W,H:job.H,dpr:job.dpr,ops:job.ops,paths:job.paths,skin});
+  };
+  try{
+    if(typeof OffscreenCanvas!=='function'||!window.createImageBitmap)throw 0;
+    const code=`${replay};let grain;onmessage=({data:job})=>{
+      if(job.skin){grain=new OffscreenCanvas(job.skin.width,job.skin.height);grain.getContext('2d').putImageData(job.skin,0,0)}
+      const c=new OffscreenCanvas(job.W*job.dpr,job.H*job.dpr),g=c.getContext('2d',{willReadFrequently:true});
+      replay(g,job,grain);const picture=c.transferToImageBitmap();postMessage(picture,[picture])}`;
+    worker=new Worker(URL.createObjectURL(new Blob([code],{type:'text/javascript'})));
+    worker.onmessage=e=>{const job=busy;busy=false;if(next){const n=next;next=null;send(n)}
+      if(job)show(e.data,job)};
+    worker.onerror=()=>{const job=next||busy;worker=null;busy=next=null;if(job)here(job)}; // draw on the page instead
+  }catch{worker=null}
+  // the strokes are all noted: draw them. Only the newest waits if the worker is still on the last one.
+  pen.end=(W,H,dpr,nw)=>{const job={W,H,dpr,ops,paths,at:{nw,z:map.getZoom()}};busy?next=job:send(job)};
+  return pen;
+}
+
 function blackBase(){
 // ── Base map: parks, water and large streets, drawn from data in this file ──
 const base=L.canvas({pane:'river',padding:.6});
@@ -2454,20 +2515,20 @@ function styleRoads(){
   z>=13?creeks.addTo(map):creeks.remove();creeks.setStyle({weight:z<14?1:z<15?1.6:z<16?2.5:4});
   roadSets.forEach(({least,layer},i)=>{labelsOn.streets&&z>=least?layer.addTo(map):layer.remove();layer.setStyle({weight:i?w:w*1.3})});
 }
-const dc=map.createPane('decor').appendChild(document.createElement('canvas')),dx=dc.getContext('2d');
+const dc=map.createPane('decor').appendChild(document.createElement('canvas')),dx=inker(dc);
 map.getPane('decor').style.cssText+='z-index:160;pointer-events:none';
 function drawDecor(W,H,dpr,at){ // the airfield and the District line
-  dc.width=W*dpr;dc.height=H*dpr;dc.style.width=W+'px';dc.style.height=H+'px';dx.setTransform(dpr,0,0,dpr,0,0);
+  dx.begin();dx.setTransform(dpr,0,0,dpr,0,0);
   const z=map.getZoom(),s=NIGHT?{grass:'#10170d',apron:'#1c1c1c',edge:'#3a322c',lead:'#6d5a20',runway:'#3b3b3b',paint:'#cfc9c2',building:'#2e2823',wall:'#6b5a4d',text:'#d8cfc6',halo:'#000'}
     :{grass:'#1d4038',apron:'#2e3b58',edge:'#60709a',lead:'#b39a4c',runway:'#4d5976',paint:'#e8edf7',building:'#48577a',wall:'#93a2c6',text:'#fbf4e2',halo:'#121a2b'};
   if(z>=12){airPath(dx,at,[AIR.field],true);dx.globalAlpha=.5;dx.fillStyle=s.grass;dx.fill();dx.globalAlpha=1;drawAirfield(dx,z,at,{...s,font:'system-ui,sans-serif'})}
   dx.strokeStyle=MOD.dc;dx.lineWidth=1.2;dx.setLineDash([2,6]);dx.lineCap='round';dx.beginPath();dcLine().forEach((c,i)=>{const p=at(...c);i?dx.lineTo(...p):dx.moveTo(...p)});dx.stroke();
 }
-  return{dc,styleRoads,drawDecor};
+  return{dc,dx,styleRoads,drawDecor};
 }
 function paperBase(){
 // ── Base map: paper, city blocks, woods and water, engraved on one canvas ──
-const dc=map.createPane('decor').appendChild(document.createElement('canvas')),dx=dc.getContext('2d');
+const dc=map.createPane('decor').appendChild(document.createElement('canvas')),dx=inker(dc);
 map.getPane('decor').style.cssText+='z-index:160;pointer-events:none';
 function styleRoads(){} // roads are part of the engraving
 const BLOCKS=GEO.BLOCKS.map(r=>{let y=0,x=0;const o=[];for(let i=0;i<r.length;i+=2)o.push([(y+=r[i])/1e5,(x+=r[i+1])/1e5]);return o});
@@ -2504,11 +2565,11 @@ function atom(g,x,y,r){ // a starburst, straight off a motel sign
   g.fillStyle=C.ink;g.textAlign='center';g.textBaseline='middle';g.font=`700 ${Math.max(11,r*.4)}px ${JOST}`;g.fillText('N',x,y-r*1.42);g.restore();
 }
 function drawDecor(W,H,dpr,at){
-  dc.width=W*dpr;dc.height=H*dpr;dc.style.width=W+'px';dc.style.height=H+'px';dx.setTransform(dpr,0,0,dpr,0,0);
+  dx.begin();dx.setTransform(dpr,0,0,dpr,0,0);
   const g=dx,z=map.getZoom(),k=2**(z-13);
   g.lineJoin=g.lineCap='round';g.fillStyle=C.land;g.fillRect(0,0,W,H);
   const near=q=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const p of q){a=Math.min(a,p[0]);b=Math.min(b,p[1]);c=Math.max(c,p[0]);d=Math.max(d,p[1])}return c>-20&&d>-20&&a<W+20&&b<H+20};
-  const path=(rings,shut)=>{const p=new Path2D();for(const r of rings){const q=r.map(c=>at(...c));if(!near(q))continue;q.forEach((c,i)=>i?p.lineTo(...c):p.moveTo(...c));if(shut)p.lineTo(...q[0])}return p};
+  const path=(rings,shut)=>{const p=new Trace();for(const r of rings){const q=r.map(c=>at(...c));if(!near(q))continue;q.forEach((c,i)=>i?p.lineTo(...c):p.moveTo(...c));if(shut)p.lineTo(...q[0])}return p};
   const parks=path(GEO.PARKS.flat(),true),water=path(z>=14?[...GEO.WATER,poolRing()]:GEO.WATER,true);
   // blocks first, then every street as an ink line with a paper line laid inside it
   const blocks=path(BLOCKS,true),close=z>=14,sw=close?2.2:Math.max(.7,2.1*k);
@@ -2539,9 +2600,9 @@ function drawDecor(W,H,dpr,at){
   g.strokeStyle=C.red;g.globalAlpha=.75;g.lineWidth=1.6;g.setLineDash([9,4,2,4]);g.stroke(path([LOOK==='survey'?DIAMOND:dcLine()],true));g.setLineDash([]);g.globalAlpha=1;
   g.fillStyle=g.createPattern(grain,'repeat');g.fillRect(0,0,W,H);
 }
-  return{dc,styleRoads,drawDecor,compassArt:({rose,atom,star:star8})[T.compass]};
+  return{dc,dx,styleRoads,drawDecor,compassArt:({rose,atom,star:star8})[T.compass]};
 }
-const{dc,styleRoads,drawDecor,compassArt}=(LOOK==='modern'?blackBase:paperBase)();
+const{dc,dx:baseInk,styleRoads,drawDecor,compassArt}=(LOOK==='modern'?blackBase:paperBase)();
 
 
 // ── Up close, landmarks grow and the best known grow most ──
@@ -2571,10 +2632,10 @@ function drawLabels(){
   if(!size.x)return;
   unionSize=0;
   lc.width=W*dpr;lc.height=H*dpr;lc.style.width=W+'px';lc.style.height=H+'px';
-  const o=map.containerPointToLayerPoint([-px,-py]);L.DomUtil.setPosition(lc,o);L.DomUtil.setPosition(dc,o);
+  const o=map.containerPointToLayerPoint([-px,-py]);L.DomUtil.setPosition(lc,o);
   lx.setTransform(dpr,0,0,dpr,0,0);lx.textBaseline='middle';lx.lineJoin='round';
   const at=(a,b)=>{const p=map.latLngToContainerPoint([a,b]);return[p.x+px,p.y+py]};
-  drawDecor(W,H,dpr,at);chart(W,H,at,z);
+  drawDecor(W,H,dpr,at);chart(W,H,at,z);baseInk.end(W,H,dpr,map.containerPointToLatLng([-px,-py]));
   // occupancy grid: 1 = a Metro line runs here, 2 = taken
   const C=4,gw=Math.ceil(W/C),gh=Math.ceil(H/C),G=new Uint8Array(gw*gh);
   const mark=(x0,y0,x1,y1,v)=>{for(let y=Math.max(0,y0/C|0);y<=Math.min(gh-1,y1/C|0);y++)for(let x=Math.max(0,x0/C|0);x<=Math.min(gw-1,x1/C|0);x++)if(G[y*gw+x]<v)G[y*gw+x]=v};
@@ -3028,7 +3089,7 @@ window.drawRegionData=data=>{
  const origin=map.project([39,-77],11);
  region={};
  for(const [key,lines] of Object.entries(data)){
-  const path=new Path2D();
+  const path=new Trace();
   for(const line of lines){
    let lat=0,lng=0,first;
    for(let i=0;i<line.length;i+=2){
@@ -3060,7 +3121,7 @@ function chart(W,H,at,z){
   }
   return;
  }
- const g=dc.getContext('2d'),modern=LOOK==='modern',survey=LOOK==='survey',road=LOOK==='fifties';
+ const g=baseInk,modern=LOOK==='modern',survey=LOOK==='survey',road=LOOK==='fifties';
  const k=2**(z-11),fade=Math.min(1,13-z),[x,y]=at(39,-77);
  const ink=modern?'#80cdc9':C.ink,blue=modern?MOD.water:NIGHT?'#204559':survey?'#89aaa1':C.water;
  g.save();g.setLineDash([]);g.lineJoin=g.lineCap='round';
@@ -3171,7 +3232,7 @@ function dryLand(at,z,r,test){
  if(!waterMask){ // both shorelines painted once into a small black and white grid, so each look-up is instant
   const o=map.project([39,-77],11),sheet=document.createElement('canvas');sheet.width=MW;sheet.height=MH;
   const m=sheet.getContext('2d',{willReadFrequently:true});m.setTransform(.5,0,0,.5,MW/2,MH/2);
-  m.fill(region.water,'evenodd');
+  m.fill(region.water.real(),'evenodd');
   const dc=new Path2D();
   for(const ring of GEO.WATER){let first;ring.forEach((c,i)=>{const q=map.project(c,11).subtract(o);i?dc.lineTo(q.x,q.y):dc.moveTo((first=q).x,q.y)});if(first)dc.lineTo(first.x,first.y)}
   m.fill(dc,'evenodd');
