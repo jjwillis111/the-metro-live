@@ -110,8 +110,7 @@ function doublesBack(a,b,c){
   return(b[0]-a[0])*(c[0]-b[0])+(b[1]-a[1])*k*(c[1]-b[1])*k<0&&metres(b,c)<3000;
 }
 function pathOf(p){
-  const upTo=p.lag>1?clockOf(p)/1000:Infinity; // not past where it is drawn
-  const track=(p.track||[]).filter(q=>q[0]<=upTo),seen=(p.trail||[]).filter(q=>q[0]<=upTo),last=track.at(-1),line=track.map(q=>[q[1],q[2]]);
+  const track=p.track||[],seen=p.trail||[],last=track.at(-1),line=track.map(q=>[q[1],q[2]]);
   // The two sources time their reports a little differently, so one "after" the track can lie back along it.
   for(const q of last?seen.filter(q=>q[0]>last[0]):seen)if(!doublesBack(line.at(-2),line.at(-1),[q[1],q[2]]))line.push([q[1],q[2]]);
   return line;
@@ -204,11 +203,10 @@ function planeHtml(p){
     (p.route===null&&(a.flight||a.r)?`<a class="popup-link" href="https://www.flightaware.com/live/flight/${encodeURIComponent((a.flight||a.r).trim())}" target="_blank" rel="noopener">Look It Up on FlightAware ›</a>`:'');
 }
 // ── Where each plane is drawn ──
-// In the air, a plane is carried forward from its last report to where it should be by now. That can't work at the
-// airport, where a plane brakes hard, turns off and stops: carried forward, it ran on past the turn and had to back
-// up. So near the ground a plane is drawn LAG seconds late, along the positions it really reported, and one coming
-// in to land drops back to that little by little.
-const LAG=14,KT=.514444,DEG=Math.PI/180;
+// A plane is carried forward from its last report to where it should be by now. At the airport, where planes brake
+// hard, turn off and stop, one that came down is slowed as they really slow, and the next report is reached by a curve
+// from where it is drawn, or waited for, so it never has to back up.
+const KT=.514444,DEG=Math.PI/180;
 // Which way it points. A plane that has landed goes on sending the runway's "track" for up to a minute while it taxis
 // off another way, so on the ground its own heading comes first.
 const wayOf=a=>grounded(a)?a.true_heading??a.track:a.track??a.true_heading;
@@ -242,8 +240,7 @@ function curveOf(A,B){
     return[[A.ll[0]+q[0]/111320,A.ll[1]+q[1]/(111320*Math.cos(A.ll[0]*DEG))],way];
   };
 }
-const clockOf=p=>Date.now()-p.lag*1000;
-function poseOf(p,t=clockOf(p)){ // where it is at that time, and which way it points
+function poseOf(p,t=Date.now()){ // where it is at that time, and which way it points
   const log=p.log,i=log.findLastIndex(q=>q.t<=t),q=log[Math.max(i,0)],next=i<0?null:log[i+1];
   if(next){next.from??=curveOf(q,next);return next.from(Math.min(1,(t-q.t)/(next.t-q.t)))}
   return[carryTo(q.ll,carried(q.a,(t-q.t)/1000),q.way),q.way];
@@ -252,7 +249,7 @@ const planeAt=p=>poseOf(p)[0];
 // Take in a report heard at time t. False if it is one already known, or older than what is known.
 function hear(p,a,t){
   const L=p.log?.at(-1),ll=[a.lat,a.lon],way=wayOf(a)??L?.way??0;
-  if(!L){p.log=[{t,raw:t,real:ll,ll,way,a}];p.lag=nearField(a)?LAG:0;return true}
+  if(!L){p.log=[{t,raw:t,real:ll,ll,way,a}];return true}
   const still=ll[0]===L.real[0]&&ll[1]===L.real[1],far=metres(L.real,ll),gap=(t-L.raw)/1000;
   if(gap<=0||gap<1.5&&!grounded(a)||still&&(!grounded(a)||a.gs===L.a.gs&&way===L.way&&grounded(L.a)))return false;
   if(a.gs>40&&grounded(a)===grounded(L.a)&&far<3000&&gap<20&&onward(L.real,ll,way)<0)return false; // the other feed running late
@@ -260,22 +257,22 @@ function hear(p,a,t){
   // slide straight across the grass and buildings, it fades out where it was and in where it is.
   const fast=Math.max(a.gs||0,L.a.gs||0)*KT;
   if((grounded(a)||grounded(L.a))&&gap>30&&far>60||far>1.6*fast*gap+150){
-    p.log=[{t,raw:t,real:ll,ll,way,a}];p.off=[0,0];if(nearField(a))p.lag=LAG;p.hop=true;return true;
+    p.log=[{t,raw:t,real:ll,ll,way,a}];p.off=[0,0];p.hop=true;return true;
   }
-  const now=clockOf(p),B={t,raw:t,real:ll,ll,way,a};
+  const now=Date.now(),B={t,raw:t,real:ll,ll,way,a};
   if(now>L.t&&grounded(a)){ // already past the last report: go on from where it is drawn (in the air, correct() eases the difference)
     const[at,w]=poseOf(p,now),spot=p.marker?.getLatLng(),here=spot?[spot.lat,spot.lng]:at,was=carried(L.a,(now-L.t)/1000)-carried(L.a,(now-L.t)/1000-.5);
     // it has slowed more than expected and hasn't come this far yet: wait for it
     if(onward(L.real,ll,way)>0&&onward(here,ll,way)<0)B.ll=here;
     p.log[p.log.length-1]={...L,t:now,ll:here,way:w,a:{...L.a,gs:was/.5/KT}};p.off=[0,0];
-    B.t=Math.max(t,now+1000+metres(here,B.ll)/Math.max(5,fast)*1000);
-  }else if(grounded(a))B.t=Math.max(t,L.t+1000);
+    B.t=Math.max(t,now+1000+metres(here,B.ll)/Math.max(5,fast)*800);
+  }else if(grounded(a))B.t=Math.max(t,L.t+1000+far/Math.max(5,fast)*800); // still catching up: no dash to make up the time
   p.log.push(B);if(p.log.length>12)p.log.shift();
   return true;
 }
 // the report that goes with where it is drawn, so its card, size and speed keep step with the picture
 function current(p){
-  const t=clockOf(p),q=p.log.findLast(q=>q.t<=t)||p.log[0];
+  const t=Date.now(),q=p.log.findLast(q=>q.t<=t)||p.log[0];
   if(p.a?.raw===q.raw)return false;p.a={...q.a,raw:q.raw};return true;
 }
 // Planes and boats move every frame: where the last report puts them by now, plus what was left over when that
@@ -301,8 +298,6 @@ function fly(p,dt){
     if(p.hop===true){p.hop=1;fade(p.marker.getElement(),0,()=>{p.hop=0;p.way=undefined;current(p);dress(p);fly(p,0);fade(p.marker.getElement(),1)})}
     return;
   }
-  // near the airport it drops back to LAG, flying a little slower; climbing away it makes that up again
-  p.lag=nearField(p.log.at(-1).a)?Math.min(LAG,p.lag+.15*dt):Math.max(0,p.lag-.25*dt);
   if(current(p)){dress(p);if(p.marker.isPopupOpen())p.marker.getPopup().update()}
   const[to,way]=poseOf(p);
   move(p,to,dt,(p.a.gs||0)*KT,grounded(p.a)?0:15);
@@ -357,10 +352,10 @@ function takePlanes(list,feeds){
     else if(was&&!p.hop){const[n,e]=north(was,planeAt(p));if(Math.hypot(n,e)>.5)correct(p,planeAt(p))}
     findRoute(p);
   }
-  // One missing from the list is gone, but at the airport the picture runs behind the news and the feeds come and go:
+  // One missing from the list is gone, but at the airport the feeds come and go:
   // let it finish what it was doing, and leave a parked one a while.
   for(const[k,p]of planes)if(!listed.has(k)){
-    const q=p.log.at(-1),stay=planesOn&&nearField(q.a)&&!list.some(a=>a.hex===k)&&(grounded(q.a)&&!(q.a.gs>30)?now-p.listed<(q.a.gs>2?20000:150000):clockOf(p)<q.t+8000);
+    const q=p.log.at(-1),stay=planesOn&&nearField(q.a)&&!list.some(a=>a.hex===k)&&(grounded(q.a)&&!(q.a.gs>30)?now-p.listed<(q.a.gs>2?20000:150000):now<q.t+8000);
     if(!stay)dropPlane(k,p);
   }
   if(flownOf)drawPath();
