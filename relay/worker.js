@@ -36,7 +36,9 @@ async function track(request, env, url, headers) {
   const hex = url.searchParams.get('hex') || '';
   if (!/^[0-9a-f]{6}$/.test(hex)) return new Response('{"error":"bad hex"}', { status: 400, headers });
   const day = t => new Date(t).toISOString().slice(0, 10);
+  if (flyUsed() >= 18) return new Response('{"error":"busy, live positions come first"}', { status: 429, headers });
   const get = async d => {
+    flySpent.push(Date.now());
     try {
       const r = await fetch(`https://api.flyitalyadsb.com/v2/history/${hex}/${d}`, { headers: { 'X-Api-Key': env.FLYITALY_KEY, 'user-agent': 'metro-planes-relay' }, signal: AbortSignal.timeout(7000), cf: { cacheTtlByStatus: { '200-299': 60, '404': 60 }, cacheEverything: true } });
       if (!r.ok) return [];
@@ -93,6 +95,16 @@ async function buses(request, env, url, headers) {
     const list = (await r.json()).BusPositions.map(b => [b.VehicleID, b.Lat, b.Lon, b.RouteID, b.TripHeadsign, Math.round(b.Deviation), b.TripID, b.DirectionNum, Math.round((now - Date.parse(b.DateTime + 'Z') - east) / 1000)]);
     return new Response(JSON.stringify({ at: now, buses: list }), { headers: { ...headers, 'cache-control': 'max-age=5' } });
   } catch (e) { return new Response('{"error":"WMATA did not answer"}', { status: 502, headers }); }
+}
+
+// FlyItalyADSB's free key allows 30 requests a minute and 300,000 a month, and Cloudflare was seen not
+// to cache its answers. So this copy of the Worker keeps the live one for 9 seconds, shared by everyone
+// looking, and stops asking for flight paths once 18 requests have gone out in the past minute.
+let flyAsked;
+const flySpent = [];
+function flyUsed() {
+  while (flySpent.length && flySpent[0] <= Date.now() - 60000) flySpent.shift();
+  return flySpent.length;
 }
 
 // adsb.lol allows 500 requests a day from one address without a key and 1,000 with its free key (the
@@ -193,7 +205,12 @@ export default {
     if (url.pathname === '/track') return track(request, env, url, headers);
     if (url.pathname === '/buses') return buses(request, env, url, headers);
     // FlyItalyADSB takes its radius in kilometres, the others in nautical miles
-    const fly = env.FLYITALY_KEY ? await feed('https://api.flyitalyadsb.com/v2/lat/38.9/lon/-77.03/dist/75', { 'X-Api-Key': env.FLYITALY_KEY }, 10) : { why: 'no key set' };
+    if (env.FLYITALY_KEY && !(flyAsked && Date.now() - flyAsked.when < 9000)) {
+      const when = Date.now();
+      flySpent.push(when);
+      flyAsked = { when, answer: await feed('https://api.flyitalyadsb.com/v2/lat/38.9/lon/-77.03/dist/75', { 'X-Api-Key': env.FLYITALY_KEY }, 10) };
+    }
+    const fly = env.FLYITALY_KEY ? { ...flyAsked.answer } : { why: 'no key set' };
     if (fly.at) fly.age = ageOf(fly);
     const slow = !!fly.ac, ttl = slow ? 120 : 15;
     // Cloudflare's cache holds the pace; this copy of the Worker also keeps to it by itself.
@@ -222,7 +239,8 @@ export default {
     };
     if (fly.ac) {
       used.push('flyitalyadsb');
-      for (const a of fly.ac) take(a, (a.seen_pos ?? 1e9) + fly.age);
+      // a shared copy's planes in the air were heard that much longer ago, which the map carries them forward by
+      for (const a of fly.ac) take(!fly.age || a.alt_baro === 'ground' || a.seen_pos === undefined ? a : { ...a, seen_pos: a.seen_pos + fly.age }, (a.seen_pos ?? 1e9) + fly.age);
     }
     if (lol.ac) {
       let added = 0, left = 0;
