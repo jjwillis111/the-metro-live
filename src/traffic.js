@@ -40,9 +40,9 @@ if(TOMTOM){
     });
     return out;
   }
-  const grade=l=>l<.25?2:l<.5?1:l<.8?0:-1; // under a quarter, half or four fifths of the usual speed
+  const grade=l=>l<.25?2:l<.45?1:l<.65?0:-1; // under a quarter, 45% or 65% of the usual speed
   function draw(canvas,z,lines){
-    const g=canvas.getContext('2d'),dpr=canvas.width/512,wide=(z<=12?2.5:z<=14?3.5:4.5)*dpr;
+    const g=canvas.getContext('2d'),dpr=canvas.width/512,wide=(z<=12?2:z<=14?2.6:3.8)*dpr;
     g.clearRect(0,0,canvas.width,canvas.height);g.lineCap=g.lineJoin='round';
     for(let k=0;k<3;k++){ // the worst last, on top
       g.strokeStyle=INK[k];g.lineWidth=wide*(1+k*.15);g.beginPath();
@@ -52,7 +52,9 @@ if(TOMTOM){
     }
   }
   map.createPane('traffic').classList.add('traffic');map.getPane('traffic').style.zIndex=380;
-  const url=c=>`https://api.tomtom.com/traffic/map/4/tile/flow/relative-delay/${c.z-1}/${c.x}/${c.y}.pbf?key=${TOMTOM}`;
+  // only the big roads from afar, so the map stays calm: 0 motorway to 3 secondary, then local ones close in
+  const roads=z=>z<14?'0,1,2,3':z<15?'0,1,2,3,4,5':'0,1,2,3,4,5,6';
+  const url=c=>`https://api.tomtom.com/traffic/map/4/tile/flow/relative-delay/${c.z-1}/${c.x}/${c.y}.pbf?key=${TOMTOM}&roadTypes=%5B${roads(c.z)}%5D`;
   let on=store.get('traffic',false),trouble=false;
   async function paint(canvas,c,done){
     try{
