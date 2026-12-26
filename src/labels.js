@@ -40,6 +40,10 @@ let closedSigns=[]; // where the closed-street signs stand, filled in by closure
 // clear of everything else. A narrower river gets smaller lettering; where even that won't fit, none.
 function* riverNames({g,z,at,W,H,view,test,mark}){
   const px=2**z/121800,taken=[]; // screen points to a metre
+  // the decks of the bridges on screen, as points every few pixels: a name would rather not be cut by one
+  const decks=[];if(labelsOn.streets&&z>=12)for(const b of GEO.BRIDGES){const q=b[1].map(c=>at(c[0],c[1]));
+    for(let i=1;i<q.length;i++){const[x,y]=q[i-1],dx=q[i][0]-x,dy=q[i][1]-y;if(Math.max(x,x+dx)<0||Math.min(x,x+dx)>W||Math.max(y,y+dy)<0||Math.min(y,y+dy)>H)continue;
+      for(let d=0,n=Math.ceil(Math.hypot(dx,dy)/6)||1;d<=n;d++)decks.push([x+dx*d/n,y+dy*d/n])}}
   for(const[name,line]of GEO.RIVERS){
     const q=line.map(c=>at(c[0],c[1])),D=[0];for(let i=1;i<q.length;i++)D.push(D[i-1]+Math.hypot(q[i][0]-q[i-1][0],q[i][1]-q[i-1][1]));
     const len=D.at(-1),pt=d=>{let a=0,b=D.length-1;while(b-a>1){const m=a+b>>1;D[m]<d?a=m:b=m}const f=(d-D[a])/(D[b]-D[a]||1);
@@ -56,7 +60,7 @@ function* riverNames({g,z,at,W,H,view,test,mark}){
         if(Math.max(a[0],b[0])<0||Math.min(a[0],b[0])>W||Math.max(a[1],b[1])<0||Math.min(a[1],b[1])>H)continue;
         // read left to right, or downwards where the river runs north and south
         const dx=b[0]-a[0],dy=b[1]-a[1],back=Math.abs(dx)>Math.abs(dy)*.3?dx<0:dy<0;
-        let u=0,ok=true,last=null,turn=0,lo=0,hi=0,off=0,slim=0;const set=[];
+        let u=0,ok=true,last=null,turn=0,lo=0,hi=0,off=0,slim=0,cut=0;const set=[];
         for(let i=0;i<chars.length&&ok;i++){
           const c=u+wide[i]/2,s=back?d+total-c:d+c,p=pt(s),m=pt(s-(back?-1:1)*fs),n=pt(s+(back?-1:1)*fs);u+=wide[i]+gap;
           let r=Math.atan2(n[1]-m[1],n[0]-m[0]);
@@ -64,11 +68,11 @@ function* riverNames({g,z,at,W,H,view,test,mark}){
           last=r;const h=fs*.42;
           if(p[2]<fs*.5||test(p[0]-h,p[1]-h,p[0]+h,p[1]+h)>0)ok=false;
           if(p[0]<view[0]||p[1]<view[1]||p[0]>view[2]||p[1]>view[3])off++;
-          slim+=Math.max(0,fs*.8-p[2])/fs;set.push([chars[i],p[0],p[1],r,wide[i]]);
+          slim+=Math.max(0,fs*.8-p[2])/fs;if(decks.some(q=>Math.abs(q[0]-p[0])<h&&Math.abs(q[1]-p[1])<h))cut++;set.push([chars[i],p[0],p[1],r,wide[i]]);
         }
         if(!ok||hi-lo>1.3)continue;
         const x=(a[0]+b[0])/2,y=(a[1]+b[1])/2;
-        spots.push({x,y,set,cost:off*2+Math.hypot(x-(view[0]+view[2])/2,y-(view[1]+view[3])/2)/400+(hi-lo)*2+slim/4});
+        spots.push({x,y,set,cost:off*2+Math.hypot(x-(view[0]+view[2])/2,y-(view[1]+view[3])/2)/400+(hi-lo)*2+slim/4+cut*3});
       }
       spots.sort((a,b)=>a.cost-b.cost);
       for(const s of spots){

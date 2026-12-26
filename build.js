@@ -3,7 +3,8 @@ const fs=require('fs'),r=f=>fs.readFileSync(f,'utf8');
 const geo=JSON.parse(r('data/geo.json'));
 const NM={"U Street/African-Amer Civil War Memorial/Cardozo":"U Street","Ronald Reagan Washington National Airport":"National Airport (DCA)","Washington Dulles International Airport":"Dulles Airport (IAD)","Mt Vernon Sq 7th St-Convention Center":"Mt Vernon Square","Archives-Navy Memorial-Penn Quarter":"Archives","Woodley Park-Zoo/Adams Morgan":"Woodley Park","Grosvenor-Strathmore":"Grosvenor"};
 geo.ST.forEach(s=>{s.n=NM[s.n]||s.n;delete s.p});
-geo.ROADS=JSON.parse(r('data/roads.json'));geo.PARKS=JSON.parse(r('data/parks.json'));
+const X=JSON.parse(r('data/crossings.json'));geo.ROADS=X.roads;geo.TUNNELS=X.tunnels;geo.BRIDGES=X.bridges; // streets with their tunnels taken out, and their bridges (tools/crossings.py)
+geo.PARKS=JSON.parse(r('data/parks.json'));
 const css=r('node_modules/leaflet/dist/leaflet.css').replace(/url\(images\/[^)]*\)/g,'none');
 const js='/* Leaflet 1.9.4, (c) 2010-2023 Vladimir Agafonkin, (c) 2010-2011 CloudMade, BSD-2-Clause, https://leafletjs.com */\n'+r('node_modules/leaflet/dist/leaflet.js').replace(/\/\/# sourceMappingURL.*/,'');
 const put=(h,k,v)=>h.replace(k,()=>v);

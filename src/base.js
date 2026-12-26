@@ -106,11 +106,16 @@ function* ground(g,z,W,H,at){
   g.lineJoin=g.lineCap='round';
   if(MOD.dcFill)fill([dcLine()],MOD.dcFill);
   fill(GEO.PARKS.flat(),MOD.park,'evenodd');
+  const w=z<11?.6:z<12?.8:z<13?1:z<14?1.7:z<15?3.4:5;
+  if(labelsOn.streets&&z>=13){g.strokeStyle=MOD.road[0];g.lineWidth=w;g.setLineDash([w*1.2+2,w+3]);g.lineCap='butt';g.stroke(trace(GEO.TUNNELS));g.setLineDash([]);g.lineCap='round'}
   yield;fill(GEO.WATER,MOD.water,'evenodd');yield;
   if(z>=14)fill([poolRing()],MOD.water);
   if(z>=13){g.strokeStyle=MOD.water;g.lineWidth=z<14?1:z<15?1.6:z<16?2.5:4;g.stroke(trace(GEO.STREAMS))}
-  const w=z<11?.6:z<12?.8:z<13?1:z<14?1.7:z<15?3.4:5;
   if(labelsOn.streets)roadSets.forEach(({least,lines},i)=>{if(z<least)return;g.strokeStyle=MOD.road[i];g.lineWidth=i?w:w*1.3;g.stroke(trace(lines))});
+  if(labelsOn.streets){g.lineCap='butt'; // bridges: a dark edge lifts the deck off the water
+    for(const hw of[0,1]){if(!hw&&z<12)continue;const t=trace(GEO.BRIDGES.filter(b=>b[0]===hw).map(b=>b[1])),d=hw?w*1.3:w;
+      g.strokeStyle=MOD.land;g.lineWidth=d+(z<13?1.2:2.4);g.stroke(t);g.strokeStyle=MOD.road[0];g.lineWidth=d;g.stroke(t)}
+    g.lineCap='round'}
   yield;
 }
 const dc=map.createPane('decor').appendChild(document.createElement('canvas')),dx=inker(dc);
@@ -181,6 +186,8 @@ function* drawDecor(W,H,dpr,at){
   roads.forEach((r,i)=>{g.strokeStyle=C.ink;g.globalAlpha=C.road?.22:.7;g.lineWidth=rw*(i?1.25:.8)+1.1;g.stroke(r);g.globalAlpha=1});
   g.strokeStyle=C.street;
   roads.forEach((r,i)=>{g.strokeStyle=i&&C.road||C.street;g.lineWidth=rw*(i?1.25:.8);g.stroke(r)});
+  // tunnels: a broken line, drawn before the water so that pools and rivers lie over it
+  if(labelsOn.streets&&z>=13){const t=path(GEO.TUNNELS);g.lineCap='butt';g.setLineDash([rw+2,rw*.8+2]);g.strokeStyle=C.road||C.ink;g.globalAlpha=C.road?.6:.3;g.lineWidth=rw*.8;g.stroke(t);g.globalAlpha=1;g.setLineDash([]);g.lineCap='round'}
   yield;
   // water, with engraver's lines echoing the shore
   g.fillStyle=C.water;g.fill(water,'evenodd');
@@ -190,6 +197,11 @@ function* drawDecor(W,H,dpr,at){
   for(let i=z>=12?4:2;i>0;i--){const o=i*(z>=14?5:3.6)+i*i*.5;g.strokeStyle=C.wave;g.globalAlpha=(1.05-i*.2)*T.waves;g.lineWidth=2*o+1;g.stroke(water);g.globalAlpha=1;g.strokeStyle=C.water;g.lineWidth=2*o-1;g.stroke(water)}
   g.restore();
   g.strokeStyle=C.ink;g.lineWidth=1.3;g.stroke(water);
+  if(labelsOn.streets){ // bridges go on after the water, inked on both sides
+    g.lineCap='butt';
+    for(const big of[0,1]){if(!big&&z<12)continue;const t=path(GEO.BRIDGES.filter(b=>+!!(b[0]||GRAND.test(b[2]))===big).map(b=>b[1])),d=rw*(big?1.25:.8);
+      g.strokeStyle=C.ink;g.lineWidth=d+(z<13?1.4:2.2);g.stroke(t);g.strokeStyle=big&&C.road||C.street;g.lineWidth=d;g.stroke(t)}
+    g.lineCap='round'}
   drawAirfield(g,z,at,{apron:C.street,edge:C.ink,lead:C.faint,runway:C.ink,paint:C.cream,building:C.red,wall:C.ink,text:C.ink,halo:C.land,font:'Georgia,serif'});
   yield;
   if(z>=12){ // woods: little round trees, shaded on the right
