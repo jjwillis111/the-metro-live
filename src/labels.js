@@ -35,6 +35,9 @@ function drawLabels(){
 }
 let placed={};
 let closedSigns=[]; // where the closed-street signs stand, filled in by closures.js
+// The canvas's own 'middle' is the middle of the type's em square, which in most of these faces leaves the letters
+// riding high. This is how far down to set them so the capitals sit level with the point asked for.
+function mid(g){const m=g.measureText('H');return(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2}
 // ── River names, lettered along the water (lines: tools/rivers.js) ──
 // The best stretch is one on screen, wide enough to hold the letters between its banks, fairly straight and
 // clear of everything else. A narrower river gets smaller lettering; where even that won't fit, none.
@@ -80,7 +83,7 @@ function* riverNames({g,z,at,W,H,view,test,mark}){
         if(taken.some(t=>Math.hypot(t[0]-s.x,t[1]-s.y)<(count?620:300)))continue;
         taken.push([s.x,s.y]);count++;placed.rivers++;
         for(const[c,x,y,r,w]of s.set){
-          g.save();g.translate(x,y);g.rotate(r);g.lineWidth=2.5;g.strokeStyle=T.water.bed;g.strokeText(c,-w/2,0);g.fillStyle=T.water.color;g.fillText(c,-w/2,0);g.restore();
+          g.save();g.translate(x,y);g.rotate(r);g.lineWidth=2.5;g.strokeStyle=T.water.bed;const dy=mid(g);g.strokeText(c,-w/2,dy);g.fillStyle=T.water.color;g.fillText(c,-w/2,dy);g.restore();
           mark(x-fs/2,y-fs/2,x+fs/2,y+fs/2,2);
         }
       }
@@ -90,7 +93,7 @@ function* riverNames({g,z,at,W,H,view,test,mark}){
   if(z>=14){ // still water: the name sits flat in the middle
     const[x,y]=at(38.8848,-77.0385);g.font=T.water.at(Math.min(20,T.water.size(z)));
     const w=g.measureText('Tidal Basin').width;
-    g.lineWidth=2.5;g.strokeStyle=T.water.bed;g.strokeText('Tidal Basin',x-w/2,y);g.fillStyle=T.water.color;g.fillText('Tidal Basin',x-w/2,y);mark(x-w/2-3,y-9,x+w/2+3,y+9,2);
+    g.lineWidth=2.5;g.strokeStyle=T.water.bed;const dy=mid(g);g.strokeText('Tidal Basin',x-w/2,y+dy);g.fillStyle=T.water.color;g.fillText('Tidal Basin',x-w/2,y+dy);mark(x-w/2-3,y-9,x+w/2+3,y+9,2);
   }
 }
 // Where the Union Station building is drawn over its stop it stands just above the dot, which shows at every zoom like
@@ -128,7 +131,7 @@ function* labelling(){
   // keep names and landmarks out from under the cards and buttons that float over the map
   const mr=map.getContainer().getBoundingClientRect();
   for(const el of document.querySelectorAll('.title,#leave,.view-picks,.lock-btn,.leaflet-control-zoom')){const b=el.getBoundingClientRect();if(b.width&&b.width<mr.width*.7)mark(b.left-mr.left+px,b.top-mr.top+py,b.right-mr.left+px,b.bottom-mr.top+py,2)}
-  const say=(t,x,y,fill,halo=3.5)=>{lx.lineWidth=halo||.01;lx.strokeStyle=T.halo;lx.strokeText(t,x,y);lx.fillStyle=fill;lx.fillText(t,x,y)};
+  const say=(t,x,y,fill,halo=3.5)=>{const b=y+mid(lx);lx.lineWidth=halo||.01;lx.strokeStyle=T.halo;lx.strokeText(t,x,b);lx.fillStyle=fill;lx.fillText(t,x,b)};
   const wrap=t=>{if(t.length<11)return[t];const cut=[...t.matchAll(/[ -]/g)].map(m=>m.index+1).sort((a,b)=>Math.abs(a-t.length/2)-Math.abs(b-t.length/2))[0];return cut?[t.slice(0,cut).trim(),t.slice(cut).trim()]:[t]};
   let pool=null; // the Reflecting Pool's box on screen; nothing is laid over it
   // try the text beside a point in several positions and keep the clearest one
