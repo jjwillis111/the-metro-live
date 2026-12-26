@@ -79,24 +79,25 @@ function drawRibbon(g,x,y,w,h){
   g.fillStyle=C.cream;g.beginPath();g.rect(a,t,b-a,u-t);g.fill();g.stroke();g.restore();
 }
 
-// sliding doors in the middle of a car: they part to show the lit inside, wait, and close again
-function doors(l,w,top,bottom){
-  const q=(performance.now()/3200)%1,open=calm?1:q<.15?q/.15:q<.75?1:q<.9?(.9-q)/.15:0,leaf=l*.15,gap=leaf*open,h=bottom-top;
+// sliding doors in the middle of a car: they part to show the lit inside, stay open for the stop, and close before it leaves
+function doors(l,w,top,bottom,halt){
+  const leaf=l*.15,gap=leaf*soft(Math.max(0,(halt-.25)/.75)),h=bottom-top;
+  tx.globalAlpha*=Math.min(1,halt*4); // the closed doors come up first, then slide
   tx.fillStyle='#fff1a8';tx.fillRect(-gap,top,gap*2,h);
   for(const x of[-gap-leaf,gap]){tx.fillStyle='#e9edf2';tx.fillRect(x,top,leaf,h);tx.strokeStyle='#14100c';tx.lineWidth=1;tx.strokeRect(x,top,leaf,h);tx.fillStyle='#27304d';tx.fillRect(x+leaf*.2,top+h*.14,leaf*.6,h*.3)}
   tx.strokeStyle='#14100c';tx.lineWidth=1.2;tx.strokeRect(-leaf*2,top,leaf*4,h);
 }
 
 // ── Trains: a small steam engine and its coaches, driving toward +x ──
-function steam(each,l,w,color,ring,beat,z,halt,t){
-  const ink=NIGHT?'#000':'#22160d',now=calm?0:performance.now()/1000,turn=t.turn||0; // the wheels go round only as far as the train has gone
-  if(ring)each(()=>{tx.fillStyle=`rgba(${ring},${.35+beat*.3})`;tx.beginPath();tx.roundRect(-l/2-4,-w*.62-2,l+8,w*1.2+4,6);tx.fill()});
-  if(t.moving&&z>=12)each(c=>{if(!c.nose)return; // smoke, drifting back over the coaches
-    for(let i=0;i<4;i++){const f=(now*.55+i/4)%1;tx.fillStyle=NIGHT?`rgba(190,170,140,${.5*(1-f)})`:`rgba(250,244,228,${.95*(1-f)})`;tx.beginPath();tx.arc(l*.27-f*l*.7,-w*.74-f*w*.45,w*(.13+f*.24),0,7);tx.fill();if(!NIGHT){tx.strokeStyle=`rgba(51,36,26,${.45*(1-f)})`;tx.lineWidth=.7;tx.stroke()}}});
-  const spin=Math.floor((turn%(Math.PI/3))/(Math.PI/18));
+function steam(each,l,w,color,ring,beat,z,t){
+  const ink=NIGHT?'#000':'#22160d',turn=t.turn||0; // the wheels go round only as far as the train has gone
+  if(ring)each(()=>{tx.fillStyle=`rgba(${ring},${(.35+beat*.3)*t.glow})`;tx.beginPath();tx.roundRect(-l/2-4,-w*.62-2,l+8,w*1.2+4,6);tx.fill()});
+  if(z>=12)each(c=>{if(!c.nose)return; // smoke, drifting back over the coaches
+    for(let i=0;i<4;i++){const[f,a]=puffOf(t,'smoke',i,4,.5,t.run||0),k=a*thin(f);if(k<.02)continue;tx.fillStyle=NIGHT?`rgba(190,170,140,${.5*k})`:`rgba(250,244,228,${.95*k})`;tx.beginPath();tx.arc(l*.27-f*l*.7,-w*.74-f*w*.45,w*(.13+f*.24),0,7);tx.fill();if(!NIGHT){tx.strokeStyle=`rgba(51,36,26,${.45*k})`;tx.lineWidth=.7;tx.stroke()}}});
+  const spin=Math.floor((turn%(Math.PI/3))/(Math.PI/36));
   each(c=>stamp([color,c.nose,c.tail,z>=14?spin:0,z>=14],l,w,()=>{
     tx.strokeStyle=ink;tx.lineWidth=z>=14?1.3:1.1;tx.lineJoin='round';tx.fillStyle=color;
-    const wheel=(x,r)=>{tx.fillStyle=NIGHT?'#6e5a3c':'#efe2c0';tx.beginPath();tx.arc(x,w*.44-r,r,0,7);tx.fill();tx.stroke();if(z>=14){tx.beginPath();for(let i=0;i<3;i++){const g=spin*Math.PI/18+i*Math.PI/3,a=Math.cos(g)*r,b=Math.sin(g)*r;tx.moveTo(x-a,w*.44-r-b);tx.lineTo(x+a,w*.44-r+b)}tx.stroke()}};
+    const wheel=(x,r)=>{tx.fillStyle=NIGHT?'#6e5a3c':'#efe2c0';tx.beginPath();tx.arc(x,w*.44-r,r,0,7);tx.fill();tx.stroke();if(z>=14){tx.beginPath();for(let i=0;i<3;i++){const g=spin*Math.PI/36+i*Math.PI/3,a=Math.cos(g)*r,b=Math.sin(g)*r;tx.moveTo(x-a,w*.44-r-b);tx.lineTo(x+a,w*.44-r+b)}tx.stroke()}};
     if(c.nose){
       tx.beginPath();tx.moveTo(l*.34,w*.18);tx.lineTo(l*.54,w*.42);tx.lineTo(l*.3,w*.42);tx.closePath();tx.fillStyle='#8a6b42';tx.fill();tx.stroke();
       tx.fillStyle=color;tx.beginPath();tx.rect(l*.21,-w*.62,l*.11,w*.42);tx.fill();tx.stroke();tx.beginPath();tx.moveTo(l*.16,-w*.76);tx.lineTo(l*.37,-w*.76);tx.lineTo(l*.32,-w*.58);tx.lineTo(l*.21,-w*.58);tx.closePath();tx.fill();tx.stroke();
@@ -114,23 +115,22 @@ function steam(each,l,w,color,ring,beat,z,halt,t){
       tx.beginPath();tx.moveTo(l*.47,w*.15);tx.lineTo(l*.58,w*.15);tx.stroke();
     }
   }));
-  if(halt)each(c=>{if(!c.nose)return; // standing at the platform: steam rises from the stack and hisses out by the wheels
+  each(c=>{if(!c.nose)return; // standing at the platform: steam rises from the stack and hisses out by the wheels
     const puff=(x,y,r,a)=>{tx.beginPath();tx.arc(x,y,r,0,7);tx.fillStyle=NIGHT?`rgba(215,205,185,${a*.7})`:`rgba(255,252,242,${a})`;tx.fill();tx.strokeStyle=`rgba(51,36,26,${a*.55})`;tx.lineWidth=.8;tx.stroke()};
-    for(let i=0;i<3;i++){const f=calm?(i+.5)/3:(now*.6+i/3)%1,fade=1-f*f;
-      puff(l*.27+Math.sin(i*2.1)*w*.12*f,-w*.8-f*w*.85,w*(.15+f*.3),fade);
-      for(const s of[-1,1])puff(l*.2+s*f*l*.3,w*.42+f*w*.14,w*(.1+f*.2),fade*.95)}
+    for(let i=0;i<3;i++){const[f,a]=puffOf(t,'blow',i,3,.5,soft(t.halt||0)),k=a*Math.min(1,f*7)*(1-f*f);if(k<.02)continue;
+      puff(l*.27+Math.sin(i*2.1)*w*.12*f,-w*.8-f*w*.85,w*(.15+f*.3),k);
+      for(const s of[-1,1])puff(l*.2+s*f*l*.3,w*.42+f*w*.14,w*(.1+f*.2),k*.95)}
   });
 }
 
 // a polished streamliner with a bullet nose and a speed stripe
-function streamliner(each,l,w,color,ring,beat,z,halt,t){
+function streamliner(each,l,w,color,ring,beat,z,t){
   const ink=pick('#39414a','#000'),shape=c=>{const x=l/2,t=-w*.46,b=w*.32;tx.beginPath();
     if(c.tail){tx.moveTo(-x+w*.5,t);tx.quadraticCurveTo(-x,t,-x,b)}else{tx.moveTo(-x,t);tx.lineTo(-x,b)}
     if(c.nose){tx.lineTo(x+w*.12,b);tx.quadraticCurveTo(x+w*.2,b-w*.34,x-w*.3,t+w*.12);tx.quadraticCurveTo(x-w*.6,t,x-w*.95,t)}else{tx.lineTo(x,b);tx.lineTo(x,t)}tx.closePath()};
   tx.lineJoin='round';
-  if(z>=12)each(c=>{if(!c.nose)return;tx.strokeStyle=t.moving?pick('rgba(57,65,74,.35)','rgba(255,240,200,.35)'):'transparent';tx.lineWidth=1.2;tx.beginPath();for(const y of[-.36,-.05,.24]){tx.moveTo(-l*.5-w*.2,w*y);tx.lineTo(-l*.5-w*.2,w*y)}tx.stroke();
-    const r=w*1.9,h=tx.createLinearGradient(l/2,0,l/2+r,0);h.addColorStop(0,'rgba(255,214,90,.75)');h.addColorStop(1,'rgba(255,214,90,0)');tx.fillStyle=h;tx.beginPath();tx.moveTo(l/2,-w*.05);tx.lineTo(l/2+r,-w*.5);tx.lineTo(l/2+r,w*.5);tx.lineTo(l/2,w*.15);tx.fill()});
-  each(c=>{shape(c);if(ring){tx.strokeStyle=`rgba(${ring},.4)`;tx.lineWidth=8+beat*6;tx.stroke();tx.strokeStyle=`rgb(${ring})`;tx.lineWidth=5+beat;tx.stroke()}else{tx.strokeStyle=ink;tx.lineWidth=2.2;tx.stroke()}});
+  if(z>=12)each(c=>{if(!c.nose)return;const r=w*1.9,h=tx.createLinearGradient(l/2,0,l/2+r,0);h.addColorStop(0,'rgba(255,214,90,.75)');h.addColorStop(1,'rgba(255,214,90,0)');tx.fillStyle=h;tx.beginPath();tx.moveTo(l/2,-w*.05);tx.lineTo(l/2+r,-w*.5);tx.lineTo(l/2+r,w*.5);tx.lineTo(l/2,w*.15);tx.fill()});
+  each(c=>{shape(c);alertRing(ring,beat,t);if(!ring||t.glow<1){tx.strokeStyle=ink;tx.lineWidth=2.2;tx.stroke()}});
   each(c=>{stamp([color,c.nose,c.tail],l,w,()=>{
     tx.fillStyle=ink;for(const q of[-.28,.28]){tx.beginPath();tx.arc(l*q,w*.36,w*.12,0,7);tx.fill()}
     shape(c);tx.fillStyle=color;tx.fill();tx.strokeStyle=ink;tx.lineWidth=.9;tx.stroke();
@@ -138,6 +138,6 @@ function streamliner(each,l,w,color,ring,beat,z,halt,t){
     tx.fillStyle='#2b343c';const a=-l/2+(c.tail?w*.5:w*.12),b=l/2-(c.nose?w*.85:w*.12);tx.beginPath();tx.roundRect(a,-w*.31,b-a,w*.19,w*.09);tx.fill();
     if(c.nose){tx.fillStyle='#d8f2ff';tx.beginPath();tx.moveTo(l/2-w*.68,-w*.3);tx.lineTo(l/2-w*.36,-w*.24);tx.lineTo(l/2-w*.2,-w*.08);tx.lineTo(l/2-w*.68,-w*.08);tx.fill();tx.fillStyle='#ffe58a';tx.beginPath();tx.arc(l/2+w*.02,w*.08,w*.1,0,7);tx.fill()}
   });
-    if(halt)doors(l,w,-w*.34,w*.28);
+    if(t.halt>0)doors(l,w,-w*.34,w*.28,t.halt);
   });
 }

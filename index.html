@@ -1107,6 +1107,35 @@ html .popup-row span:last-child{text-align:left;text-wrap:balance;}
 .row{margin:3px 0;}
 .ride-bar>span{display:flex;flex-direction:column;line-height:1.3;}.ride-bar>span>span{font-weight:400;}
 .leave .pl p .step{display:block;text-wrap:balance;}
+
+/* Flow: what appears, leaves or changes does it softly. Hidden parts keep their place until they have faded. */
+@media(prefers-reduced-motion:no-preference){
+@view-transition{navigation:auto;}
+#map{animation:arrive .6s ease-out;}
+@keyframes arrive{from{opacity:0;}}
+.finder,.alert-chip,.ride-bar,.notice,.leave,.sdrop,.sec-body,.slot-body{transition:opacity .28s ease,translate .28s ease,right .3s,visibility .28s,display .28s allow-discrete;}
+:is(.finder,.alert-chip,.ride-bar,.notice,.leave,.sdrop,.sec-body,.slot-body)[hidden],:is(body.finding,body.panel-open,body.sheet-open) .alert-chip{opacity:0;pointer-events:none;}
+:is(.finder,.alert-chip,.leave,.sdrop,.sec-body,.slot-body)[hidden]{translate:0 -8px;}
+:is(.ride-bar,.notice)[hidden]{translate:0 12px;}
+@starting-style{
+:is(.finder,.alert-chip,.ride-bar,.notice,.leave,.sdrop,.sec-body,.slot-body):not([hidden]){opacity:0;}
+:is(.finder,.alert-chip,.leave,.sdrop,.sec-body,.slot-body):not([hidden]){translate:0 -8px;}
+:is(.ride-bar,.notice):not([hidden]){translate:0 12px;}
+}
+.title-block,.leaflet-bottom{transition:opacity .28s,visibility .28s;}
+body.sheet-open :is(.title-block,.notice,.leaflet-bottom){opacity:0;}
+@media(max-width:600px){body.panel-open .leave{opacity:0;}}
+.leaflet-fade-anim .leaflet-tooltip{transition:opacity .2s;}
+.tog{transition:background .2s,border-color .2s;}
+.hdr-btn,.lock-btn,.small-btn,.dir-btn,.line-lbl{transition:background-color .2s,border-color .2s,color .2s;}
+/* trains, drawn boats and names lift off for a zoom and settle back in */
+:is(.leaflet-trains-pane,.leaflet-boats-pane,.leaflet-labels-pane)>canvas{transition:opacity .3s ease;}
+:is(.leaflet-trains-pane,.leaflet-boats-pane,.leaflet-labels-pane)>canvas[style*="opacity: 0"]{transition-duration:.1s;}
+.gliding .plane{transition:transform .27s linear;will-change:transform;}
+.gliding .ship{transition:transform .52s linear;}
+.gliding .plane .turn{transition:transform 1.2s ease-in-out;}
+}
+.plane .turn{transform-box:view-box;transform-origin:50px 50px;}
 </style>
 </head>
 <body>
@@ -1322,24 +1351,25 @@ function drawRibbon(g,x,y,w,h){
   g.fillStyle=C.cream;g.beginPath();g.rect(a,t,b-a,u-t);g.fill();g.stroke();g.restore();
 }
 
-// sliding doors in the middle of a car: they part to show the lit inside, wait, and close again
-function doors(l,w,top,bottom){
-  const q=(performance.now()/3200)%1,open=calm?1:q<.15?q/.15:q<.75?1:q<.9?(.9-q)/.15:0,leaf=l*.15,gap=leaf*open,h=bottom-top;
+// sliding doors in the middle of a car: they part to show the lit inside, stay open for the stop, and close before it leaves
+function doors(l,w,top,bottom,halt){
+  const leaf=l*.15,gap=leaf*soft(Math.max(0,(halt-.25)/.75)),h=bottom-top;
+  tx.globalAlpha*=Math.min(1,halt*4); // the closed doors come up first, then slide
   tx.fillStyle='#fff1a8';tx.fillRect(-gap,top,gap*2,h);
   for(const x of[-gap-leaf,gap]){tx.fillStyle='#e9edf2';tx.fillRect(x,top,leaf,h);tx.strokeStyle='#14100c';tx.lineWidth=1;tx.strokeRect(x,top,leaf,h);tx.fillStyle='#27304d';tx.fillRect(x+leaf*.2,top+h*.14,leaf*.6,h*.3)}
   tx.strokeStyle='#14100c';tx.lineWidth=1.2;tx.strokeRect(-leaf*2,top,leaf*4,h);
 }
 
 // ── Trains: a small steam engine and its coaches, driving toward +x ──
-function steam(each,l,w,color,ring,beat,z,halt,t){
-  const ink=NIGHT?'#000':'#22160d',now=calm?0:performance.now()/1000,turn=t.turn||0; // the wheels go round only as far as the train has gone
-  if(ring)each(()=>{tx.fillStyle=`rgba(${ring},${.35+beat*.3})`;tx.beginPath();tx.roundRect(-l/2-4,-w*.62-2,l+8,w*1.2+4,6);tx.fill()});
-  if(t.moving&&z>=12)each(c=>{if(!c.nose)return; // smoke, drifting back over the coaches
-    for(let i=0;i<4;i++){const f=(now*.55+i/4)%1;tx.fillStyle=NIGHT?`rgba(190,170,140,${.5*(1-f)})`:`rgba(250,244,228,${.95*(1-f)})`;tx.beginPath();tx.arc(l*.27-f*l*.7,-w*.74-f*w*.45,w*(.13+f*.24),0,7);tx.fill();if(!NIGHT){tx.strokeStyle=`rgba(51,36,26,${.45*(1-f)})`;tx.lineWidth=.7;tx.stroke()}}});
-  const spin=Math.floor((turn%(Math.PI/3))/(Math.PI/18));
+function steam(each,l,w,color,ring,beat,z,t){
+  const ink=NIGHT?'#000':'#22160d',turn=t.turn||0; // the wheels go round only as far as the train has gone
+  if(ring)each(()=>{tx.fillStyle=`rgba(${ring},${(.35+beat*.3)*t.glow})`;tx.beginPath();tx.roundRect(-l/2-4,-w*.62-2,l+8,w*1.2+4,6);tx.fill()});
+  if(z>=12)each(c=>{if(!c.nose)return; // smoke, drifting back over the coaches
+    for(let i=0;i<4;i++){const[f,a]=puffOf(t,'smoke',i,4,.5,t.run||0),k=a*thin(f);if(k<.02)continue;tx.fillStyle=NIGHT?`rgba(190,170,140,${.5*k})`:`rgba(250,244,228,${.95*k})`;tx.beginPath();tx.arc(l*.27-f*l*.7,-w*.74-f*w*.45,w*(.13+f*.24),0,7);tx.fill();if(!NIGHT){tx.strokeStyle=`rgba(51,36,26,${.45*k})`;tx.lineWidth=.7;tx.stroke()}}});
+  const spin=Math.floor((turn%(Math.PI/3))/(Math.PI/36));
   each(c=>stamp([color,c.nose,c.tail,z>=14?spin:0,z>=14],l,w,()=>{
     tx.strokeStyle=ink;tx.lineWidth=z>=14?1.3:1.1;tx.lineJoin='round';tx.fillStyle=color;
-    const wheel=(x,r)=>{tx.fillStyle=NIGHT?'#6e5a3c':'#efe2c0';tx.beginPath();tx.arc(x,w*.44-r,r,0,7);tx.fill();tx.stroke();if(z>=14){tx.beginPath();for(let i=0;i<3;i++){const g=spin*Math.PI/18+i*Math.PI/3,a=Math.cos(g)*r,b=Math.sin(g)*r;tx.moveTo(x-a,w*.44-r-b);tx.lineTo(x+a,w*.44-r+b)}tx.stroke()}};
+    const wheel=(x,r)=>{tx.fillStyle=NIGHT?'#6e5a3c':'#efe2c0';tx.beginPath();tx.arc(x,w*.44-r,r,0,7);tx.fill();tx.stroke();if(z>=14){tx.beginPath();for(let i=0;i<3;i++){const g=spin*Math.PI/36+i*Math.PI/3,a=Math.cos(g)*r,b=Math.sin(g)*r;tx.moveTo(x-a,w*.44-r-b);tx.lineTo(x+a,w*.44-r+b)}tx.stroke()}};
     if(c.nose){
       tx.beginPath();tx.moveTo(l*.34,w*.18);tx.lineTo(l*.54,w*.42);tx.lineTo(l*.3,w*.42);tx.closePath();tx.fillStyle='#8a6b42';tx.fill();tx.stroke();
       tx.fillStyle=color;tx.beginPath();tx.rect(l*.21,-w*.62,l*.11,w*.42);tx.fill();tx.stroke();tx.beginPath();tx.moveTo(l*.16,-w*.76);tx.lineTo(l*.37,-w*.76);tx.lineTo(l*.32,-w*.58);tx.lineTo(l*.21,-w*.58);tx.closePath();tx.fill();tx.stroke();
@@ -1357,23 +1387,22 @@ function steam(each,l,w,color,ring,beat,z,halt,t){
       tx.beginPath();tx.moveTo(l*.47,w*.15);tx.lineTo(l*.58,w*.15);tx.stroke();
     }
   }));
-  if(halt)each(c=>{if(!c.nose)return; // standing at the platform: steam rises from the stack and hisses out by the wheels
+  each(c=>{if(!c.nose)return; // standing at the platform: steam rises from the stack and hisses out by the wheels
     const puff=(x,y,r,a)=>{tx.beginPath();tx.arc(x,y,r,0,7);tx.fillStyle=NIGHT?`rgba(215,205,185,${a*.7})`:`rgba(255,252,242,${a})`;tx.fill();tx.strokeStyle=`rgba(51,36,26,${a*.55})`;tx.lineWidth=.8;tx.stroke()};
-    for(let i=0;i<3;i++){const f=calm?(i+.5)/3:(now*.6+i/3)%1,fade=1-f*f;
-      puff(l*.27+Math.sin(i*2.1)*w*.12*f,-w*.8-f*w*.85,w*(.15+f*.3),fade);
-      for(const s of[-1,1])puff(l*.2+s*f*l*.3,w*.42+f*w*.14,w*(.1+f*.2),fade*.95)}
+    for(let i=0;i<3;i++){const[f,a]=puffOf(t,'blow',i,3,.5,soft(t.halt||0)),k=a*Math.min(1,f*7)*(1-f*f);if(k<.02)continue;
+      puff(l*.27+Math.sin(i*2.1)*w*.12*f,-w*.8-f*w*.85,w*(.15+f*.3),k);
+      for(const s of[-1,1])puff(l*.2+s*f*l*.3,w*.42+f*w*.14,w*(.1+f*.2),k*.95)}
   });
 }
 
 // a polished streamliner with a bullet nose and a speed stripe
-function streamliner(each,l,w,color,ring,beat,z,halt,t){
+function streamliner(each,l,w,color,ring,beat,z,t){
   const ink=pick('#39414a','#000'),shape=c=>{const x=l/2,t=-w*.46,b=w*.32;tx.beginPath();
     if(c.tail){tx.moveTo(-x+w*.5,t);tx.quadraticCurveTo(-x,t,-x,b)}else{tx.moveTo(-x,t);tx.lineTo(-x,b)}
     if(c.nose){tx.lineTo(x+w*.12,b);tx.quadraticCurveTo(x+w*.2,b-w*.34,x-w*.3,t+w*.12);tx.quadraticCurveTo(x-w*.6,t,x-w*.95,t)}else{tx.lineTo(x,b);tx.lineTo(x,t)}tx.closePath()};
   tx.lineJoin='round';
-  if(z>=12)each(c=>{if(!c.nose)return;tx.strokeStyle=t.moving?pick('rgba(57,65,74,.35)','rgba(255,240,200,.35)'):'transparent';tx.lineWidth=1.2;tx.beginPath();for(const y of[-.36,-.05,.24]){tx.moveTo(-l*.5-w*.2,w*y);tx.lineTo(-l*.5-w*.2,w*y)}tx.stroke();
-    const r=w*1.9,h=tx.createLinearGradient(l/2,0,l/2+r,0);h.addColorStop(0,'rgba(255,214,90,.75)');h.addColorStop(1,'rgba(255,214,90,0)');tx.fillStyle=h;tx.beginPath();tx.moveTo(l/2,-w*.05);tx.lineTo(l/2+r,-w*.5);tx.lineTo(l/2+r,w*.5);tx.lineTo(l/2,w*.15);tx.fill()});
-  each(c=>{shape(c);if(ring){tx.strokeStyle=`rgba(${ring},.4)`;tx.lineWidth=8+beat*6;tx.stroke();tx.strokeStyle=`rgb(${ring})`;tx.lineWidth=5+beat;tx.stroke()}else{tx.strokeStyle=ink;tx.lineWidth=2.2;tx.stroke()}});
+  if(z>=12)each(c=>{if(!c.nose)return;const r=w*1.9,h=tx.createLinearGradient(l/2,0,l/2+r,0);h.addColorStop(0,'rgba(255,214,90,.75)');h.addColorStop(1,'rgba(255,214,90,0)');tx.fillStyle=h;tx.beginPath();tx.moveTo(l/2,-w*.05);tx.lineTo(l/2+r,-w*.5);tx.lineTo(l/2+r,w*.5);tx.lineTo(l/2,w*.15);tx.fill()});
+  each(c=>{shape(c);alertRing(ring,beat,t);if(!ring||t.glow<1){tx.strokeStyle=ink;tx.lineWidth=2.2;tx.stroke()}});
   each(c=>{stamp([color,c.nose,c.tail],l,w,()=>{
     tx.fillStyle=ink;for(const q of[-.28,.28]){tx.beginPath();tx.arc(l*q,w*.36,w*.12,0,7);tx.fill()}
     shape(c);tx.fillStyle=color;tx.fill();tx.strokeStyle=ink;tx.lineWidth=.9;tx.stroke();
@@ -1381,7 +1410,7 @@ function streamliner(each,l,w,color,ring,beat,z,halt,t){
     tx.fillStyle='#2b343c';const a=-l/2+(c.tail?w*.5:w*.12),b=l/2-(c.nose?w*.85:w*.12);tx.beginPath();tx.roundRect(a,-w*.31,b-a,w*.19,w*.09);tx.fill();
     if(c.nose){tx.fillStyle='#d8f2ff';tx.beginPath();tx.moveTo(l/2-w*.68,-w*.3);tx.lineTo(l/2-w*.36,-w*.24);tx.lineTo(l/2-w*.2,-w*.08);tx.lineTo(l/2-w*.68,-w*.08);tx.fill();tx.fillStyle='#ffe58a';tx.beginPath();tx.arc(l/2+w*.02,w*.08,w*.1,0,7);tx.fill()}
   });
-    if(halt)doors(l,w,-w*.34,w*.28);
+    if(t.halt>0)doors(l,w,-w*.34,w*.28,t.halt);
   });
 }
 
@@ -1468,6 +1497,14 @@ let riding=null; // the train being followed (extras.js); a remembered view can 
 let mode='',trains=new Map(),predictions=null,predAt=0,keyError='',alerts={},selected=null,feedTime=0,movedAt=0;
 
 // ── Map ───────────────────────────────────────────────────────────
+// Nothing on the page should pop in or vanish: this fades an element in, or out and then calls back
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function fade(el,on,then){
+  if(!el||still||document.hidden)return then?.();
+  el.animate({opacity:on?[0,1]:[1,0]},{duration:on?500:350,easing:'ease-in-out',fill:on?'none':'forwards'});
+  if(then)setTimeout(()=>{then();el.getAnimations().forEach(a=>a.playState==='finished'&&a.cancel())},360); // not onfinish: that waits while the tab is hidden
+}
+const ease=(now,to,step)=>still?to:now<to?Math.min(to,now+step):Math.max(to,now-step),soft=x=>x*x*(3-2*x);
 let locked=store.get('locked',null); // a view the visitor chose to hold on to
 const last=locked||(()=>{try{return JSON.parse(sessionStorage.getItem('metroLive.view'))}catch{return null}})(); // keep the spot when switching maps
 const map=L.map('map',{center:last?.c||T.center,zoom:last?.z||13,zoomControl:false,minZoom:9,zoomSnap:.5,wheelPxPerZoomLevel:90});
@@ -1492,6 +1529,7 @@ function placeOn(p,d){
 PATHS.forEach(p=>{
   p.from=PATHS.find(q=>q.line===p.line)===p?0:p.stops.find(s=>s.st===byCode.D08).i;
   p.poly=L.layerGroup(T.stroke.map(o=>L.polyline([],{color:LINES[p.line].line,smoothFactor:.6,interactive:false,...o})));
+  p.els=()=>p.poly.getLayers().map(l=>l.getElement());
   if(visible[p.line])p.poly.addTo(map);
 });
 function layAll(){const z=map.getZoom();$('map').classList.toggle('far',z<11);document.body.classList.toggle('near',z>=14);PATHS.forEach(p=>{layPath(p);p.poly.getLayers().forEach((l,i)=>{l.setStyle({weight:T.stroke[i].weight*(z>=14?1.55:1)});l.setLatLngs(p.xy.slice(p.from))})});moveTrains(true)}
@@ -1598,7 +1636,7 @@ function take(list){ // list: {id,line,ll|(path,d),trip,destCode,destName,cars,d
     if(!t||t.path!==path||Math.abs(t.shown-d)>3000){
       // on a change of route, the drawn spot carries across where the two run together, so nothing hops
       const was=t&&t.path!==path&&nearest(path,placeOn(t.path,t.shown));
-      t=Object.assign(t||{id:r.id},{shown:was&&was.off<150&&Math.abs(was.d-d)<1500?was.d:d,v:0,aim:null,held:0,hist:[],recent:[],fresh:true});
+      t=Object.assign(t||{id:r.id},{show:was&&was.off<150&&Math.abs(was.d-d)<1500?t.show:0,shown:was&&was.off<150&&Math.abs(was.d-d)<1500?was.d:d,v:0,aim:null,held:0,hist:[],recent:[],fresh:true});
     }else if(t.dir===dir&&!/doors open/i.test(r.desc||'')){
       // the feed often steps a train back a block and then forward again, so a step back has to be repeated
       const back=(t.d-d)*(dir?1:-1);
@@ -1612,7 +1650,7 @@ function take(list){ // list: {id,line,ll|(path,d),trip,destCode,destName,cars,d
     t.recent.push([now,d]);while(now-t.recent[0][0]>17000)t.recent.shift(); // every look at the feed, for the speed right now
     trains.set(r.id,t);
   }
-  for(const[id,t]of trains)if(!seen.has(id)&&now-t.seen>15000){t.marker?.remove();trains.delete(id)}
+  for(const[id,t]of trains)if(!seen.has(id)&&now-t.seen>15000)letGo(id,t)
   refreshView();
 }
 function speedOf(t){ // the speed right now: how far it has come in the last 15 seconds or so
@@ -1644,27 +1682,44 @@ function drawTrain(t){ // the drawing is on the canvas; this unseen marker takes
   if(on!==map.hasLayer(t.marker)){if(on){place(t);t.marker.addTo(map)}else t.marker.remove()}
   if(t.marker.isPopupOpen())t.marker.getPopup().update();
 }
-function place(t){t.marker.setLatLng(placeOn(t.path,t.shown))}
-let lastMove=0;
+function place(t){t.marker.setLatLng(placeOn(t.path,t.shown));t.placed=t.shown}
+const ghosts=new Set(); // trains gone from the feed, still fading from the map
+function letGo(id,t){t.marker?.remove();trains.delete(id);if((t.show||0)>.05)ghosts.add(t)}
+// Trains are redrawn 60 times a second, or 30 on a machine that is having trouble keeping up
+let lastMove=0,lastFrame=0,pace=16,slowTill=0;
+function tick(now){
+  const gap=now-lastFrame;lastFrame=now;if(gap<250)pace+=(gap-pace)*.03;if(pace>21)slowTill=now+15000;
+  moveTrains();
+}
 function moveTrains(force){ // a steady run to the latest reported spot, never past it
-  const now=performance.now(),dt=(now-lastMove)/1000;if(!force&&dt<.04)return;lastMove=now;
+  const now=performance.now(),dt=(now-lastMove)/1000;if(!force&&dt<(now<slowTill?.03:.0145))return;lastMove=now;const s=Math.min(dt,1);
+  for(const t of ghosts){t.show=ease(t.show,0,s/.7);if(!t.show)ghosts.delete(t)}
   for(const t of trains.values()){
+    t.show=ease(t.show||0,visible[t.line]?1:0,s/.7);
     if(!t.marker||!visible[t.line])continue;
-    let gap=t.d-t.shown;if(Math.abs(gap)<1){t.sp=0;t.moving=false;if(!force)continue}
+    let gap=t.d-t.shown;
+    // Everything a train does eases in and out of these: how far its doors are open or its steam is up, how hard
+    // it is running, and how brightly it is lit for an alert. It opens up once it has rolled to a stop,
+    // and shuts its doors before it pulls away.
+    const at=atStation(t)&&(Math.abs(gap)<4||gap*(t.dir?1:-1)<0||t.halt>0),lit=alerts[t.id]?.cls;
+    t.halt=ease(t.halt||0,at?1:0,s/1.2);t.run=ease(t.run||0,t.moving?1:0,s/1.1);
+    if(lit)t.lit=lit;t.glow=ease(t.glow||0,lit?1:0,s/.8);
+    if((at||t.halt>.04)&&Math.abs(gap)<600){t.sp=0;t.moving=false;if(force)place(t);continue}
+    if(Math.abs(gap)<1){t.sp=0;t.moving=false;if(!force)continue}
     // Trains are never drawn rolling backwards. A short step back is the feed's noise, so wait for it to catch
     // up; a long one means the drawing was wrong, or the silence long, so go straight there.
     const behind=gap*(t.dir?1:-1)<0;
     if(behind&&Math.abs(gap)<600){gap=0;t.sp=0}
-    if(behind&&gap||Math.abs(gap)>2500)t.shown=t.d;
+    if(behind&&gap||Math.abs(gap)>2500){t.shown=t.d;t.show=0}
     else{
       if(t.aim!==t.d){t.aim=t.d;t.v=Math.min(45,Math.abs(gap)/9)} // paced to get there about when the next report does
       // pulls away and brakes rather than changing speed all at once
-      const want=Math.min(Math.max(3,t.v),Math.max(2,Math.sqrt(6*Math.abs(gap)))),s=Math.min(dt,1);
-      t.sp=(t.sp||0)+Math.max(-9*s,Math.min(5*s,want-(t.sp||0)));
+      const want=Math.min(Math.max(3,t.v),Math.max(1.2,Math.sqrt(3*Math.abs(gap)))); // a long, gentle stop
+      t.sp=(t.sp||0)+Math.max(-9*s,Math.min(3*s,want-(t.sp||0)));
       const step=Math.min(Math.abs(gap),t.sp*s);t.shown+=Math.sign(gap)*step;
-      t.moving=step>.02;if(t.moving)t.turn=(t.turn||0)+s*2.2;
+      t.moving=t.sp>.3;if(t.moving)t.turn=(t.turn||0)+s*Math.min(3.2,.3+t.sp*.28); // wheels turn with the speed
     }
-    place(t);
+    if(force||Math.abs(t.shown-(t.placed??1e9))*2>mpp)place(t); // the tap target only follows by whole pixels
   }
   drawTrains();followRide();
 }
@@ -1786,7 +1841,7 @@ async function pollPredictions(){
   }
 }
 setInterval(pollPredictions,20000);
-function clearTrains(){trains.forEach(t=>t.marker?.remove());trains.clear()}
+function clearTrains(){trains.forEach((t,id)=>letGo(id,t))}
 function notice(){
   const still=mode==='live'&&trains.size>4?Math.floor((Date.now()-movedAt)/60000):0,show=mode==='down'||still>=2||(wantSample&&!PREVIEW);$('notice').hidden=!show;if(!show)return;
   $('noticeText').textContent=wantSample?'These are sample trains, not live ones.':mode==='live'?`WMATA's feed hasn't shown any train move for ${still} minutes. Trains may be held, or the feed may be stuck.`:'WMATA\'s live train feed isn\'t answering. Trying again every 20 seconds.';
@@ -1806,7 +1861,7 @@ document.querySelectorAll('[data-sec]').forEach(b=>b.onclick=()=>openSec(b.datas
 for(const[l,c]of Object.entries(LINES)){
   const b=document.createElement('button');b.className='line-row';b.setAttribute('aria-pressed',visible[l]);
   b.innerHTML=`<span class="swatch" style="background:linear-gradient(90deg,${c.shade[0]} 50%,${c.shade[1]} 50%)"></span><span class="line-lbl">${c.name}<small>${c.ends[0]} to ${c.ends[1]}</small></span><span class="tog"></span>`;
-  b.onclick=()=>{visible[l]=!visible[l];b.setAttribute('aria-pressed',visible[l]);store.set('lines',visible);PATHS.filter(p=>p.line===l).forEach(p=>visible[l]?p.poly.addTo(map):p.poly.remove());showStations();refreshView();drawLabels()};
+  b.onclick=()=>{visible[l]=!visible[l];b.setAttribute('aria-pressed',visible[l]);store.set('lines',visible);PATHS.filter(p=>p.line===l).forEach(p=>{if(visible[l]){p.poly.addTo(map);p.els().forEach(e=>fade(e,1))}else p.els().forEach((e,i)=>fade(e,0,()=>{if(!i&&!visible[l])p.poly.remove()}))});showStations();refreshView();drawLabels()};
   $('lineRows').append(b);
 }
 
@@ -2161,34 +2216,56 @@ function stamp(key,l,w,draw){
   }
   tx.drawImage(c,-half,-tall,c.width/fine,c.height/fine);
 }
+const puffs=LOOK==='pictorial'||LOOK==='survey'; // the steam engines
+// the glow around a train with an alert, coming up and dying away with t.glow
+function alertRing(ring,beat,t){
+  if(!ring)return;
+  tx.strokeStyle=`rgba(${ring},${.35*t.glow})`;tx.lineWidth=8+beat*6;tx.stroke();
+  tx.strokeStyle=`rgba(${ring},${t.glow})`;tx.lineWidth=5+beat;tx.stroke();
+}
+// How old puff i of a plume is (0 to 1) and how thick. Each keeps the strength it left the stack with, so a plume
+// builds one puff at a time, and when the steam is shut off the last ones still drift up and thin out.
+function puffOf(t,plume,i,n,rate,strength){
+  t.beat0??=Math.random();
+  if(calm)return[(i+.5)/n,strength];
+  const p=performance.now()/1000*rate+i/n+t.beat0,k=Math.floor(p),kept=(t[plume]??=[])[i]??={k,a:0};
+  if(kept.k!==k){kept.k=k;kept.a=strength}
+  return[p-k,kept.a];
+}
+const thin=f=>Math.min(1,f*7)*(1-f)*(1+f*.5); // in quickly from nothing, then slowly out
 function drawTrains(){
   if(!origin)return;
   const W=tcv.width/tdpr,H=tcv.height/tdpr,l=carL,w=carW,step=(l+1.6)*mpp,z=map.getZoom(),beat=calm?.5:(Math.sin(performance.now()/190)+1)/2;
   tx.setTransform(tdpr,0,0,tdpr,0,0);tx.clearRect(0,0,W,H);
   drawBoats();
-  const list=[...trains.values()].filter(t=>visible[t.line]).sort((a,b)=>(alerts[a.id]?1:0)-(alerts[b.id]?1:0));
+  const list=[...ghosts,...trains.values()].filter(t=>t.show>0).sort((a,b)=>(alerts[a.id]?1:0)-(alerts[b.id]?1:0));
   const tags=[];
   for(const t of list){
+    const seen=tx.globalAlpha=soft(t.show);
     const side=z>=14?w*.32:z>=12?w*.4:2,n=2,   // two cars: short enough to show where the train really is
       s=t.dir?1:-1,half=n*step/2,mid=Math.max(half,Math.min(t.path.len-half,t.shown)),c0=spot(t.path,mid);
     if(c0[0]<-80||c0[1]<-80||c0[0]>W+80||c0[1]>H+80)continue;
-    const color=LINES[t.line].shade[t.dir],pale=inkOn(color)!=='#fff',ring={'alert-red':'255,60,60','alert-yellow':'255,215,0'}[alerts[t.id]?.cls],cars=[];
+    const color=LINES[t.line].shade[t.dir],pale=inkOn(color)!=='#fff',ring={'alert-red':'255,60,60','alert-yellow':'255,215,0'}[t.glow>0?t.lit:''],cars=[];
     for(let i=0;i<n;i++){
       const c=mid+s*((n-1)/2-i)*step,a=spot(t.path,c+s*l*mpp*.42),b=spot(t.path,c-s*l*mpp*.42),g=Math.atan2(a[1]-b[1],a[0]-b[0]);
       cars.push({x:(a[0]+b[0])/2-Math.sin(g)*side,y:(a[1]+b[1])/2+Math.cos(g)*side,g,nose:!i,tail:i===n-1}); // each direction keeps to its right
     }
-    if(z>=12.5&&labelsOn.letters)tags.push([t.line,cars[1],w,color]);
+    if(z>=12.5&&labelsOn.letters)tags.push([t.line,cars[1],w,seen]);
     { // a soft shadow under each train by day; on the printed maps at night, a glow in its line's colour
       const dark=NIGHT&&LOOK!=='modern',d=l*.34,[p,q]=[cars[0],cars[1]].map((c,i)=>{const k=i?-d:d;return[c.x+Math.cos(c.g)*k,c.y+Math.sin(c.g)*k]});
       const long=Math.hypot(p[0]-q[0],p[1]-q[1]),sprite=shade(dark?color:null,Math.round(long),w),pad=w*1.5;
       tx.save();tx.translate(q[0]+(dark?0:w*.12),q[1]+(dark?0:w*.24));tx.rotate(Math.atan2(p[1]-q[1],p[0]-q[0]));
-      tx.drawImage(sprite,-pad,-pad,Math.round(long)+pad*2,pad*2);tx.restore();
+      tx.drawImage(sprite,-pad,-pad,Math.round(long)+pad*2,pad*2);
+      if(t.halt>0&&!puffs){ // light from the open doors falls on the platform, warming and dimming slowly
+        tx.globalAlpha=seen*soft(t.halt)*(calm?.85:.8+.2*Math.sin(performance.now()/900));
+        tx.drawImage(shade(dark||LOOK==='modern'?'#ffd27a':'#f7a21b',Math.round(long),w),-pad,-pad,Math.round(long)+pad*2,pad*2);
+      }
+      tx.restore();
     }
-    const halt=atStation(t); // stopped with its doors open: each car's doors slide, a steam engine blows off
     const each=f=>{for(const c of cars){tx.save();tx.translate(c.x,c.y);tx.rotate(c.g);if(Math.cos(c.g)<-.01)tx.scale(1,-1);f(c);tx.restore()}};
-    if(T.car){T.car(each,l,w,color,ring,beat,z,halt,t);continue}
+    if(T.car){T.car(each,l,w,color,ring,beat,z,t);continue}
     if(z>=14)each(c=>{if(!c.nose)return;const r=w*2.3,h=tx.createLinearGradient(l/2,0,l/2+r,0);h.addColorStop(0,'rgba(255,240,180,.6)');h.addColorStop(1,'rgba(255,240,180,0)');tx.fillStyle=h;tx.beginPath();tx.moveTo(l/2-1,w*.05);tx.lineTo(l/2+r,-w*.55);tx.lineTo(l/2+r,w*.75);tx.lineTo(l/2-1,w*.3);tx.fill()});
-    each(c=>{carShape(l,w,c.nose,c.tail);tx.lineJoin='round';if(ring){tx.strokeStyle=`rgba(${ring},.35)`;tx.lineWidth=8+beat*6;tx.stroke();tx.strokeStyle=`rgb(${ring})`;tx.lineWidth=5+beat;tx.stroke()}else{tx.strokeStyle='#000';tx.lineWidth=3;tx.stroke()}});
+    each(c=>{carShape(l,w,c.nose,c.tail);tx.lineJoin='round';alertRing(ring,beat,t);if(!ring||t.glow<1){tx.strokeStyle='#000';tx.lineWidth=3;tx.stroke()}});
     each(c=>{stamp([color,c.nose,c.tail],l,w,()=>{
       tx.fillStyle='#8d8797';for(const q of[-.27,.27]){tx.beginPath();tx.arc(l*q,w*.4,w*.13,0,7);tx.fill()}
       carShape(l,w,c.nose,c.tail);tx.fillStyle=color;tx.fill();tx.strokeStyle='rgba(255,255,255,.5)';tx.lineWidth=.8;tx.stroke(); // a pale rim, so dark shades don't shrink into the black
@@ -2199,14 +2276,15 @@ function drawTrains(){
         tx.fillStyle='#fffbe0';tx.beginPath();tx.arc(l/2-w*.09,w*.17,w*.11,0,7);tx.fill()}
       if(c.tail){tx.fillStyle='#ff4d4d';tx.beginPath();tx.arc(-l/2+w*.08,w*.17,w*.09,0,7);tx.fill()}
     });
-      if(halt)doors(l,w,-w*.36,w*.3);
+      if(t.halt>0)doors(l,w,-w*.36,w*.3,t.halt);
     });
   }
   // line letters, so nobody has to tell the lines apart by color alone
   const h=z>=15?17:15,shown=[];tx.font=`700 ${h*.68}px Arial,Helvetica,sans-serif`;tx.textAlign='center';tx.textBaseline='middle';
-  for(const[l,c,w]of tags){const steep=Math.abs(Math.sin(c.g))>.7,x=c.x+(steep?w*.62+13:0),y=c.y-(steep?0:w*.62+h*.62);
+  for(const[l,c,w,seen]of tags){tx.globalAlpha=seen;const steep=Math.abs(Math.sin(c.g))>.7,x=c.x+(steep?w*.62+13:0),y=c.y-(steep?0:w*.62+h*.62);
     if(shown.some(q=>Math.abs(q[0]-x)<24&&Math.abs(q[1]-y)<h+1))continue;shown.push([x,y]);
     tx.beginPath();tx.roundRect(x-11,y-h/2,22,h,h/2);tx.fillStyle=LINES[l].line;tx.fill();tx.strokeStyle='rgba(10,6,4,.75)';tx.lineWidth=1.2;tx.stroke();tx.fillStyle=inkOn(LINES[l].line);tx.fillText(l,x,y+.5)}
+  tx.globalAlpha=1;
 }
 map.on('zoomstart',()=>{tcv.style.opacity=0;bcv.style.opacity=0;lc.style.opacity=0});
 
@@ -2359,15 +2437,14 @@ const PLANE_INK={
   pictorial:{line:night?'#000':'#22160d',body:night?'#d9c9a4':'#fffaf0',wing:'#b4553f',ink:'#22160d'},
   survey:{line:night?'#000':'#2b1d14',body:night?'#c79f72':'#f1dcbc',wing:night?'#8a6841':'#a8472f',wood:night?'#5a4029':'#6f4e2f',ink:'#2b1d14'},
   fifties:{line:night?'#000':'#2f3a44',body:night?'#d7dfe2':'#eef3f4',wing:'#e2513d',beak:'#f08a3c',glass:'#7cc4f2',ink:'#22160d'}}[LOOK];
-// a part's third word says how it moves ("rotor x y" or "screw x y") while the aircraft is flying
-const paintParts=(parts,ink,width,flying)=>parts.map(([c,d,move])=>{const[how,x,y]=(move||'').split(' ');
-  return`<path d="${d}" fill="${c&&ink[c]||'none'}" stroke="${ink.line}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"${how&&flying?` class="${how}" style="transform-origin:${x}px ${y}px"`:''}/>`}).join('');
+// a part's third word says how it moves ("rotor x y" or "screw x y") while the aircraft is flying (see spin in planes.js)
+const paintParts=(parts,ink,width)=>parts.map(([c,d,move])=>{const[how,x,y]=(move||'').split(' ');
+  return`<path d="${d}" fill="${c&&ink[c]||'none'}" stroke="${ink.line}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"${how?` class="${how}" style="transform-origin:${x}px ${y}px"`:''}/>`}).join('');
 // balloons and the air screw stand upright, with a pennant trailing to show which way they're going
 function planeSvg(a,s){
   const art=planeArt(a),way=Math.round(a.track??a.true_heading??0),w=130/s;
-  const flying=!grounded(a); // blades stand still on the ground
-  const body=art.upright?`${paintParts(art.upright,PLANE_INK,w,flying)}<path transform="rotate(${way} 50 50)" d="M50 96L42 116L50 110L58 116Z" fill="${PLANE_INK.wing}" stroke="${PLANE_INK.line}" stroke-width="${w}"/>`
-    :`<g transform="rotate(${way} 50 50)">${paintParts(art,PLANE_INK,w,flying)}</g>`;
+  const body=art.upright?`${paintParts(art.upright,PLANE_INK,w)}<path class="turn" style="transform:rotate(${way}deg)" d="M50 96L42 116L50 110L58 116Z" fill="${PLANE_INK.wing}" stroke="${PLANE_INK.line}" stroke-width="${w}"/>`
+    :`<g class="turn" style="transform:rotate(${way}deg)">${paintParts(art,PLANE_INK,w)}</g>`;
   return`<svg viewBox="0 0 100 100" width="${s}" height="${s}" overflow="visible">${body}</svg>`;
 }
 
@@ -2414,23 +2491,26 @@ const BOATS=[[0,42,.04,'sail'],[0,55,.36,'tour'],[0,38,.68,'sail'],[1,18,.3,'tou
 // their own sheet, under the names and landmarks so a boat sails behind them
 map.createPane('boats').style.cssText+='z-index:420;pointer-events:none';
 const bcv=map.getPane('boats').appendChild(document.createElement('canvas')),bx=bcv.getContext('2d');
-let realBoats=false; // set while the live boats are showing in place of the drawn ones
+let boatShow=0,boatAt=0,realBoats=false; // set while the live boats are showing in place of the drawn ones
 function drawBoats(){
   if(bcv.width!==tcv.width||bcv.height!==tcv.height){bcv.width=tcv.width;bcv.height=tcv.height;bcv.style.width=tcv.style.width;bcv.style.height=tcv.style.height}
   L.DomUtil.setPosition(bcv,origin);bcv.style.opacity=tcv.style.opacity;
-  const g=bx,z=map.getZoom();g.setTransform(tdpr,0,0,tdpr,0,0);g.clearRect(0,0,tcv.width/tdpr,tcv.height/tdpr);if(z<11||realBoats)return;
+  const g=bx,z=map.getZoom();g.setTransform(tdpr,0,0,tdpr,0,0);g.clearRect(0,0,tcv.width/tdpr,tcv.height/tdpr);
+  const s_=Math.min(1,(performance.now()-boatAt)/1000);boatAt=performance.now();boatShow=ease(boatShow,z<11||realBoats?0:1,s_/.8);if(!boatShow||z<11)return;g.globalAlpha=soft(boatShow);
   const k=z<12?13:z<13?18:z<14?26:z<15?36:44,now=calm?0:Date.now()/1000,paper=LOOK!=='modern',ink=NIGHT||!paper?'#000':'#22160d';
   for(const b of BOATS){
     const len=b.d.at(-1),run=(b.s*len*2+now*b.v)%(len*2),back=run>len,m=back?len*2-run:run; // out, then home again
     let i=1;while(i<b.d.length-1&&b.d[i]<m)i++;const f=(m-b.d[i-1])/(b.d[i]-b.d[i-1]||1),a=b.p[i-1],c=b.p[i];
     const q=map.latLngToLayerPoint([a[0]+(c[0]-a[0])*f,a[1]+(c[1]-a[1])*f]),way=(c[1]-a[1])*(back?-1:1)<0?-1:1,bob=calm?0:Math.sin(now*2+b.s*9)*.5;
-    g.save();g.translate(q.x-origin.x,q.y-origin.y);g.scale(way*k/32,k/32);g.lineJoin=g.lineCap='round';
+    b.face=b.face===undefined?way:way>0?ease(b.face,1,s_*1.6):ease(b.face,-1,s_*1.6); // comes about, rather than flipping
+    g.save();g.translate(q.x-origin.x,q.y-origin.y);g.scale((Math.abs(b.face)<.08?.08*way:b.face)*k/32,k/32);g.lineJoin=g.lineCap='round';
     g.strokeStyle=paper&&!NIGHT?'rgba(255,255,255,.75)':'rgba(150,200,240,.55)';g.lineWidth=1.3; // wake
     g.beginPath();for(const[y,l]of[[9,16],[13,10]]){g.moveTo(-17,y);g.quadraticCurveTo(-17-l/2,y-2,-17-l,y+1)}g.stroke();
     g.translate(0,bob);g.strokeStyle=ink;g.lineWidth=1.2;
     for(const[c,d]of SHIPS[b.kind==='sail'?'sail':'ferry']){const path=new Path2D(d);if(c){g.fillStyle=SHIP[c];g.fill(path)}g.stroke(path)}
     g.restore();
   }
+  g.globalAlpha=1;
 }
 
 
@@ -2927,7 +3007,7 @@ function setRoute(p){
   const route=p.stops&&legOf(p.stops,p.a,p.origin);
   const tag=r=>r?.either?'':r?r.from.short+r.to.short:'';
   const changed=tag(route)!==tag(p.route)||p.route===undefined;p.route=route;
-  if(changed){p.marker.setIcon(planeIcon(p));if(p.marker.isPopupOpen())p.marker.getPopup().update()}
+  if(changed){dress(p);if(p.marker.isPopupOpen())p.marker.getPopup().update()}
 }
 function findRoute(p){
   const flight=(p.a.flight||'').trim();if(flight===p.flight){setRoute(p);return}
@@ -2969,10 +3049,13 @@ function drawPath(){
   if(!flownOf||!planes.has(flownOf.a.hex))return clearPath();
   if(!flownOf.traced)return; // nothing until then, rather than a guess that jumps
   const line=[...pathOf(flownOf),planeAt(flownOf)];
-  if(!flown)flown=[L.polyline(line,{pane:'flown',weight:6,color:NIGHT||LOOK==='modern'?'#000':'#fff',opacity:.7,interactive:false}),L.polyline(line,{pane:'flown',weight:2.5,color:NIGHT||LOOK==='modern'?'#ffd479':'#8a1f5c',interactive:false})].map(l=>l.addTo(map));
+  if(!flown){flown=[L.polyline(line,{pane:'flown',weight:6,color:NIGHT||LOOK==='modern'?'#000':'#fff',opacity:.7,interactive:false}),L.polyline(line,{pane:'flown',weight:2.5,color:NIGHT||LOOK==='modern'?'#ffd479':'#8a1f5c',interactive:false})].map(l=>l.addTo(map));
+    // the path draws itself out toward the plane
+    if(!calm)flown.forEach(l=>{const e=l.getElement();if(!e)return;e.setAttribute('pathLength',1);
+      e.animate({strokeDasharray:['1 1','1 1'],strokeDashoffset:[1,0]},{duration:1100,easing:'ease-in-out'})})}
   else flown.forEach(l=>l.setLatLngs(line));
 }
-function clearPath(){flown?.forEach(l=>l.remove());flown=null;flownOf=null}
+function clearPath(){flown?.forEach(l=>fade(l.getElement(),0,()=>l.remove()));flown=null;flownOf=null}
 map.on('popupopen',e=>{const p=[...planes.values()].find(p=>p.marker===e.popup._source);if(!p)return;clearPath();flownOf=p;fetchTrack(p);drawPath()});
 map.on('popupclose',e=>{if(flownOf&&e.popup._source===flownOf.marker)clearPath()});
 function planeIcon(p){
@@ -3000,7 +3083,29 @@ function onward(marker,to,heading,slack){
   marker.setLatLng(to);
 }
 // fast enough to have a forward: a helicopter hovering or backing up is left to do as it does
-const nudge=p=>onward(p.marker,planeAt(p),p.a.gs>40?p.a.track:NaN,600);
+const nudge=p=>{onward(p.marker,planeAt(p),p.a.gs>40?p.a.track:NaN,600);if(p===flownOf&&flown)drawPath()};
+// Planes and boats step along a few times a second and glide between the steps (.gliding in paper.css). A zoom or a
+// jump of the view moves everything at once, so the gliding is off until that has settled.
+let glideTimer=0;
+const glide=on=>{clearTimeout(glideTimer);const c=map.getContainer().classList;if(on)glideTimer=setTimeout(()=>c.add('gliding'),350);else c.remove('gliding')};
+map.on('zoomstart',()=>glide(false));map.on('zoomend viewreset',()=>{glide(false);glide(true)});glide(true);
+// a new picture only when it has changed, so nothing already moving starts over
+function wear(v,icon){const h=icon.options.html+icon.options.iconSize;if(v.worn===h)return false;v.worn=h;v.marker.setIcon(icon);return true}
+function dress(p){
+  const way=Math.round(p.a.track??p.a.true_heading??0);
+  p.way=p.way===undefined?way:p.way+((way-p.way)%360+540)%360-180; // the short way round
+  const icon=planeIcon(p),look=icon.options.html.replace(/rotate\(-?\d+deg\)/,'')+icon.options.iconSize,el=p.marker.getElement();
+  const turn=()=>{const e=el?.querySelector('.turn');if(e)e.style.transform=`rotate(${p.way}deg)`};
+  if(look===p.worn)return turn();
+  p.worn=look;p.marker.setIcon(icon);turn();spin(p);
+}
+// rotors run up to speed on leaving the ground and wind down after landing
+function spin(p){
+  if(calm||!isCopter(p.a))return;
+  const to=grounded(p.a)?0:1;p.spun??=to;clearInterval(p.spinning);
+  const set=()=>p.marker.getElement()?.querySelectorAll('.rotor,.screw').forEach(e=>e.getAnimations().forEach(a=>a.playbackRate=p.spun));
+  set();if(p.spun!==to)p.spinning=setInterval(()=>{p.spun=ease(p.spun,to,.025);set();if(p.spun===to)clearInterval(p.spinning)},100);
+}
 function takePlanes(list){
   const seen=new Set();
   for(const a of list){
@@ -3009,11 +3114,11 @@ function takePlanes(list){
     p.a=a;p.heard=Date.now()-(a.seen_pos||0)*1000;
     const trail=p.trail??=[],spot=[p.heard/1000,a.lat,a.lon];
     if(trail.at(-1)?.[1]!==a.lat||trail.at(-1)?.[2]!==a.lon){trail.push(spot);if(trail.length>500)trail.shift()}
-    if(fresh)p.marker=L.marker(planeAt(p),{pane:'planes',icon:planeIcon(p),alt:'Plane'}).bindPopup(()=>planeHtml(p),{autoPan:false}).addTo(map);
-    else{nudge(p);p.marker.setIcon(planeIcon(p));if(p.marker.isPopupOpen())p.marker.getPopup().update()}
+    if(fresh)p.marker=L.marker(planeAt(p),{pane:'planes',icon:planeIcon(p),alt:'Plane'}).bindPopup(()=>planeHtml(p),{autoPan:false}).addTo(map),dress(p),fade(p.marker.getElement(),1);
+    else{nudge(p);dress(p);if(p.marker.isPopupOpen())p.marker.getPopup().update()}
     findRoute(p);
   }
-  for(const[k,p]of planes)if(!seen.has(k)){p.marker.remove();planes.delete(k)}
+  for(const[k,p]of planes)if(!seen.has(k)){planes.delete(k);clearInterval(p.spinning);fade(p.marker.getElement(),0,()=>p.marker.remove())}
   if(flownOf)drawPath();
 }
 function creditSky(source){
@@ -3049,7 +3154,7 @@ function setPlanes(on){
   else{clearTimeout(skyTimer);takePlanes([]);creditSky();showPlanes()}
 }
 planeBtn.onclick=()=>setPlanes(!planesOn);
-map.on('zoomend',()=>{for(const p of planes.values())p.marker.setIcon(planeIcon(p))});
+map.on('zoomend',()=>{for(const p of planes.values())dress(p)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollSky()});
 setPlanes(planesOn);
 
@@ -3087,10 +3192,10 @@ function takeShips(list){
     const a=f.properties,[lon,lat]=f.geometry?.coordinates||[];if(a.kind!=='vessel'||!Number.isFinite(lat)||!Number.isFinite(lon))continue;
     seen.add(a.mmsi);let s=ships.get(a.mmsi);const fresh=!s;if(fresh)ships.set(a.mmsi,s={});
     s.a=a;s.ll=[lat,lon];s.heard=Date.parse(a.seen)||Date.now();
-    if(fresh)s.marker=L.marker(shipAt(s),{pane:'ships',icon:shipIcon(s),alt:a.name||'Boat'}).bindPopup(()=>shipHtml(s),{autoPan:false}).addTo(map);
-    else{onward(s.marker,shipAt(s),underway(s.a)&&s.a.cog<360?s.a.cog:NaN,120);s.marker.setIcon(shipIcon(s));if(s.marker.isPopupOpen())s.marker.getPopup().update()}
+    if(fresh)s.marker=L.marker(shipAt(s),{pane:'ships',icon:shipIcon(s),alt:a.name||'Boat'}).bindPopup(()=>shipHtml(s),{autoPan:false}).addTo(map),fade(s.marker.getElement(),1);
+    else{onward(s.marker,shipAt(s),underway(s.a)&&s.a.cog<360?s.a.cog:NaN,120);wear(s,shipIcon(s));if(s.marker.isPopupOpen())s.marker.getPopup().update()}
   }
-  for(const[k,s]of ships)if(!seen.has(k)){s.marker.remove();ships.delete(k)}
+  for(const[k,s]of ships)if(!seen.has(k)){ships.delete(k);fade(s.marker.getElement(),0,()=>s.marker.remove())}
 }
 function creditShips(on){
   if(aisCredit)map.attributionControl.removeAttribution(aisCredit);
@@ -3124,7 +3229,7 @@ function setBoats(on){
   else{clearTimeout(aisTimer);takeShips([]);realBoats=false;creditShips();showShips()}
 }
 shipBtn.onclick=()=>setBoats(!boatsOn);
-map.on('zoomend',()=>{for(const s of ships.values())s.marker.setIcon(shipIcon(s))});
+map.on('zoomend',()=>{for(const s of ships.values())wear(s,shipIcon(s))});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollShips()});
 setBoats(boatsOn);
 
@@ -3429,8 +3534,15 @@ function dockPopup(popup){
 }
 let shown=null; // the open box, checked again whenever the map or the thing it belongs to moves
 const replace=()=>{if(shown)dockPopup(shown)};
-map.on('popupopen',e=>{shown=e.popup;shown.getElement()?.classList.remove('docked');shown._source?.on('move',replace);dockPopup(shown);requestAnimationFrame(replace)});
-map.on('popupclose',e=>{e.popup._source?.off('move',replace);shown=null;document.body.classList.remove('sheet-open')});
+// what it belongs to moves in steps, so the box glides from each spot to the next along with it
+function follow(){
+  const el=shown?.getElement();if(!el||calm||el.classList.contains('docked'))return replace();
+  const a=el.getBoundingClientRect();el.glide?.cancel();replace();
+  const b=el.getBoundingClientRect(),x=a.left-b.left,y=a.top-b.top;
+  if((x||y)&&Math.hypot(x,y)<60)el.glide=el.animate({translate:[`${x}px ${y}px`,'0 0']},{duration:250});
+}
+map.on('popupopen',e=>{shown=e.popup;shown.getElement()?.classList.remove('docked');shown._source?.on('move',follow);dockPopup(shown);requestAnimationFrame(replace)});
+map.on('popupclose',e=>{e.popup._source?.off('move',follow);shown=null;document.body.classList.remove('sheet-open')});
 map.on('moveend resize',replace);
 
 // The edges of the sheet darken or fade away as the view nears the furthest it can go.
@@ -3673,7 +3785,7 @@ if(TOMTOM){
 
 // ── Start ─────────────────────────────────────────────────────────
 openPanel(false);
-showTiming();styleRoads();layAll();trainStage();drawLabels();(function loop(){moveTrains();requestAnimationFrame(loop)})();showStations();refreshView();poll();pollPredictions();
+showTiming();styleRoads();layAll();trainStage();drawLabels();(function loop(now){tick(now||performance.now());requestAnimationFrame(loop)})();showStations();refreshView();poll();pollPredictions();
 </script>
 </body>
 </html>

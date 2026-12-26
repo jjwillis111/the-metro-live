@@ -299,8 +299,15 @@ function dockPopup(popup){
 }
 let shown=null; // the open box, checked again whenever the map or the thing it belongs to moves
 const replace=()=>{if(shown)dockPopup(shown)};
-map.on('popupopen',e=>{shown=e.popup;shown.getElement()?.classList.remove('docked');shown._source?.on('move',replace);dockPopup(shown);requestAnimationFrame(replace)});
-map.on('popupclose',e=>{e.popup._source?.off('move',replace);shown=null;document.body.classList.remove('sheet-open')});
+// what it belongs to moves in steps, so the box glides from each spot to the next along with it
+function follow(){
+  const el=shown?.getElement();if(!el||calm||el.classList.contains('docked'))return replace();
+  const a=el.getBoundingClientRect();el.glide?.cancel();replace();
+  const b=el.getBoundingClientRect(),x=a.left-b.left,y=a.top-b.top;
+  if((x||y)&&Math.hypot(x,y)<60)el.glide=el.animate({translate:[`${x}px ${y}px`,'0 0']},{duration:250});
+}
+map.on('popupopen',e=>{shown=e.popup;shown.getElement()?.classList.remove('docked');shown._source?.on('move',follow);dockPopup(shown);requestAnimationFrame(replace)});
+map.on('popupclose',e=>{e.popup._source?.off('move',follow);shown=null;document.body.classList.remove('sheet-open')});
 map.on('moveend resize',replace);
 
 // The edges of the sheet darken or fade away as the view nears the furthest it can go.

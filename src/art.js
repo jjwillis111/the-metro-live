@@ -95,34 +95,56 @@ function stamp(key,l,w,draw){
   }
   tx.drawImage(c,-half,-tall,c.width/fine,c.height/fine);
 }
+const puffs=LOOK==='pictorial'||LOOK==='survey'; // the steam engines
+// the glow around a train with an alert, coming up and dying away with t.glow
+function alertRing(ring,beat,t){
+  if(!ring)return;
+  tx.strokeStyle=`rgba(${ring},${.35*t.glow})`;tx.lineWidth=8+beat*6;tx.stroke();
+  tx.strokeStyle=`rgba(${ring},${t.glow})`;tx.lineWidth=5+beat;tx.stroke();
+}
+// How old puff i of a plume is (0 to 1) and how thick. Each keeps the strength it left the stack with, so a plume
+// builds one puff at a time, and when the steam is shut off the last ones still drift up and thin out.
+function puffOf(t,plume,i,n,rate,strength){
+  t.beat0??=Math.random();
+  if(calm)return[(i+.5)/n,strength];
+  const p=performance.now()/1000*rate+i/n+t.beat0,k=Math.floor(p),kept=(t[plume]??=[])[i]??={k,a:0};
+  if(kept.k!==k){kept.k=k;kept.a=strength}
+  return[p-k,kept.a];
+}
+const thin=f=>Math.min(1,f*7)*(1-f)*(1+f*.5); // in quickly from nothing, then slowly out
 function drawTrains(){
   if(!origin)return;
   const W=tcv.width/tdpr,H=tcv.height/tdpr,l=carL,w=carW,step=(l+1.6)*mpp,z=map.getZoom(),beat=calm?.5:(Math.sin(performance.now()/190)+1)/2;
   tx.setTransform(tdpr,0,0,tdpr,0,0);tx.clearRect(0,0,W,H);
   drawBoats();
-  const list=[...trains.values()].filter(t=>visible[t.line]).sort((a,b)=>(alerts[a.id]?1:0)-(alerts[b.id]?1:0));
+  const list=[...ghosts,...trains.values()].filter(t=>t.show>0).sort((a,b)=>(alerts[a.id]?1:0)-(alerts[b.id]?1:0));
   const tags=[];
   for(const t of list){
+    const seen=tx.globalAlpha=soft(t.show);
     const side=z>=14?w*.32:z>=12?w*.4:2,n=2,   // two cars: short enough to show where the train really is
       s=t.dir?1:-1,half=n*step/2,mid=Math.max(half,Math.min(t.path.len-half,t.shown)),c0=spot(t.path,mid);
     if(c0[0]<-80||c0[1]<-80||c0[0]>W+80||c0[1]>H+80)continue;
-    const color=LINES[t.line].shade[t.dir],pale=inkOn(color)!=='#fff',ring={'alert-red':'255,60,60','alert-yellow':'255,215,0'}[alerts[t.id]?.cls],cars=[];
+    const color=LINES[t.line].shade[t.dir],pale=inkOn(color)!=='#fff',ring={'alert-red':'255,60,60','alert-yellow':'255,215,0'}[t.glow>0?t.lit:''],cars=[];
     for(let i=0;i<n;i++){
       const c=mid+s*((n-1)/2-i)*step,a=spot(t.path,c+s*l*mpp*.42),b=spot(t.path,c-s*l*mpp*.42),g=Math.atan2(a[1]-b[1],a[0]-b[0]);
       cars.push({x:(a[0]+b[0])/2-Math.sin(g)*side,y:(a[1]+b[1])/2+Math.cos(g)*side,g,nose:!i,tail:i===n-1}); // each direction keeps to its right
     }
-    if(z>=12.5&&labelsOn.letters)tags.push([t.line,cars[1],w,color]);
+    if(z>=12.5&&labelsOn.letters)tags.push([t.line,cars[1],w,seen]);
     { // a soft shadow under each train by day; on the printed maps at night, a glow in its line's colour
       const dark=NIGHT&&LOOK!=='modern',d=l*.34,[p,q]=[cars[0],cars[1]].map((c,i)=>{const k=i?-d:d;return[c.x+Math.cos(c.g)*k,c.y+Math.sin(c.g)*k]});
       const long=Math.hypot(p[0]-q[0],p[1]-q[1]),sprite=shade(dark?color:null,Math.round(long),w),pad=w*1.5;
       tx.save();tx.translate(q[0]+(dark?0:w*.12),q[1]+(dark?0:w*.24));tx.rotate(Math.atan2(p[1]-q[1],p[0]-q[0]));
-      tx.drawImage(sprite,-pad,-pad,Math.round(long)+pad*2,pad*2);tx.restore();
+      tx.drawImage(sprite,-pad,-pad,Math.round(long)+pad*2,pad*2);
+      if(t.halt>0&&!puffs){ // light from the open doors falls on the platform, warming and dimming slowly
+        tx.globalAlpha=seen*soft(t.halt)*(calm?.85:.8+.2*Math.sin(performance.now()/900));
+        tx.drawImage(shade(dark||LOOK==='modern'?'#ffd27a':'#f7a21b',Math.round(long),w),-pad,-pad,Math.round(long)+pad*2,pad*2);
+      }
+      tx.restore();
     }
-    const halt=atStation(t); // stopped with its doors open: each car's doors slide, a steam engine blows off
     const each=f=>{for(const c of cars){tx.save();tx.translate(c.x,c.y);tx.rotate(c.g);if(Math.cos(c.g)<-.01)tx.scale(1,-1);f(c);tx.restore()}};
-    if(T.car){T.car(each,l,w,color,ring,beat,z,halt,t);continue}
+    if(T.car){T.car(each,l,w,color,ring,beat,z,t);continue}
     if(z>=14)each(c=>{if(!c.nose)return;const r=w*2.3,h=tx.createLinearGradient(l/2,0,l/2+r,0);h.addColorStop(0,'rgba(255,240,180,.6)');h.addColorStop(1,'rgba(255,240,180,0)');tx.fillStyle=h;tx.beginPath();tx.moveTo(l/2-1,w*.05);tx.lineTo(l/2+r,-w*.55);tx.lineTo(l/2+r,w*.75);tx.lineTo(l/2-1,w*.3);tx.fill()});
-    each(c=>{carShape(l,w,c.nose,c.tail);tx.lineJoin='round';if(ring){tx.strokeStyle=`rgba(${ring},.35)`;tx.lineWidth=8+beat*6;tx.stroke();tx.strokeStyle=`rgb(${ring})`;tx.lineWidth=5+beat;tx.stroke()}else{tx.strokeStyle='#000';tx.lineWidth=3;tx.stroke()}});
+    each(c=>{carShape(l,w,c.nose,c.tail);tx.lineJoin='round';alertRing(ring,beat,t);if(!ring||t.glow<1){tx.strokeStyle='#000';tx.lineWidth=3;tx.stroke()}});
     each(c=>{stamp([color,c.nose,c.tail],l,w,()=>{
       tx.fillStyle='#8d8797';for(const q of[-.27,.27]){tx.beginPath();tx.arc(l*q,w*.4,w*.13,0,7);tx.fill()}
       carShape(l,w,c.nose,c.tail);tx.fillStyle=color;tx.fill();tx.strokeStyle='rgba(255,255,255,.5)';tx.lineWidth=.8;tx.stroke(); // a pale rim, so dark shades don't shrink into the black
@@ -133,13 +155,14 @@ function drawTrains(){
         tx.fillStyle='#fffbe0';tx.beginPath();tx.arc(l/2-w*.09,w*.17,w*.11,0,7);tx.fill()}
       if(c.tail){tx.fillStyle='#ff4d4d';tx.beginPath();tx.arc(-l/2+w*.08,w*.17,w*.09,0,7);tx.fill()}
     });
-      if(halt)doors(l,w,-w*.36,w*.3);
+      if(t.halt>0)doors(l,w,-w*.36,w*.3,t.halt);
     });
   }
   // line letters, so nobody has to tell the lines apart by color alone
   const h=z>=15?17:15,shown=[];tx.font=`700 ${h*.68}px Arial,Helvetica,sans-serif`;tx.textAlign='center';tx.textBaseline='middle';
-  for(const[l,c,w]of tags){const steep=Math.abs(Math.sin(c.g))>.7,x=c.x+(steep?w*.62+13:0),y=c.y-(steep?0:w*.62+h*.62);
+  for(const[l,c,w,seen]of tags){tx.globalAlpha=seen;const steep=Math.abs(Math.sin(c.g))>.7,x=c.x+(steep?w*.62+13:0),y=c.y-(steep?0:w*.62+h*.62);
     if(shown.some(q=>Math.abs(q[0]-x)<24&&Math.abs(q[1]-y)<h+1))continue;shown.push([x,y]);
     tx.beginPath();tx.roundRect(x-11,y-h/2,22,h,h/2);tx.fillStyle=LINES[l].line;tx.fill();tx.strokeStyle='rgba(10,6,4,.75)';tx.lineWidth=1.2;tx.stroke();tx.fillStyle=inkOn(LINES[l].line);tx.fillText(l,x,y+.5)}
+  tx.globalAlpha=1;
 }
 map.on('zoomstart',()=>{tcv.style.opacity=0;bcv.style.opacity=0;lc.style.opacity=0});

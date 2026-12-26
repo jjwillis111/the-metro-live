@@ -94,6 +94,14 @@ let riding=null; // the train being followed (extras.js); a remembered view can 
 let mode='',trains=new Map(),predictions=null,predAt=0,keyError='',alerts={},selected=null,feedTime=0,movedAt=0;
 
 // ── Map ───────────────────────────────────────────────────────────
+// Nothing on the page should pop in or vanish: this fades an element in, or out and then calls back
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function fade(el,on,then){
+  if(!el||still||document.hidden)return then?.();
+  el.animate({opacity:on?[0,1]:[1,0]},{duration:on?500:350,easing:'ease-in-out',fill:on?'none':'forwards'});
+  if(then)setTimeout(()=>{then();el.getAnimations().forEach(a=>a.playState==='finished'&&a.cancel())},360); // not onfinish: that waits while the tab is hidden
+}
+const ease=(now,to,step)=>still?to:now<to?Math.min(to,now+step):Math.max(to,now-step),soft=x=>x*x*(3-2*x);
 let locked=store.get('locked',null); // a view the visitor chose to hold on to
 const last=locked||(()=>{try{return JSON.parse(sessionStorage.getItem('metroLive.view'))}catch{return null}})(); // keep the spot when switching maps
 const map=L.map('map',{center:last?.c||T.center,zoom:last?.z||13,zoomControl:false,minZoom:9,zoomSnap:.5,wheelPxPerZoomLevel:90});
@@ -118,6 +126,7 @@ function placeOn(p,d){
 PATHS.forEach(p=>{
   p.from=PATHS.find(q=>q.line===p.line)===p?0:p.stops.find(s=>s.st===byCode.D08).i;
   p.poly=L.layerGroup(T.stroke.map(o=>L.polyline([],{color:LINES[p.line].line,smoothFactor:.6,interactive:false,...o})));
+  p.els=()=>p.poly.getLayers().map(l=>l.getElement());
   if(visible[p.line])p.poly.addTo(map);
 });
 function layAll(){const z=map.getZoom();$('map').classList.toggle('far',z<11);document.body.classList.toggle('near',z>=14);PATHS.forEach(p=>{layPath(p);p.poly.getLayers().forEach((l,i)=>{l.setStyle({weight:T.stroke[i].weight*(z>=14?1.55:1)});l.setLatLngs(p.xy.slice(p.from))})});moveTrains(true)}
@@ -224,7 +233,7 @@ function take(list){ // list: {id,line,ll|(path,d),trip,destCode,destName,cars,d
     if(!t||t.path!==path||Math.abs(t.shown-d)>3000){
       // on a change of route, the drawn spot carries across where the two run together, so nothing hops
       const was=t&&t.path!==path&&nearest(path,placeOn(t.path,t.shown));
-      t=Object.assign(t||{id:r.id},{shown:was&&was.off<150&&Math.abs(was.d-d)<1500?was.d:d,v:0,aim:null,held:0,hist:[],recent:[],fresh:true});
+      t=Object.assign(t||{id:r.id},{show:was&&was.off<150&&Math.abs(was.d-d)<1500?t.show:0,shown:was&&was.off<150&&Math.abs(was.d-d)<1500?was.d:d,v:0,aim:null,held:0,hist:[],recent:[],fresh:true});
     }else if(t.dir===dir&&!/doors open/i.test(r.desc||'')){
       // the feed often steps a train back a block and then forward again, so a step back has to be repeated
       const back=(t.d-d)*(dir?1:-1);
@@ -238,7 +247,7 @@ function take(list){ // list: {id,line,ll|(path,d),trip,destCode,destName,cars,d
     t.recent.push([now,d]);while(now-t.recent[0][0]>17000)t.recent.shift(); // every look at the feed, for the speed right now
     trains.set(r.id,t);
   }
-  for(const[id,t]of trains)if(!seen.has(id)&&now-t.seen>15000){t.marker?.remove();trains.delete(id)}
+  for(const[id,t]of trains)if(!seen.has(id)&&now-t.seen>15000)letGo(id,t)
   refreshView();
 }
 function speedOf(t){ // the speed right now: how far it has come in the last 15 seconds or so
@@ -270,27 +279,44 @@ function drawTrain(t){ // the drawing is on the canvas; this unseen marker takes
   if(on!==map.hasLayer(t.marker)){if(on){place(t);t.marker.addTo(map)}else t.marker.remove()}
   if(t.marker.isPopupOpen())t.marker.getPopup().update();
 }
-function place(t){t.marker.setLatLng(placeOn(t.path,t.shown))}
-let lastMove=0;
+function place(t){t.marker.setLatLng(placeOn(t.path,t.shown));t.placed=t.shown}
+const ghosts=new Set(); // trains gone from the feed, still fading from the map
+function letGo(id,t){t.marker?.remove();trains.delete(id);if((t.show||0)>.05)ghosts.add(t)}
+// Trains are redrawn 60 times a second, or 30 on a machine that is having trouble keeping up
+let lastMove=0,lastFrame=0,pace=16,slowTill=0;
+function tick(now){
+  const gap=now-lastFrame;lastFrame=now;if(gap<250)pace+=(gap-pace)*.03;if(pace>21)slowTill=now+15000;
+  moveTrains();
+}
 function moveTrains(force){ // a steady run to the latest reported spot, never past it
-  const now=performance.now(),dt=(now-lastMove)/1000;if(!force&&dt<.04)return;lastMove=now;
+  const now=performance.now(),dt=(now-lastMove)/1000;if(!force&&dt<(now<slowTill?.03:.0145))return;lastMove=now;const s=Math.min(dt,1);
+  for(const t of ghosts){t.show=ease(t.show,0,s/.7);if(!t.show)ghosts.delete(t)}
   for(const t of trains.values()){
+    t.show=ease(t.show||0,visible[t.line]?1:0,s/.7);
     if(!t.marker||!visible[t.line])continue;
-    let gap=t.d-t.shown;if(Math.abs(gap)<1){t.sp=0;t.moving=false;if(!force)continue}
+    let gap=t.d-t.shown;
+    // Everything a train does eases in and out of these: how far its doors are open or its steam is up, how hard
+    // it is running, and how brightly it is lit for an alert. It opens up once it has rolled to a stop,
+    // and shuts its doors before it pulls away.
+    const at=atStation(t)&&(Math.abs(gap)<4||gap*(t.dir?1:-1)<0||t.halt>0),lit=alerts[t.id]?.cls;
+    t.halt=ease(t.halt||0,at?1:0,s/1.2);t.run=ease(t.run||0,t.moving?1:0,s/1.1);
+    if(lit)t.lit=lit;t.glow=ease(t.glow||0,lit?1:0,s/.8);
+    if((at||t.halt>.04)&&Math.abs(gap)<600){t.sp=0;t.moving=false;if(force)place(t);continue}
+    if(Math.abs(gap)<1){t.sp=0;t.moving=false;if(!force)continue}
     // Trains are never drawn rolling backwards. A short step back is the feed's noise, so wait for it to catch
     // up; a long one means the drawing was wrong, or the silence long, so go straight there.
     const behind=gap*(t.dir?1:-1)<0;
     if(behind&&Math.abs(gap)<600){gap=0;t.sp=0}
-    if(behind&&gap||Math.abs(gap)>2500)t.shown=t.d;
+    if(behind&&gap||Math.abs(gap)>2500){t.shown=t.d;t.show=0}
     else{
       if(t.aim!==t.d){t.aim=t.d;t.v=Math.min(45,Math.abs(gap)/9)} // paced to get there about when the next report does
       // pulls away and brakes rather than changing speed all at once
-      const want=Math.min(Math.max(3,t.v),Math.max(2,Math.sqrt(6*Math.abs(gap)))),s=Math.min(dt,1);
-      t.sp=(t.sp||0)+Math.max(-9*s,Math.min(5*s,want-(t.sp||0)));
+      const want=Math.min(Math.max(3,t.v),Math.max(1.2,Math.sqrt(3*Math.abs(gap)))); // a long, gentle stop
+      t.sp=(t.sp||0)+Math.max(-9*s,Math.min(3*s,want-(t.sp||0)));
       const step=Math.min(Math.abs(gap),t.sp*s);t.shown+=Math.sign(gap)*step;
-      t.moving=step>.02;if(t.moving)t.turn=(t.turn||0)+s*2.2;
+      t.moving=t.sp>.3;if(t.moving)t.turn=(t.turn||0)+s*Math.min(3.2,.3+t.sp*.28); // wheels turn with the speed
     }
-    place(t);
+    if(force||Math.abs(t.shown-(t.placed??1e9))*2>mpp)place(t); // the tap target only follows by whole pixels
   }
   drawTrains();followRide();
 }
@@ -412,7 +438,7 @@ async function pollPredictions(){
   }
 }
 setInterval(pollPredictions,20000);
-function clearTrains(){trains.forEach(t=>t.marker?.remove());trains.clear()}
+function clearTrains(){trains.forEach((t,id)=>letGo(id,t))}
 function notice(){
   const still=mode==='live'&&trains.size>4?Math.floor((Date.now()-movedAt)/60000):0,show=mode==='down'||still>=2||(wantSample&&!PREVIEW);$('notice').hidden=!show;if(!show)return;
   $('noticeText').textContent=wantSample?'These are sample trains, not live ones.':mode==='live'?`WMATA's feed hasn't shown any train move for ${still} minutes. Trains may be held, or the feed may be stuck.`:'WMATA\'s live train feed isn\'t answering. Trying again every 20 seconds.';
@@ -432,7 +458,7 @@ document.querySelectorAll('[data-sec]').forEach(b=>b.onclick=()=>openSec(b.datas
 for(const[l,c]of Object.entries(LINES)){
   const b=document.createElement('button');b.className='line-row';b.setAttribute('aria-pressed',visible[l]);
   b.innerHTML=`<span class="swatch" style="background:linear-gradient(90deg,${c.shade[0]} 50%,${c.shade[1]} 50%)"></span><span class="line-lbl">${c.name}<small>${c.ends[0]} to ${c.ends[1]}</small></span><span class="tog"></span>`;
-  b.onclick=()=>{visible[l]=!visible[l];b.setAttribute('aria-pressed',visible[l]);store.set('lines',visible);PATHS.filter(p=>p.line===l).forEach(p=>visible[l]?p.poly.addTo(map):p.poly.remove());showStations();refreshView();drawLabels()};
+  b.onclick=()=>{visible[l]=!visible[l];b.setAttribute('aria-pressed',visible[l]);store.set('lines',visible);PATHS.filter(p=>p.line===l).forEach(p=>{if(visible[l]){p.poly.addTo(map);p.els().forEach(e=>fade(e,1))}else p.els().forEach((e,i)=>fade(e,0,()=>{if(!i&&!visible[l])p.poly.remove()}))});showStations();refreshView();drawLabels()};
   $('lineRows').append(b);
 }
 
@@ -501,4 +527,4 @@ $('keyForm').onsubmit=e=>{e.preventDefault();key=$('keyInput').value.trim();stor
 
 // ── Start ─────────────────────────────────────────────────────────
 openPanel(false);
-showTiming();styleRoads();layAll();trainStage();drawLabels();(function loop(){moveTrains();requestAnimationFrame(loop)})();showStations();refreshView();poll();pollPredictions();
+showTiming();styleRoads();layAll();trainStage();drawLabels();(function loop(now){tick(now||performance.now());requestAnimationFrame(loop)})();showStations();refreshView();poll();pollPredictions();

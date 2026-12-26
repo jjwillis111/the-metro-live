@@ -31,15 +31,14 @@ const PLANE_INK={
   pictorial:{line:night?'#000':'#22160d',body:night?'#d9c9a4':'#fffaf0',wing:'#b4553f',ink:'#22160d'},
   survey:{line:night?'#000':'#2b1d14',body:night?'#c79f72':'#f1dcbc',wing:night?'#8a6841':'#a8472f',wood:night?'#5a4029':'#6f4e2f',ink:'#2b1d14'},
   fifties:{line:night?'#000':'#2f3a44',body:night?'#d7dfe2':'#eef3f4',wing:'#e2513d',beak:'#f08a3c',glass:'#7cc4f2',ink:'#22160d'}}[LOOK];
-// a part's third word says how it moves ("rotor x y" or "screw x y") while the aircraft is flying
-const paintParts=(parts,ink,width,flying)=>parts.map(([c,d,move])=>{const[how,x,y]=(move||'').split(' ');
-  return`<path d="${d}" fill="${c&&ink[c]||'none'}" stroke="${ink.line}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"${how&&flying?` class="${how}" style="transform-origin:${x}px ${y}px"`:''}/>`}).join('');
+// a part's third word says how it moves ("rotor x y" or "screw x y") while the aircraft is flying (see spin in planes.js)
+const paintParts=(parts,ink,width)=>parts.map(([c,d,move])=>{const[how,x,y]=(move||'').split(' ');
+  return`<path d="${d}" fill="${c&&ink[c]||'none'}" stroke="${ink.line}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"${how?` class="${how}" style="transform-origin:${x}px ${y}px"`:''}/>`}).join('');
 // balloons and the air screw stand upright, with a pennant trailing to show which way they're going
 function planeSvg(a,s){
   const art=planeArt(a),way=Math.round(a.track??a.true_heading??0),w=130/s;
-  const flying=!grounded(a); // blades stand still on the ground
-  const body=art.upright?`${paintParts(art.upright,PLANE_INK,w,flying)}<path transform="rotate(${way} 50 50)" d="M50 96L42 116L50 110L58 116Z" fill="${PLANE_INK.wing}" stroke="${PLANE_INK.line}" stroke-width="${w}"/>`
-    :`<g transform="rotate(${way} 50 50)">${paintParts(art,PLANE_INK,w,flying)}</g>`;
+  const body=art.upright?`${paintParts(art.upright,PLANE_INK,w)}<path class="turn" style="transform:rotate(${way}deg)" d="M50 96L42 116L50 110L58 116Z" fill="${PLANE_INK.wing}" stroke="${PLANE_INK.line}" stroke-width="${w}"/>`
+    :`<g class="turn" style="transform:rotate(${way}deg)">${paintParts(art,PLANE_INK,w)}</g>`;
   return`<svg viewBox="0 0 100 100" width="${s}" height="${s}" overflow="visible">${body}</svg>`;
 }
 

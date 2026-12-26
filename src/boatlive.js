@@ -32,10 +32,10 @@ function takeShips(list){
     const a=f.properties,[lon,lat]=f.geometry?.coordinates||[];if(a.kind!=='vessel'||!Number.isFinite(lat)||!Number.isFinite(lon))continue;
     seen.add(a.mmsi);let s=ships.get(a.mmsi);const fresh=!s;if(fresh)ships.set(a.mmsi,s={});
     s.a=a;s.ll=[lat,lon];s.heard=Date.parse(a.seen)||Date.now();
-    if(fresh)s.marker=L.marker(shipAt(s),{pane:'ships',icon:shipIcon(s),alt:a.name||'Boat'}).bindPopup(()=>shipHtml(s),{autoPan:false}).addTo(map);
-    else{onward(s.marker,shipAt(s),underway(s.a)&&s.a.cog<360?s.a.cog:NaN,120);s.marker.setIcon(shipIcon(s));if(s.marker.isPopupOpen())s.marker.getPopup().update()}
+    if(fresh)s.marker=L.marker(shipAt(s),{pane:'ships',icon:shipIcon(s),alt:a.name||'Boat'}).bindPopup(()=>shipHtml(s),{autoPan:false}).addTo(map),fade(s.marker.getElement(),1);
+    else{onward(s.marker,shipAt(s),underway(s.a)&&s.a.cog<360?s.a.cog:NaN,120);wear(s,shipIcon(s));if(s.marker.isPopupOpen())s.marker.getPopup().update()}
   }
-  for(const[k,s]of ships)if(!seen.has(k)){s.marker.remove();ships.delete(k)}
+  for(const[k,s]of ships)if(!seen.has(k)){ships.delete(k);fade(s.marker.getElement(),0,()=>s.marker.remove())}
 }
 function creditShips(on){
   if(aisCredit)map.attributionControl.removeAttribution(aisCredit);
@@ -69,6 +69,6 @@ function setBoats(on){
   else{clearTimeout(aisTimer);takeShips([]);realBoats=false;creditShips();showShips()}
 }
 shipBtn.onclick=()=>setBoats(!boatsOn);
-map.on('zoomend',()=>{for(const s of ships.values())s.marker.setIcon(shipIcon(s))});
+map.on('zoomend',()=>{for(const s of ships.values())wear(s,shipIcon(s))});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollShips()});
 setBoats(boatsOn);

@@ -70,7 +70,7 @@ function setRoute(p){
   const route=p.stops&&legOf(p.stops,p.a,p.origin);
   const tag=r=>r?.either?'':r?r.from.short+r.to.short:'';
   const changed=tag(route)!==tag(p.route)||p.route===undefined;p.route=route;
-  if(changed){p.marker.setIcon(planeIcon(p));if(p.marker.isPopupOpen())p.marker.getPopup().update()}
+  if(changed){dress(p);if(p.marker.isPopupOpen())p.marker.getPopup().update()}
 }
 function findRoute(p){
   const flight=(p.a.flight||'').trim();if(flight===p.flight){setRoute(p);return}
@@ -112,10 +112,13 @@ function drawPath(){
   if(!flownOf||!planes.has(flownOf.a.hex))return clearPath();
   if(!flownOf.traced)return; // nothing until then, rather than a guess that jumps
   const line=[...pathOf(flownOf),planeAt(flownOf)];
-  if(!flown)flown=[L.polyline(line,{pane:'flown',weight:6,color:NIGHT||LOOK==='modern'?'#000':'#fff',opacity:.7,interactive:false}),L.polyline(line,{pane:'flown',weight:2.5,color:NIGHT||LOOK==='modern'?'#ffd479':'#8a1f5c',interactive:false})].map(l=>l.addTo(map));
+  if(!flown){flown=[L.polyline(line,{pane:'flown',weight:6,color:NIGHT||LOOK==='modern'?'#000':'#fff',opacity:.7,interactive:false}),L.polyline(line,{pane:'flown',weight:2.5,color:NIGHT||LOOK==='modern'?'#ffd479':'#8a1f5c',interactive:false})].map(l=>l.addTo(map));
+    // the path draws itself out toward the plane
+    if(!calm)flown.forEach(l=>{const e=l.getElement();if(!e)return;e.setAttribute('pathLength',1);
+      e.animate({strokeDasharray:['1 1','1 1'],strokeDashoffset:[1,0]},{duration:1100,easing:'ease-in-out'})})}
   else flown.forEach(l=>l.setLatLngs(line));
 }
-function clearPath(){flown?.forEach(l=>l.remove());flown=null;flownOf=null}
+function clearPath(){flown?.forEach(l=>fade(l.getElement(),0,()=>l.remove()));flown=null;flownOf=null}
 map.on('popupopen',e=>{const p=[...planes.values()].find(p=>p.marker===e.popup._source);if(!p)return;clearPath();flownOf=p;fetchTrack(p);drawPath()});
 map.on('popupclose',e=>{if(flownOf&&e.popup._source===flownOf.marker)clearPath()});
 function planeIcon(p){
@@ -143,7 +146,29 @@ function onward(marker,to,heading,slack){
   marker.setLatLng(to);
 }
 // fast enough to have a forward: a helicopter hovering or backing up is left to do as it does
-const nudge=p=>onward(p.marker,planeAt(p),p.a.gs>40?p.a.track:NaN,600);
+const nudge=p=>{onward(p.marker,planeAt(p),p.a.gs>40?p.a.track:NaN,600);if(p===flownOf&&flown)drawPath()};
+// Planes and boats step along a few times a second and glide between the steps (.gliding in paper.css). A zoom or a
+// jump of the view moves everything at once, so the gliding is off until that has settled.
+let glideTimer=0;
+const glide=on=>{clearTimeout(glideTimer);const c=map.getContainer().classList;if(on)glideTimer=setTimeout(()=>c.add('gliding'),350);else c.remove('gliding')};
+map.on('zoomstart',()=>glide(false));map.on('zoomend viewreset',()=>{glide(false);glide(true)});glide(true);
+// a new picture only when it has changed, so nothing already moving starts over
+function wear(v,icon){const h=icon.options.html+icon.options.iconSize;if(v.worn===h)return false;v.worn=h;v.marker.setIcon(icon);return true}
+function dress(p){
+  const way=Math.round(p.a.track??p.a.true_heading??0);
+  p.way=p.way===undefined?way:p.way+((way-p.way)%360+540)%360-180; // the short way round
+  const icon=planeIcon(p),look=icon.options.html.replace(/rotate\(-?\d+deg\)/,'')+icon.options.iconSize,el=p.marker.getElement();
+  const turn=()=>{const e=el?.querySelector('.turn');if(e)e.style.transform=`rotate(${p.way}deg)`};
+  if(look===p.worn)return turn();
+  p.worn=look;p.marker.setIcon(icon);turn();spin(p);
+}
+// rotors run up to speed on leaving the ground and wind down after landing
+function spin(p){
+  if(calm||!isCopter(p.a))return;
+  const to=grounded(p.a)?0:1;p.spun??=to;clearInterval(p.spinning);
+  const set=()=>p.marker.getElement()?.querySelectorAll('.rotor,.screw').forEach(e=>e.getAnimations().forEach(a=>a.playbackRate=p.spun));
+  set();if(p.spun!==to)p.spinning=setInterval(()=>{p.spun=ease(p.spun,to,.025);set();if(p.spun===to)clearInterval(p.spinning)},100);
+}
 function takePlanes(list){
   const seen=new Set();
   for(const a of list){
@@ -152,11 +177,11 @@ function takePlanes(list){
     p.a=a;p.heard=Date.now()-(a.seen_pos||0)*1000;
     const trail=p.trail??=[],spot=[p.heard/1000,a.lat,a.lon];
     if(trail.at(-1)?.[1]!==a.lat||trail.at(-1)?.[2]!==a.lon){trail.push(spot);if(trail.length>500)trail.shift()}
-    if(fresh)p.marker=L.marker(planeAt(p),{pane:'planes',icon:planeIcon(p),alt:'Plane'}).bindPopup(()=>planeHtml(p),{autoPan:false}).addTo(map);
-    else{nudge(p);p.marker.setIcon(planeIcon(p));if(p.marker.isPopupOpen())p.marker.getPopup().update()}
+    if(fresh)p.marker=L.marker(planeAt(p),{pane:'planes',icon:planeIcon(p),alt:'Plane'}).bindPopup(()=>planeHtml(p),{autoPan:false}).addTo(map),dress(p),fade(p.marker.getElement(),1);
+    else{nudge(p);dress(p);if(p.marker.isPopupOpen())p.marker.getPopup().update()}
     findRoute(p);
   }
-  for(const[k,p]of planes)if(!seen.has(k)){p.marker.remove();planes.delete(k)}
+  for(const[k,p]of planes)if(!seen.has(k)){planes.delete(k);clearInterval(p.spinning);fade(p.marker.getElement(),0,()=>p.marker.remove())}
   if(flownOf)drawPath();
 }
 function creditSky(source){
@@ -192,6 +217,6 @@ function setPlanes(on){
   else{clearTimeout(skyTimer);takePlanes([]);creditSky();showPlanes()}
 }
 planeBtn.onclick=()=>setPlanes(!planesOn);
-map.on('zoomend',()=>{for(const p of planes.values())p.marker.setIcon(planeIcon(p))});
+map.on('zoomend',()=>{for(const p of planes.values())dress(p)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollSky()});
 setPlanes(planesOn);
