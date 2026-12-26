@@ -1739,23 +1739,46 @@ function updateAlerts(){
 function take(list){ // list: {id,line,ll|(path,d),trip,destCode,destName,cars,desc}
   const seen=new Set(),now=Date.now();
   for(const r of list){
+    if(retired.has(r.id)){ // the feed goes on listing a train's old number for a while after giving it a new one
+      const w=retired.get(r.id),heir=trains.get(w.to);
+      if(heir&&(!r.ll||metres(r.ll,heir.path.pts[heir.path.dist.findIndex(x=>x>=heir.d)]||r.ll)<900)){w.at=now;continue}
+      retired.delete(r.id);
+    }
+    if(!r.ll&&!r.path){ // listed, but with no position for the moment: it is still out there, so it stays on the map
+      const t=trains.get(r.id);if(t&&now-t.seen<90000){seen.add(r.id);t.desc=r.desc||'';calling(t,now)}
+      continue;
+    }
     let path=r.path,d=r.d;const dest=byCode[r.destCode]||null;
     if(!path){
       const rank=ps=>ps.map(p=>({p,...nearest(p,r.ll)})).sort((a,b)=>a.off-b.off||(dest&&stopOn(b.p,dest)?1:0)-(dest&&stopOn(a.p,dest)?1:0));
       let c=rank(PATHS.filter(p=>p.line===r.line));
       const headed=c.find(x=>dest&&stopOn(x.p,dest)&&x.off<=c[0].off+30);
-      let best=headed||c[0];
+      const had=trains.get(r.id)?.path,same=c.find(x=>x.p===had&&x.off<=c[0].off+30&&(!dest||stopOn(x.p,dest)||!headed));
+      let best=same||headed||c[0];
       if(best.off>400){best=rank(PATHS)[0];if(best.off>400)continue} // a yard, not the main line
       path=best.p;d=best.d;
+    }
+    // a train at a platform covers two of the feed's blocks, and its spot hops 130 m or more between them while it stands there;
+    // the station's name, "motion" and the doors say that it is still in
+    if(r.desc){
+      const c=trains.get(r.id)?.call,s=path.stops.reduce((a,b)=>Math.abs(b.d-d)<Math.abs(a.d-d)?b:a);
+      if(Math.abs(s.d-d)<300&&(/motion|doors open/i.test(r.desc)||c?.s===s&&!c.opened))d=s.d;
     }
     const end=dest&&stopOn(path,dest);
     const dir=end&&Math.abs(end.d-d)>300?(end.d>d?1:0):end===path.stops.at(-1)?1:end===path.stops[0]?0:(r.trip===2?0:1);
     seen.add(r.id);
     let t=trains.get(r.id);
+    // A new number in the very place of a train going the same way is that train, renumbered. Not near the end of a run,
+    // where one train can wait behind another.
+    if(!t&&d>800&&path.len-d>800&&!(end&&Math.abs(end.d-d)<800)){
+      const old=[...trains.values()].find(o=>o.path===path&&o.dir===dir&&Math.abs(o.d-d)<350);
+      if(old){trains.delete(old.id);seen.delete(old.id);retired.set(old.id,{to:r.id,at:now});if(riding===old.id)riding=r.id;old.id=r.id;trains.set(r.id,t=old)}
+    }
     if(!t||t.path!==path||Math.abs(t.shown-d)>3000){
       // on a change of route, the drawn spot carries across where the two run together, so nothing hops
       const was=t&&t.path!==path&&nearest(path,placeOn(t.path,t.shown));
-      t=Object.assign(t||{id:r.id},{show:was&&was.off<150&&Math.abs(was.d-d)<1500?t.show:0,shown:was&&was.off<150&&Math.abs(was.d-d)<1500?was.d:d,unmoved:true,v:0,aim:null,held:0,hist:[],recent:[],fresh:true});
+      if(t&&!(was&&was.off<150&&Math.abs(was.d-d)<1500))leaveGhost(t);
+      t=Object.assign(t||{id:r.id},{show:was&&was.off<150&&Math.abs(was.d-d)<1500?t.show:0,shown:was&&was.off<150&&Math.abs(was.d-d)<1500?was.d:d,unmoved:true,call:null,held:0,hist:[],recent:[],fresh:true});
     }else if(t.dir===dir&&!/doors open/i.test(r.desc||'')){
       // the feed often steps a train back a block and then forward again, so a step back has to be repeated
       const back=(t.d-d)*(dir?1:-1);
@@ -1765,41 +1788,80 @@ function take(list){ // list: {id,line,ll|(path,d),trip,destCode,destName,cars,d
     const then=t.path===path&&t.hist[0],gone=then?d-then[1]:0,way=Math.abs(gone)>400&&Math.abs(gone)<3000?(gone>0?1:0):dir;
     if(t.since&&Math.abs(t.d-d)>5)t.unmoved=false;
     if(!t.since||Math.abs(t.d-d)>5)t.since=now; // when the feed last had it somewhere else
-    Object.assign(t,{line:r.line,path,d,dir:way,dest,destName:dest?.name||r.destName||'',cars:r.cars,desc:r.desc||'',seen:now});
+    Object.assign(t,{line:r.line,path,d,dir:way,dest,destName:dest?.name||r.destName||'',cars:r.cars,desc:r.desc||'',mute:r.desc===undefined,seen:now}); // mute: WMATA's official positions have no words on doors or motion
     if(!t.hist.length||t.hist.at(-1)[1]!==d){t.hist.length===1&&t.fresh?(t.hist=[[now,d]],t.fresh=false):t.hist.push([now,d]);movedAt=now}
     while(t.hist.length>2&&now-t.hist[1][0]>60000)t.hist.shift();
+    calling(t,now);
     t.recent.push([now,d]);while(now-t.recent[0][0]>17000)t.recent.shift(); // every look at the feed, for the speed right now
     trains.set(r.id,t);
   }
-  for(const[id,t]of trains)if(!seen.has(id)&&now-t.seen>15000)letGo(id,t)
+  for(const[id,t]of trains)if(!seen.has(id)&&now-t.seen>25000)letGo(id,t)
+  for(const[id,w]of retired)if(now-w.at>60000)retired.delete(id);
   refreshView();
 }
+const retired=new Map(); // old train number -> the number that took its place
+// A call at a station, as the feed tells it. The feed puts a train on the platform's mark the moment it comes in, about
+// 28 seconds before its doors open, and says "motion" while it is still rolling. So a train on the mark is only
+// arriving until that word is dropped or the doors open.
+function calling(t,now){
+  const s=t.path.stops.find(s=>Math.abs(s.d-t.d)<60);if(!s){if(t.call)t.left=now;t.call=null;return}
+  const rolling=/motion/i.test(t.desc),open=/doors open/i.test(t.desc);
+  // one just come into view with a station's name and no "motion" is most likely standing
+  if(t.call?.s!==s)t.call={s,at:now,rolled:false,opened:false,shut:0,off:0,stopped:t.unmoved&&!!t.desc&&!rolling};
+  const c=t.call;
+  if(open){c.opened=c.stopped=true;c.shut=0}
+  else if(c.opened){
+    // it pulls out a few seconds after its doors close, but the feed only shows that once it is a block away
+    c.shut=c.shut||now;c.stopped=s.st===t.dest||!rolling&&now-c.shut<2500||now-c.shut>25000;
+    if(!c.stopped)c.off=c.off||now;else c.off=0;
+  }else if(rolling){c.rolled=true;c.stopped=false}
+  else if(!c.stopped&&(c.rolled||now-c.at>(t.mute?6000:35000)))c.stopped=true;
+  c.open=open;
+}
+// how fast it has been coming along lately, in metres a second, from the reports of its last half minute
+function paceOf(t){
+  const run=t.hist.filter(h=>h[0]>=(t.left||0)),b=run.at(-1);if(!b)return 12; // since it left its last station
+  const a=run.findLast(h=>b[0]-h[0]>=12000)||run[0],secs=(b[0]-a[0])/1000;
+  return secs>=4?Math.max(6,Math.min(30,Math.abs(b[1]-a[1])/secs)):12;
+}
+// where it should be by now: on from the last report at that pace, but never into a station before the feed has it there
+function reckon(t,now){
+  const way=t.dir?1:-1;
+  if(t.call?.off)return t.d+way*Math.min(100,.6*((now-t.call.off)/1000)**2);
+  if(t.call||t.unmoved)return t.d;
+  const secs=Math.min(16,(now-t.since)/1000+2.5); // a report is two or three seconds old when it gets here
+  return t.d+way*Math.min(paceOf(t)*secs,roomFor(t,t.d));
+}
+// how far a train at d can run on before the platform of its next station, or the end of the line
+function roomFor(t,d){
+  const way=t.dir?1:-1;let room=(t.dir?t.path.len-d:d);
+  for(const s of t.path.stops)if((s.d-t.d)*way>60)room=Math.min(room,(s.d-d)*way-85);
+  return Math.max(0,room);
+}
 function speedOf(t){ // the speed right now: how far it has come in the last 15 seconds or so
-  if(/doors open/i.test(t.desc))return'Stopped';
+  if(t.call)return t.call.stopped?'Stopped':t.call.opened?'Starting':'Slowing';
   const first=t.recent[0],last=t.recent.at(-1),secs=first?(last[0]-first[0])/1000:0;
   if(secs<8)return'Measuring';
   const mph=Math.round(Math.abs(last[1]-first[1])/secs*2.237);
-  return mph>75?'Measuring':mph<3?'Stopped':mph+' mph'; // 75 is Metro's top speed, so anything above it is a jump in the feed
+  return mph>75?'Measuring':mph<3?standing(t)?'Stopped':'Measuring':mph+' mph'; // 75 is Metro's top speed, so anything above it is a jump in the feed
 }
-// Standing at a platform or held on the line, on a feed that is still moving. The feed says "doors open" for only the
-// middle of a stop, so a train that hasn't moved for a few seconds beside a platform counts as stopped there too.
-// Between stations the feed often goes quiet for 10 or 15 seconds under a moving train, so that takes longer to believe.
-// A train just come into view has no history to wait on. The feed names a station for one that is in it, and most of
-// those are standing, so that is believed at once, until it is seen to move.
-const atPlatform=t=>t.path.stops.some(s=>Math.abs(s.d-t.d)<60); // the feed puts a train with its doors open within about 12 m
+// Standing at a platform or held on the line, on a feed that is still moving. Between stations the feed often goes
+// quiet for 10 or 15 seconds under a moving train, so standing there takes longer to believe.
+const atPlatform=t=>!!t.call;
 function standing(t){
   const now=Date.now();if(now-movedAt>120000||Math.abs(t.shown-t.d)>150)return false;
-  return atPlatform(t)?/doors open/i.test(t.desc)||t.unmoved&&!!t.desc||now-t.since>6000:now-t.since>20000;
+  return t.call?t.call.stopped:now-t.since>20000;
 }
 function whereIs(t){
-  const near=t.path.stops.find(s=>Math.abs(s.d-t.d)<110);
-  if(near)return`At ${near.st.name}${/doors open/i.test(t.desc)?', Doors Open':''}`;
-  const next=t.dir?t.path.stops.find(s=>s.d>t.d):t.path.stops.findLast(s=>s.d<t.d);
+  const c=t.call,way=t.dir?1:-1;
+  if(c?.stopped)return`At ${c.s.st.name}${c.open?', Doors Open':''}`;
+  if(c&&!c.opened)return`Arriving at ${c.s.st.name}`;
+  const next=t.path.stops.filter(s=>(s.d-t.d)*way>60).sort((a,b)=>(a.d-b.d)*way)[0];
   return next?`Next: ${next.st.name}`:'On the Line';
 }
 function placeRow(t,row){
-  const w=whereIs(t),m=w.match(/^(At|Next:) (.*?)(, Doors Open)?$/);
-  return m?row(m[1]==='At'?(m[3]?'Doors Open':'At'):'Next Stop',niceName(m[2])):row('Where',w);
+  const w=whereIs(t),m=w.match(/^(At|Arriving at|Next:) (.*?)(, Doors Open)?$/);
+  return m?row(m[3]?'Doors Open':m[1]==='At'?'At':m[1]==='Next:'?'Next Stop':'Arriving',niceName(m[2])):row('Where',w);
 }
 function popupHtml(t){
   const row=(a,b)=>`<div class="popup-row"><span>${a}</span><span>${esc(b)}</span></div>`,a=alerts[t.id];
@@ -1813,6 +1875,7 @@ function drawTrain(t){ // the drawing is on the canvas; this unseen marker takes
 }
 function place(t){t.marker.setLatLng(placeOn(t.path,t.shown));t.placed=t.shown}
 const ghosts=new Set(); // trains gone from the feed, still fading from the map
+const leaveGhost=t=>{if((t.show||0)>.05)ghosts.add({...t,marker:null})}; // it fades where it was while it comes up where it is
 function letGo(id,t){t.marker?.remove();trains.delete(id);if((t.show||0)>.05)ghosts.add(t)}
 // Trains are redrawn 60 times a second, or 30 on a machine that is having trouble keeping up
 let lastMove=0,lastFrame=0,pace=16,slowTill=0;
@@ -1820,32 +1883,32 @@ function tick(now){
   const gap=now-lastFrame;lastFrame=now;if(gap<250)pace+=(gap-pace)*.03;if(pace>21)slowTill=now+15000;
   moveTrains();
 }
-function moveTrains(force){ // a steady run to the latest reported spot, never past it
-  const now=performance.now(),dt=(now-lastMove)/1000;if(!force&&dt<(now<slowTill?.03:.0145))return;lastMove=now;const s=Math.min(dt,1);
+function moveTrains(force){ // each train runs on at its own pace from the last report, so it is drawn where it is and not where it was
+  const now=performance.now(),dt=(now-lastMove)/1000;if(!force&&dt<(now<slowTill?.03:.0145))return;lastMove=now;const s=Math.min(dt,1),wall=Date.now();
   for(const t of ghosts){t.show=ease(t.show,0,s/.7);if(!t.show)ghosts.delete(t)}
   for(const t of trains.values()){
     t.show=ease(t.show||0,visible[t.line]?1:0,s/.7);
     if(!t.marker||!visible[t.line])continue;
-    let gap=t.d-t.shown;
+    const goal=reckon(t,wall),way=t.dir?1:-1;let gap=goal-t.shown;
     // Everything a train does eases in and out of these: how far its steam is up (halt) and, at a platform, its doors
     // are open (open), how hard it is running, and how brightly it is lit for an alert. It opens up once it has rolled to a stop,
     // and shuts its doors before it pulls away.
     const at=standing(t)&&(Math.abs(gap)<4||gap*(t.dir?1:-1)<0||t.halt>0),lit=alerts[t.id]?.cls;
-    t.halt=ease(t.halt||0,at?1:0,s/1.2);t.open=ease(t.open||0,at&&atPlatform(t)?1:0,s/1.2);t.run=ease(t.run||0,t.moving?1:0,s/1.1);
+    t.halt=ease(t.halt||0,at?1:0,s/1.2);t.open=ease(t.open||0,at&&t.call?.open?1:0,s/1.2);t.run=ease(t.run||0,t.moving?1:0,s/1.1);
     if(lit)t.lit=lit;t.glow=ease(t.glow||0,lit?1:0,s/.8);
     if((at||t.halt>.04)&&Math.abs(gap)<600){t.sp=0;t.moving=false;if(force)place(t);continue}
-    if(Math.abs(gap)<1){t.sp=0;t.moving=false;if(!force)continue}
-    // Trains are never drawn rolling backwards. A short step back is the feed's noise, so wait for it to catch
-    // up; a long one means the drawing was wrong, or the silence long, so go straight there.
-    const behind=gap*(t.dir?1:-1)<0;
-    if(behind&&Math.abs(gap)<600){gap=0;t.sp=0}
-    if(behind&&gap||Math.abs(gap)>2500){t.shown=t.d;t.show=0}
+    if(Math.abs(gap)<1&&(t.call||goal===t.goal)){t.sp=0;t.moving=false;if(!force)continue}
+    // Trains are never drawn rolling backwards. One a little ahead of its report slows and lets it catch up;
+    // a long way off means the drawing was wrong, or the silence long, so it fades across.
+    const ahead=gap*way,c=t.call,was=t.goal,run=!c&&goal!==was;t.goal=goal; // a goal that has stopped moving is one to pull up at
+    if(ahead<-600||ahead>2500){leaveGhost(t);t.shown=goal;t.show=0;t.sp=0}
     else{
-      if(t.aim!==t.d){t.aim=t.d;t.v=Math.min(45,Math.abs(gap)/9)} // paced to get there about when the next report does
-      // pulls away and brakes rather than changing speed all at once
-      const want=Math.min(Math.max(3,t.v),Math.max(1.2,Math.sqrt(3*Math.abs(gap)))); // a long, gentle stop
-      t.sp=(t.sp||0)+Math.max(-9*s,Math.min(3*s,want-(t.sp||0)));
-      const step=Math.min(Math.abs(gap),t.sp*s);t.shown+=Math.sign(gap)*step;
+      // Into a station it brakes evenly, to stop as the real one does; on the line it keeps its pace, a little
+      // over or under to close on where it should be. It pulls away and brakes rather than changing speed all at once.
+      const far=Math.max(0,ahead),left=c&&!c.stopped&&!c.opened?Math.max(3,26-(wall-c.at)/1000):3;
+      const want=run?paceOf(t)+ahead/3:!far?0:c&&!c.off?Math.max(.6,2*far/left):c&&goal!==was?far/1.5+1:Math.sqrt(3*far)+.5;
+      t.sp=(t.sp||0)+Math.max(-6*s,Math.min(3*s,Math.max(0,Math.min(38,want))-(t.sp||0)));
+      t.shown+=way*Math.min(run?roomFor(t,t.shown):far,t.sp*s);
       t.moving=t.sp>.3;if(t.moving)t.turn=(t.turn||0)+s*Math.min(3.2,.3+t.sp*.28); // wheels turn with the speed
     }
     if(force||Math.abs(t.shown-(t.placed??1e9))*2>mpp)place(t); // the tap target only follows by whole pixels
@@ -1893,7 +1956,8 @@ async function fromGis(){
   const list=j.features.flatMap(({attributes:a,geometry:g})=>{
     const time=Date.parse(a.DATE_TIME);if(time>newest)newest=time;
     const line=GIS_LINE[a.TRACKLINE];
-    return line&&g?[{id:String(a.ITT),line,ll:[g.y,g.x],trip:+a.TRIP_DIRECTION,destCode:a.DESTSTATIONCODE,destName:a.DEST_STATION,cars:+a.CARNO||0,desc:a.DESCRIPTION}]:[];
+    // a train the server has lost for a few seconds comes with the position 0, 0
+    return line?[{id:String(a.ITT),line,ll:g&&g.y>38&&g.y<40?[g.y,g.x]:null,trip:+a.TRIP_DIRECTION,destCode:a.DESTSTATIONCODE,destName:a.DEST_STATION,cars:+a.CARNO||0,desc:a.DESCRIPTION}]:[];
   });
   const age=newest?Math.max(0,eastern()-newest):0;
   if(age>300000)throw new Error('positions are old');
@@ -1940,7 +2004,7 @@ function sample(){ // a made-up timetable for looking around without the live fe
   return out;
 }
 
-let wantSample=PREVIEW||new URLSearchParams(location.search).has('sample'),fails=0,busy=false,timer=0;
+let wantSample=PREVIEW||new URLSearchParams(location.search).has('sample'),fails=0,busy=false,timer=0,goodAt=0; // goodAt: a short gap in the feed doesn't clear the map
 async function poll(){
   clearTimeout(timer);
   if(!busy&&!document.hidden){
@@ -1953,14 +2017,14 @@ async function poll(){
         if(wantSample)list=null;
         else{if(mode==='sample')clearTrains();mode='live'}
       }
-      if(list){fails=0;take(list)}
+      if(list){fails=0;goodAt=Date.now();take(list)}
     }catch(e){
       console.warn('Train feed:',e.message);
-      if(++fails>=2&&!wantSample){mode='down';clearTrains();refreshView()}
+      if(++fails>=2&&!wantSample&&Date.now()-goodAt>45000){mode='down';clearTrains();refreshView()}
     }
     busy=false;notice();
   }
-  timer=setTimeout(poll,wantSample?1000:mode==='down'?20000:fails?2000:5000);
+  timer=setTimeout(poll,wantSample?1000:mode==='down'?20000:fails?2000:riding!==null||[...trains.values()].some(t=>t.marker?.isPopupOpen())?3000:5000);
 }
 async function pollPredictions(){
   if(key&&!wantSample&&!document.hidden){
@@ -4198,8 +4262,8 @@ let rideTimer=0,rideDrift=0;
 function stopRide(){if(riding!==null&&rideDrift)map.fire('moveend');rideDrift=0;riding=null;clearInterval(rideTimer);rideBar.hidden=true}
 function rideStep(){
   const t=trains.get(riding);if(!t?.marker){rideText.textContent='That train has left the map.';clearInterval(rideTimer);return}
-  const[top,under]=rideText.children,w=whereIs(t).match(/^(At|Next:) (.*?)(, Doors Open)?$/);
-  const head=`${LINES[t.line].name}${t.destName?' to '+niceName(t.destName):''}`,where=w?`${w[1]==='At'?(w[3]?'Doors Open at':'At'):'Next:'} ${niceName(w[2]).replace(/ /g,'\u00a0')}`:whereIs(t);
+  const[top,under]=rideText.children,w=whereIs(t).match(/^(At|Arriving at|Next:) (.*?)(, Doors Open)?$/);
+  const head=`${LINES[t.line].name}${t.destName?' to '+niceName(t.destName):''}`,where=w?`${w[3]?'Doors Open at':w[1]} ${niceName(w[2]).replace(/ /g,'\u00a0')}`:whereIs(t);
   if(top.textContent!==head)top.textContent=head;
   if(under.textContent!==where)under.textContent=where;
 }
