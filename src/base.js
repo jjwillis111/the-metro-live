@@ -95,24 +95,29 @@ function inker(canvas){
 
 function blackBase(){
 // ── Base map: parks, water and large streets, drawn from data in this file ──
-const base=L.canvas({pane:'river',padding:.6});
-if(MOD.dcFill)L.polygon(dcLine(),{renderer:base,stroke:false,fillColor:MOD.dcFill,fillOpacity:1,interactive:false}).addTo(map);
-L.polygon(GEO.PARKS,{renderer:base,stroke:false,fillColor:MOD.park,fillOpacity:1,interactive:false}).addTo(map);
-const creeks=L.polyline(GEO.STREAMS,{renderer:base,color:MOD.water,weight:1,interactive:false});
-L.polygon(GEO.WATER,{renderer:base,stroke:false,fillColor:MOD.water,fillOpacity:1,fillRule:'evenodd',interactive:false}).addTo(map);
-const roadSets=[r=>r[1],r=>!r[1]&&GRAND.test(r[0]),r=>!r[1]&&!GRAND.test(r[0])&&MALL.test(r[0]),r=>!r[1]&&!GRAND.test(r[0])&&!MALL.test(r[0])].map((f,i)=>({least:[0,12,14,16][i],layer:L.polyline(GEO.ROADS.filter(f).flatMap(r=>r[2]),{renderer:base,color:MOD.road[i],weight:1,smoothFactor:1.2,interactive:false})}));
-const poolLayer=L.polygon(poolRing(),{renderer:base,stroke:false,fillColor:MOD.water,fillOpacity:1,interactive:false});
-function styleRoads(){
-  const z=map.getZoom(),w=z<11?.6:z<12?.8:z<13?1:z<14?1.7:z<15?3.4:5;
-  z>=14?poolLayer.addTo(map):poolLayer.remove();
-  z>=13?creeks.addTo(map):creeks.remove();creeks.setStyle({weight:z<14?1:z<15?1.6:z<16?2.5:4});
-  roadSets.forEach(({least,layer},i)=>{labelsOn.streets&&z>=least?layer.addTo(map):layer.remove();layer.setStyle({weight:i?w:w*1.3})});
+// These are inked in the worker with everything else in the background: as map layers of their own they
+// were redrawn on the page at every zoom, which held it still for up to two seconds.
+function styleRoads(){} // drawn afresh with the rest each time
+const roadSets=[r=>r[1],r=>!r[1]&&GRAND.test(r[0]),r=>!r[1]&&!GRAND.test(r[0])&&MALL.test(r[0]),r=>!r[1]&&!GRAND.test(r[0])&&!MALL.test(r[0])].map((f,i)=>({least:[0,12,14,16][i],lines:GEO.ROADS.filter(f).flatMap(r=>r[2])}));
+function ground(g,z,W,H,at){
+  const trace=(rings,shut)=>{const t=new Trace();for(const r of rings){const q=r.map(c=>at(...c));let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const p of q){a=Math.min(a,p[0]);b=Math.min(b,p[1]);c=Math.max(c,p[0]);d=Math.max(d,p[1])}
+    if(c<-20||d<-20||a>W+20||b>H+20)continue;q.forEach((p,i)=>i?t.lineTo(...p):t.moveTo(...p));if(shut)t.lineTo(...q[0])}return t};
+  const fill=(rings,color,rule)=>{g.fillStyle=color;g.fill(trace(rings,true),rule||'nonzero')};
+  g.lineJoin=g.lineCap='round';
+  if(MOD.dcFill)fill([dcLine()],MOD.dcFill);
+  fill(GEO.PARKS.flat(),MOD.park,'evenodd');
+  fill(GEO.WATER,MOD.water,'evenodd');
+  if(z>=14)fill([poolRing()],MOD.water);
+  if(z>=13){g.strokeStyle=MOD.water;g.lineWidth=z<14?1:z<15?1.6:z<16?2.5:4;g.stroke(trace(GEO.STREAMS))}
+  const w=z<11?.6:z<12?.8:z<13?1:z<14?1.7:z<15?3.4:5;
+  if(labelsOn.streets)roadSets.forEach(({least,lines},i)=>{if(z<least)return;g.strokeStyle=MOD.road[i];g.lineWidth=i?w:w*1.3;g.stroke(trace(lines))});
 }
 const dc=map.createPane('decor').appendChild(document.createElement('canvas')),dx=inker(dc);
 map.getPane('decor').style.cssText+='z-index:160;pointer-events:none';
 function drawDecor(W,H,dpr,at){ // the airfield and the District line
   dx.begin();dx.setTransform(dpr,0,0,dpr,0,0);
-  const z=map.getZoom(),s=NIGHT?{grass:'#10170d',apron:'#1c1c1c',edge:'#3a322c',lead:'#6d5a20',runway:'#3b3b3b',paint:'#cfc9c2',building:'#2e2823',wall:'#6b5a4d',text:'#d8cfc6',halo:'#000'}
+  const z=map.getZoom();ground(dx,z,W,H,at);
+  const s=NIGHT?{grass:'#10170d',apron:'#1c1c1c',edge:'#3a322c',lead:'#6d5a20',runway:'#3b3b3b',paint:'#cfc9c2',building:'#2e2823',wall:'#6b5a4d',text:'#d8cfc6',halo:'#000'}
     :{grass:'#1d4038',apron:'#2e3b58',edge:'#60709a',lead:'#b39a4c',runway:'#4d5976',paint:'#e8edf7',building:'#48577a',wall:'#93a2c6',text:'#fbf4e2',halo:'#121a2b'};
   if(z>=12){airPath(dx,at,[AIR.field],true);dx.globalAlpha=.5;dx.fillStyle=s.grass;dx.fill();dx.globalAlpha=1;drawAirfield(dx,z,at,{...s,font:'system-ui,sans-serif'})}
   dx.strokeStyle=MOD.dc;dx.lineWidth=1.2;dx.setLineDash([2,6]);dx.lineCap='round';dx.beginPath();dcLine().forEach((c,i)=>{const p=at(...c);i?dx.lineTo(...p):dx.moveTo(...p)});dx.stroke();
