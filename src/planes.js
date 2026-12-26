@@ -171,10 +171,12 @@ function planeIcon(p){
   return L.divIcon({className:'plane',iconSize:[s,s],iconAnchor:[s/2,s/2],popupAnchor:[0,-s/2],
     html:planeSvg(p.a,s)+tag});
 }
+// a plane that sends no flight or tail number is called by what it does send, and the card says so; nothing is guessed
+const KINDS={A1:'Light Aircraft',A2:'Small Aircraft',A3:'Large Aircraft',A4:'Large Aircraft',A5:'Heavy Aircraft',A6:'High-Performance Aircraft',B1:'Glider',B2:'Balloon or Blimp',B4:'Ultralight',B6:'Drone'};
 function planeHtml(p){
-  const a=p.a;
+  const a=p.a,flight=(a.flight||'').trim(),type=a.desc||a.t,named=flight||a.r,kind=type||(isCopter(a)?'Helicopter':KINDS[a.category]);
   const row=(k,v)=>`<div class="popup-row"><span>${k}</span><span>${esc(String(v))}</span></div>`,climb=a.baro_rate>200?', Climbing':a.baro_rate<-200?', Descending':'';
-  return`<div class="popup-title">${esc((a.flight||'').trim()||a.r||'Aircraft')}</div>`+(p.route?.either?row('Route',`${p.route.either[0].name} and ${p.route.either[1].name}, Direction Unknown`):p.route?row('From',p.route.from.name)+row('To',p.route.to.name):p.route===null?row('Route','Not in the Free List'):'')+(a.desc||a.t?row('Aircraft',a.desc||a.t):'')+(a.r?row('Tail Number',a.r):'')+
+  return`<div class="popup-title">${esc(named||kind||'Unidentified Aircraft')}</div>`+(named?'':`<div class="popup-note">No flight or tail number is being sent.${/^tisb/.test(a.type||'')?' Its position comes from FAA ground stations.':''}</div>`)+(p.route?.either?row('Route',`${p.route.either[0].name} and ${p.route.either[1].name}, Direction Unknown`):p.route?row('From',p.route.from.name)+row('To',p.route.to.name):p.route===null&&flight?row('Route','Not in the Free List'):'')+(type&&named?row('Aircraft',type):'')+(a.r?row('Tail Number',a.r):'')+
     (grounded(a)?row('Altitude','On the Ground'):'')+(Number.isFinite(a.alt_baro)?row('Altitude',a.alt_baro.toLocaleString()+' ft'+climb):'')+(a.gs?row('Speed',Math.round(a.gs*1.15078)+' mph'):'')+(!p.traced?row('Path','Loading'):pathOf(p).length>1?row('Path',p.track?.length?'This Flight So Far':'Since You Opened the Site'):'')+
     // private and charter flights file plans that only the trackers publish
     (p.route===null&&(a.flight||a.r)?`<a class="popup-link" href="https://www.flightaware.com/live/flight/${encodeURIComponent((a.flight||a.r).trim())}" target="_blank" rel="noopener">Look It Up on FlightAware ›</a>`:'');

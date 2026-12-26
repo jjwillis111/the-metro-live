@@ -283,12 +283,14 @@ html .popup-title{font-size:calc(14.5px*var(--fs));margin:0 22px 6px 0;}
 .popup-row{display:grid;grid-template-columns:6.4em minmax(0,1fr);gap:8px;margin:2px 0;}
 html .popup-row span:last-child{text-align:left;text-wrap:balance;}
 .popup-link{margin-top:6px;}
+.popup-note{max-width:220px;margin:0 0 6px;text-wrap:balance;}
 .leaflet-popup.docked{max-width:320px;}
 /* a card never scrolls: on a short screen it spreads into two columns, and tighter rows, instead */
 .leaflet-popup.docked.wide{max-width:600px;}
 .leaflet-popup.wide .leaflet-popup-content{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;align-content:start;line-height:1.22;margin:7px 12px!important;}
 .leaflet-popup.wide .leaflet-popup-content>.popup-title{grid-column:1/-1;margin-bottom:3px;}
 .leaflet-popup.wide .popup-row{margin:1px 0;align-content:start;}
+.leaflet-popup.wide .popup-note{grid-column:1/-1;max-width:none;}
 .ride-btn{margin-top:7px;padding-top:5px;padding-bottom:5px;}
 .stop-tooltip{min-width:200px;padding:8px 10px!important;}
 .tt-name{font-size:calc(14.5px*var(--fs));margin-bottom:4px;padding-bottom:4px;white-space:nowrap;}
