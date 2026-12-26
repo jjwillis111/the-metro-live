@@ -315,7 +315,20 @@ function follow(){
   const b=el.getBoundingClientRect(),x=a.left-b.left,y=a.top-b.top;
   if((x||y)&&Math.hypot(x,y)<60)el.glide=el.animate({translate:[`${x}px ${y}px`,'0 0']},{duration:250});
 }
-map.on('popupopen',e=>{shown=e.popup;shown.getElement()?.classList.remove('docked');shown._source?.on('move',follow);dockPopup(shown);requestAnimationFrame(replace)});
+// Planes and boats move every frame (moveAll in planes.js), and their card goes with them in the same frame.
+// Only when it has to change sides or make way for a panel does it slide there.
+let rel=null,slide=[0,0];
+function rideCard(dt){
+  const src=shown?._source,pane=src?.options.pane;if(pane!=='planes'&&pane!=='ships')return;
+  const el=shown.getElement();if(!el||el.classList.contains('docked')||zooming()||map.dragging.moving())return;
+  shown._latlng=src.getLatLng();el.style.translate='';replace();
+  if(el.classList.contains('docked')||!src._icon)return;
+  const c=el.firstChild.getBoundingClientRect(),i=src._icon.getBoundingClientRect(),now=[c.left-i.left,c.top-i.top];
+  if(rel&&!calm&&Math.hypot(now[0]-rel[0],now[1]-rel[1])>8)slide=[slide[0]+rel[0]-now[0],slide[1]+rel[1]-now[1]];
+  rel=now;slide=slide.map(v=>Math.abs(v)<.5?0:v*Math.exp(-dt/.09));
+  if(slide[0]||slide[1])el.style.translate=`${slide[0]}px ${slide[1]}px`;
+}
+map.on('popupopen',e=>{rel=null;slide=[0,0];shown=e.popup;shown.getElement()?.classList.remove('docked');shown._source?.on('move',follow);dockPopup(shown);requestAnimationFrame(replace)});
 map.on('popupclose',e=>{e.popup._source?.off('move',follow);shown=null;document.body.classList.remove('sheet-open')});
 map.on('moveend resize',replace);
 

@@ -3,7 +3,7 @@
 // so they come through relay/worker.js. Until its address is filled in here, there is no Planes switch.
 const RELAY='https://metro-planes.jj-willis11.workers.dev/';
 const SOURCES={'flyitalyadsb':'https://flyitalyadsb.com','adsb.fi':'https://adsb.fi','adsb.lol':'https://adsb.lol','airplanes.live':'https://airplanes.live'};
-let planesOn=!!RELAY&&store.get('planes',false),skyTimer=0,skyMoves=0,skyBusy=false,skyCredit='';
+let planesOn=!!RELAY&&store.get('planes',false),skyTimer=0,skyBusy=false,skyCredit='';
 const planes=new Map();
 // what's flying within reach of the Metro (just past Shady Grove, short of Herndon); on the ground counts at Reagan National
 const CORE=[38.878,-77.030],DCA=[38.852,-77.040];
@@ -104,29 +104,30 @@ function traced(p){p.traced=true;if(planes.get(p.a.hex)===p&&p.marker.isPopupOpe
 setInterval(()=>{if(!planesOn||document.hidden)return;const p=[...planes.values()].find(p=>!p.asked&&p.stops);if(p)fetchTrack(p)},5000);
 map.createPane('flown').style.zIndex=640;
 let flown=null,flownOf=null;
-function pathOf(p){
-  const seen=p.trail||[],last=p.track?.at(-1),after=last?seen.filter(q=>q[0]>last[0]):seen;
-  return[...(p.track||[]),...after].map(q=>[q[1],q[2]]);
+// does going on to c mean turning back the way a to b came, over a short hop?
+function doublesBack(a,b,c){
+  if(!a||!b)return false;const k=Math.cos(b[0]*Math.PI/180);
+  return(b[0]-a[0])*(c[0]-b[0])+(b[1]-a[1])*k*(c[1]-b[1])*k<0&&metres(b,c)<3000;
 }
-// Where the icon is at this instant. It glides between steps, and waits when a report puts the plane behind it, so
-// the line ends where the icon is drawn, not where the plane is reckoned to be.
-function drawnAt(p){
-  const el=p.marker.getElement(),t=el&&getComputedStyle(el).transform;if(!t||t==='none')return p.marker.getLatLng();
-  const m=new DOMMatrixReadOnly(t);return map.layerPointToLatLng([m.m41,m.m42]);
+function pathOf(p){
+  const track=p.track||[],seen=p.trail||[],last=track.at(-1),line=track.map(q=>[q[1],q[2]]);
+  // The two sources time their reports a little differently, so one "after" the track can lie back along it.
+  for(const q of last?seen.filter(q=>q[0]>last[0]):seen)if(!doublesBack(line.at(-2),line.at(-1),[q[1],q[2]]))line.push([q[1],q[2]]);
+  return line;
 }
 function drawPath(){
   if(!flownOf||!planes.has(flownOf.a.hex))return clearPath();
   if(!flownOf.traced)return; // nothing until then, rather than a guess that jumps
-  // The newest reports can lie ahead of an icon still gliding or waiting; going out to them and back drew a hook.
-  const end=drawnAt(flownOf),past=pathOf(flownOf),h=flownOf.a.track*Math.PI/180;
+  // The newest reports can lie ahead of an icon still easing toward them; going out to them and back drew a hook.
+  const end=flownOf.marker.getLatLng(),past=pathOf(flownOf),h=flownOf.a.track*Math.PI/180;
   const ahead=q=>(q[0]-end.lat)*Math.cos(h)+(q[1]-end.lng)*Math.cos(end.lat*Math.PI/180)*Math.sin(h)>0&&metres([end.lat,end.lng],q)<1500;
   if(flownOf.a.gs>40&&Number.isFinite(h))while(past.length&&ahead(past.at(-1)))past.pop();
   const line=[...past,end];
-  if(!flown){flown=[L.polyline(line,{pane:'flown',weight:6,color:NIGHT||LOOK==='modern'?'#000':'#fff',opacity:.7,interactive:false}),L.polyline(line,{pane:'flown',weight:2.5,color:NIGHT||LOOK==='modern'?'#ffd479':'#8a1f5c',interactive:false})].map(l=>l.addTo(map));
+  if(!flown){flown=[L.polyline(line,{pane:'flown',weight:6,color:NIGHT||LOOK==='modern'?'#000':'#fff',opacity:.7,smoothFactor:0,interactive:false}),L.polyline(line,{pane:'flown',weight:2.5,color:NIGHT||LOOK==='modern'?'#ffd479':'#8a1f5c',smoothFactor:0,interactive:false})].map(l=>l.addTo(map));
     // the path draws itself out toward the plane
     if(!calm)flown.forEach(l=>{const e=l.getElement();if(!e)return;e.setAttribute('pathLength',1);
       e.animate({strokeDasharray:['1 1','1 1'],strokeDashoffset:[1,0]},{duration:1100,easing:'ease-in-out'})});
-    requestAnimationFrame(holdEnd)}
+  }
   else flown.forEach(l=>l.setLatLngs(line));
   // Mid-zoom Leaflet only stretches the drawing it has, so new points would land in the wrong place: lay the
   // whole drawing out again for the zoom as it is now.
@@ -136,10 +137,9 @@ function drawPath(){
 let endAt='';
 function tieEnd(){
   if(!flown||!flownOf||!planes.has(flownOf.a.hex))return;
-  const e=map.latLngToLayerPoint(drawnAt(flownOf)),now=`${map.getZoom()} ${Math.round(e.x*2)} ${Math.round(e.y*2)}`;
+  const e=map.latLngToLayerPoint(flownOf.marker.getLatLng()),now=`${map.getZoom()} ${e.x} ${e.y}`;
   if(now!==endAt){endAt=now;drawPath()}
 }
-function holdEnd(){if(flown){tieEnd();requestAnimationFrame(holdEnd)}}
 map.on('zoom',tieEnd);
 function clearPath(){flown?.forEach(l=>fade(l.getElement(),0,()=>l.remove()));flown=null;flownOf=null}
 map.on('popupopen',e=>{const p=[...planes.values()].find(p=>p.marker===e.popup._source);if(!p)return;clearPath();flownOf=p;fetchTrack(p);drawPath()});
@@ -161,20 +161,33 @@ function planeAt(p){ // carry it forward along its heading since it was last hea
   const t=grounded(p.a)?0:Math.min((Date.now()-p.heard)/1000,30),d=(p.a.gs||0)*.514444*t,h=(p.a.track||0)*Math.PI/180;
   return[p.a.lat+d*Math.cos(h)/111320,p.a.lon+d*Math.sin(h)/(111320*Math.cos(p.a.lat*Math.PI/180))];
 }
-// Carried forward between reports, a plane or boat can be drawn a little past where the next report puts it.
-// Rather than slide it backwards, leave it where it is until the reckoning catches up.
-function onward(marker,to,heading,slack){
-  const was=marker.getLatLng(),h=heading*Math.PI/180,n=(to[0]-was.lat)*111320,e=(to[1]-was.lng)*111320*Math.cos(was.lat*Math.PI/180);
-  if(Number.isFinite(heading)&&n*Math.cos(h)+e*Math.sin(h)<0&&Math.hypot(n,e)<slack)return;
-  marker.setLatLng(to);
+// Planes and boats move every frame: where the last report puts them by now, plus what was left over when that
+// report came in. The leftover eases away, so a report never makes one jump, stop or slide backwards.
+function correct(v,to){ // call with the new reckoning, before the icon is next moved
+  const at=v.marker.getLatLng(),n=(at.lat-to[0])*111320,e=(at.lng-to[1])*111320*Math.cos(to[0]*Math.PI/180);
+  v.off=Math.hypot(n,e)<3000?[n,e]:[0,0]; // further than that, as after a tab left hidden, start afresh
 }
-// fast enough to have a forward: a helicopter hovering or backing up is left to do as it does
-const nudge=p=>onward(p.marker,planeAt(p),p.a.gs>40?p.a.track:NaN,600);
-// Planes and boats step along a few times a second and glide between the steps (.gliding in paper.css). A zoom or a
-// jump of the view moves everything at once, so the gliding is off until that has settled.
-let glideTimer=0;
-const glide=on=>{clearTimeout(glideTimer);const c=map.getContainer().classList;if(on)glideTimer=setTimeout(()=>c.add('gliding'),350);else c.remove('gliding')};
-map.on('zoomstart',()=>glide(false));map.on('zoomend viewreset',()=>{glide(false);glide(true)});glide(true);
+function move(v,to,dt,speed,least){
+  const icon=v.marker._icon;if(!icon)return;
+  let[n,e]=v.off||[0,0];const left=Math.hypot(n,e);
+  if(left>.3){ // no faster than a part of its own speed, so one that is ahead only slows down
+    const keep=1-Math.min(left*(1-Math.exp(-dt/2.5)),Math.max(.6*speed,least)*dt)/left;
+    v.off=[n*=keep,e*=keep];
+  }
+  const ll=L.latLng(to[0]+n/111320,to[1]+e/(111320*Math.cos(to[0]*Math.PI/180)));
+  const at=map.project(ll)._subtract(map.getPixelOrigin()); // not rounded to whole pixels, or a slow one ticks along
+  if(at.distanceTo(L.DomUtil.getPosition(icon))<.05)return;
+  v.marker._latlng=ll;L.DomUtil.setPosition(icon,at);
+}
+let stepped=0;
+function moveAll(now){
+  requestAnimationFrame(moveAll);
+  const dt=Math.min((now-stepped)/1000,calm?2:.5);if(calm&&dt<2)return;stepped=now;
+  for(const p of planes.values())move(p,planeAt(p),dt,(p.a.gs||0)*.514444,15);
+  for(const s of ships.values())move(s,shipAt(s),dt,(s.a.sog||0)*.514444,2);
+  rideCard(dt);tieEnd();
+}
+requestAnimationFrame(moveAll);
 // a new picture only when it has changed, so nothing already moving starts over
 function wear(v,icon){const h=icon.options.html+icon.options.iconSize;if(v.worn===h)return false;v.worn=h;v.marker.setIcon(icon);return true}
 function dress(p){
@@ -197,11 +210,18 @@ function takePlanes(list){
   for(const a of list){
     if(!a.hex||!Number.isFinite(a.lat)||!Number.isFinite(a.lon)||a.seen_pos>(grounded(a)?60:90)||/^C/.test(a.category||'')||!wanted(a))continue;
     seen.add(a.hex);let p=planes.get(a.hex);const fresh=!p;if(fresh)planes.set(a.hex,p={});
-    p.a=a;p.heard=Date.now()-(a.seen_pos||0)*1000;
+    let heard=Date.now()-(a.seen_pos||0)*1000;const was=p.a;
+    // A repeat of the same position is a cached copy, and one that lies behind the last is the other feed running
+    // late: keep the newer position and its time.
+    if(was){
+      const h=a.track*Math.PI/180,back=a.gs>40&&!grounded(a)&&(a.lat-was.lat)*Math.cos(h)+(a.lon-was.lon)*Math.cos(a.lat*Math.PI/180)*Math.sin(h)<0&&metres([was.lat,was.lon],[a.lat,a.lon])<3000&&Date.now()-p.heard<20000;
+      if(back||a.lat===was.lat&&a.lon===was.lon){a.lat=was.lat;a.lon=was.lon;heard=Math.min(heard,p.heard)}
+    }
+    p.a=a;p.heard=heard;
     const trail=p.trail??=[],spot=[p.heard/1000,a.lat,a.lon];
     if(trail.at(-1)?.[1]!==a.lat||trail.at(-1)?.[2]!==a.lon){trail.push(spot);if(trail.length>500)trail.shift()}
     if(fresh)p.marker=L.marker(planeAt(p),{pane:'planes',icon:planeIcon(p),alt:'Plane'}).bindPopup(()=>planeHtml(p),{autoPan:false}).addTo(map),dress(p),fade(p.marker.getElement(),1);
-    else{nudge(p);dress(p);if(p.marker.isPopupOpen())p.marker.getPopup().update()}
+    else{correct(p,planeAt(p));dress(p);if(p.marker.isPopupOpen())p.marker.getPopup().update()}
     findRoute(p);
   }
   for(const[k,p]of planes)if(!seen.has(k)){planes.delete(k);clearInterval(p.spinning);fade(p.marker.getElement(),0,()=>p.marker.remove())}
@@ -235,8 +255,8 @@ function showPlanes(note){
   planeBtn.title=planeBtn.ariaLabel=planesOn?'Hide Planes':'Show Planes Overhead';planeBtn.setAttribute('aria-pressed',planesOn);planeSw.setAttribute('aria-pressed',planesOn);
 }
 function setPlanes(on){
-  planesOn=on;store.set('planes',on);clearInterval(skyMoves);
-  if(on){skyMoves=setInterval(()=>{if(!document.hidden)for(const p of planes.values())nudge(p)},calm?2000:250);showPlanes('Looking');pollSky()}
+  planesOn=on;store.set('planes',on);
+  if(on){showPlanes('Looking');pollSky()}
   else{clearTimeout(skyTimer);takePlanes([]);creditSky();showPlanes()}
 }
 planeBtn.onclick=()=>setPlanes(!planesOn);

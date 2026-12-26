@@ -2,7 +2,7 @@
 // Positions the boats broadcast themselves (AIS), passed on by Open Waters, free for personal use
 // with credit. Mostly larger boats: kayaks and most pleasure craft don't broadcast, so they can't show.
 const AIS='https://ais.openwaters.io/v1/vessels?bbox=38.68,-77.13,38.93,-76.93&max_age=30m';
-let boatsOn=store.get('boats',false),aisTimer=0,aisMoves=0,aisBusy=false,aisCredit='';
+let boatsOn=store.get('boats',false),aisTimer=0,aisBusy=false,aisCredit='';
 const ships=new Map();
 map.createPane('ships').style.zIndex=620;
 const underway=a=>a.sog>.7;
@@ -33,7 +33,7 @@ function takeShips(list){
     seen.add(a.mmsi);let s=ships.get(a.mmsi);const fresh=!s;if(fresh)ships.set(a.mmsi,s={});
     s.a=a;s.ll=[lat,lon];s.heard=Date.parse(a.seen)||Date.now();
     if(fresh)s.marker=L.marker(shipAt(s),{pane:'ships',icon:shipIcon(s),alt:a.name||'Boat'}).bindPopup(()=>shipHtml(s),{autoPan:false}).addTo(map),fade(s.marker.getElement(),1);
-    else{onward(s.marker,shipAt(s),underway(s.a)&&s.a.cog<360?s.a.cog:NaN,120);wear(s,shipIcon(s));if(s.marker.isPopupOpen())s.marker.getPopup().update()}
+    else{correct(s,shipAt(s));wear(s,shipIcon(s));if(s.marker.isPopupOpen())s.marker.getPopup().update()}
   }
   for(const[k,s]of ships)if(!seen.has(k)){ships.delete(k);fade(s.marker.getElement(),0,()=>s.marker.remove())}
 }
@@ -64,8 +64,8 @@ function showShips(note){
   shipBtn.title=shipBtn.ariaLabel=boatsOn?'Hide Real Boats':'Show Real Boats';shipBtn.setAttribute('aria-pressed',boatsOn);shipSw.setAttribute('aria-pressed',boatsOn);
 }
 function setBoats(on){
-  boatsOn=on;store.set('boats',on);clearInterval(aisMoves);
-  if(on){aisMoves=setInterval(()=>{if(!document.hidden)for(const s of ships.values())if(underway(s.a))onward(s.marker,shipAt(s),s.a.cog<360?s.a.cog:NaN,120)},calm?2000:500);showShips('Looking');pollShips()}
+  boatsOn=on;store.set('boats',on);
+  if(on){showShips('Looking');pollShips()}
   else{clearTimeout(aisTimer);takeShips([]);realBoats=false;creditShips();showShips()}
 }
 shipBtn.onclick=()=>setBoats(!boatsOn);
