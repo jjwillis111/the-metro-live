@@ -117,7 +117,11 @@ function drawnAt(p){
 function drawPath(){
   if(!flownOf||!planes.has(flownOf.a.hex))return clearPath();
   if(!flownOf.traced)return; // nothing until then, rather than a guess that jumps
-  const line=[...pathOf(flownOf),drawnAt(flownOf)];
+  // The newest reports can lie ahead of an icon still gliding or waiting; going out to them and back drew a hook.
+  const end=drawnAt(flownOf),past=pathOf(flownOf),h=flownOf.a.track*Math.PI/180;
+  const ahead=q=>(q[0]-end.lat)*Math.cos(h)+(q[1]-end.lng)*Math.cos(end.lat*Math.PI/180)*Math.sin(h)>0&&metres([end.lat,end.lng],q)<1500;
+  if(flownOf.a.gs>40&&Number.isFinite(h))while(past.length&&ahead(past.at(-1)))past.pop();
+  const line=[...past,end];
   if(!flown){flown=[L.polyline(line,{pane:'flown',weight:6,color:NIGHT||LOOK==='modern'?'#000':'#fff',opacity:.7,interactive:false}),L.polyline(line,{pane:'flown',weight:2.5,color:NIGHT||LOOK==='modern'?'#ffd479':'#8a1f5c',interactive:false})].map(l=>l.addTo(map));
     // the path draws itself out toward the plane
     if(!calm)flown.forEach(l=>{const e=l.getElement();if(!e)return;e.setAttribute('pathLength',1);
