@@ -130,22 +130,34 @@ function rollOf(t,g){
   t.roll=t.roll&&t.show===1?ease(t.roll,t.up,s/.2):t.up;
   return Math.abs(t.roll)<.12?.12*t.up:t.roll;
 }
+// Trains ride on their own line. Only when two on the same line meet head on does each lean to its right, by just enough
+// that neither hides the other: 0 when clear, growing to 1 as they draw level, so it follows from where they are.
+function leanOf(t,list,long){
+  let lean=0;
+  for(const o of list){
+    if(o.line!==t.line||o.dir===t.dir)continue;
+    const near=Math.hypot(o.at[0]-t.at[0],o.at[1]-t.at[1])/long; // in train lengths, middle to middle
+    lean=Math.max(lean,soft(Math.max(0,Math.min(1,(1.4-near)/.4)))*soft(o.show));
+  }
+  return lean;
+}
 function drawTrains(){
   if(!origin)return;
   const W=tcv.width/tdpr,H=tcv.height/tdpr,l=carL,w=carW,step=(l+1.6)*mpp,z=map.getZoom(),beat=calm?.5:(Math.sin(performance.now()/190)+1)/2;
   tx.setTransform(tdpr,0,0,tdpr,0,0);tx.clearRect(0,0,W,H);
   drawBoats();
   const list=[...ghosts,...trains.values()].filter(t=>t.show>0).sort((a,b)=>(alerts[a.id]?1:0)-(alerts[b.id]?1:0));
-  const tags=[];
+  const tags=[],half=step; // a train is two cars long
+  for(const t of list){t.mid=Math.max(half,Math.min(t.path.len-half,t.shown));t.at=spot(t.path,t.mid)}
   for(const t of list){
     const seen=tx.globalAlpha=soft(t.show);
-    const side=z>=14?w*.32:z>=12?w*.4:2,n=2,   // two cars: short enough to show where the train really is
-      s=t.dir?1:-1,half=n*step/2,mid=Math.max(half,Math.min(t.path.len-half,t.shown)),c0=spot(t.path,mid);
+    const n=2,s=t.dir?1:-1,mid=t.mid,c0=t.at; // two cars: short enough to show where the train really is
     if(c0[0]<-80||c0[1]<-80||c0[0]>W+80||c0[1]>H+80)continue;
+    const side=leanOf(t,list,half*2/mpp)*(z>=14?w*.24:z>=12?w*.3:2);
     const color=LINES[t.line].shade[t.dir],pale=inkOn(color)!=='#fff',ring={'alert-red':'255,60,60','alert-yellow':'255,215,0'}[t.glow>0?t.lit:''],cars=[];
     for(let i=0;i<n;i++){
       const c=mid+s*((n-1)/2-i)*step,a=spot(t.path,c+s*l*mpp*.42),b=spot(t.path,c-s*l*mpp*.42),g=Math.atan2(a[1]-b[1],a[0]-b[0]);
-      cars.push({x:(a[0]+b[0])/2-Math.sin(g)*side,y:(a[1]+b[1])/2+Math.cos(g)*side,g,nose:!i,tail:i===n-1}); // each direction keeps to its right
+      cars.push({x:(a[0]+b[0])/2-Math.sin(g)*side,y:(a[1]+b[1])/2+Math.cos(g)*side,g,nose:!i,tail:i===n-1});
     }
     if(z>=12.5&&labelsOn.letters)tags.push([t.line,cars[1],w,seen]);
     { // a soft shadow under each train by day; on the printed maps at night, a glow in its line's colour
