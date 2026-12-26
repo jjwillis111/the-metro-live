@@ -69,7 +69,7 @@ const T={
 
 // a paper scroll behind an attraction's name, its ends folded back
 function drawRibbon(g,x,y,w,h){
-  const a=x-6,b=x+w+6,t=y-1,u=y+h+1;g.save();g.lineWidth=1;g.lineJoin='round';g.strokeStyle=C.ink;
+  const a=x-6,b=x+w+6,t=y-2,u=y+h+2;g.save();g.lineWidth=1;g.lineJoin='round';g.strokeStyle=C.ink;
   for(const[p,s]of[[a,-1],[b,1]]){g.fillStyle=s<0?C.red:'#3c6491';g.beginPath();g.moveTo(p-s*3,t+4);g.lineTo(p+s*7,t+4);g.lineTo(p+s*3.5,(t+u)/2+4);g.lineTo(p+s*7,u+4);g.lineTo(p-s*3,u+4);g.closePath();g.fill();g.stroke()}
   g.fillStyle=C.cream;g.beginPath();g.rect(a,t,b-a,u-t);g.fill();g.stroke();g.restore();
 }

@@ -35,9 +35,11 @@ function drawLabels(){
 }
 let placed={};
 let closedSigns=[]; // where the closed-street signs stand, filled in by closures.js
-// The canvas's own 'middle' is the middle of the type's em square, which in most of these faces leaves the letters
-// riding high. This is how far down to set them so the capitals sit level with the point asked for.
-function mid(g){const m=g.measureText('H');return(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2}
+// The canvas's own 'middle' is the middle of the type's em square, not of the letters. This is how far down to set a
+// name so that what the eye reads as its middle sits on the point asked for: halfway between the middle of the
+// capitals and the middle of the small letters (small capitals, in the faces that have those instead).
+function mid(g,t){const H=g.measureText('H'),cap=H.actualBoundingBoxAscent,low=/\p{Ll}/u.test(t)?g.measureText('x').actualBoundingBoxAscent:cap;
+  return(cap+low)/4-H.actualBoundingBoxDescent/2}
 // ── River names, lettered along the water (lines: tools/rivers.js) ──
 // The best stretch is one on screen, wide enough to hold the letters between its banks, fairly straight and
 // clear of everything else. A narrower river gets smaller lettering; where even that won't fit, none.
@@ -83,7 +85,7 @@ function* riverNames({g,z,at,W,H,view,test,mark}){
         if(taken.some(t=>Math.hypot(t[0]-s.x,t[1]-s.y)<(count?620:300)))continue;
         taken.push([s.x,s.y]);count++;placed.rivers++;
         for(const[c,x,y,r,w]of s.set){
-          g.save();g.translate(x,y);g.rotate(r);g.lineWidth=2.5;g.strokeStyle=T.water.bed;const dy=mid(g);g.strokeText(c,-w/2,dy);g.fillStyle=T.water.color;g.fillText(c,-w/2,dy);g.restore();
+          g.save();g.translate(x,y);g.rotate(r);g.lineWidth=2.5;g.strokeStyle=T.water.bed;const dy=mid(g,name);g.strokeText(c,-w/2,dy);g.fillStyle=T.water.color;g.fillText(c,-w/2,dy);g.restore();
           mark(x-fs/2,y-fs/2,x+fs/2,y+fs/2,2);
         }
       }
@@ -93,7 +95,7 @@ function* riverNames({g,z,at,W,H,view,test,mark}){
   if(z>=14){ // still water: the name sits flat in the middle
     const[x,y]=at(38.8848,-77.0385);g.font=T.water.at(Math.min(20,T.water.size(z)));
     const w=g.measureText('Tidal Basin').width;
-    g.lineWidth=2.5;g.strokeStyle=T.water.bed;const dy=mid(g);g.strokeText('Tidal Basin',x-w/2,y+dy);g.fillStyle=T.water.color;g.fillText('Tidal Basin',x-w/2,y+dy);mark(x-w/2-3,y-9,x+w/2+3,y+9,2);
+    g.lineWidth=2.5;g.strokeStyle=T.water.bed;const dy=mid(g,'Tidal Basin');g.strokeText('Tidal Basin',x-w/2,y+dy);g.fillStyle=T.water.color;g.fillText('Tidal Basin',x-w/2,y+dy);mark(x-w/2-3,y-9,x+w/2+3,y+9,2);
   }
 }
 // Where the Union Station building is drawn over its stop it stands just above the dot, which shows at every zoom like
@@ -131,7 +133,7 @@ function* labelling(){
   // keep names and landmarks out from under the cards and buttons that float over the map
   const mr=map.getContainer().getBoundingClientRect();
   for(const el of document.querySelectorAll('.title,#leave,.view-picks,.lock-btn,.leaflet-control-zoom')){const b=el.getBoundingClientRect();if(b.width&&b.width<mr.width*.7)mark(b.left-mr.left+px,b.top-mr.top+py,b.right-mr.left+px,b.bottom-mr.top+py,2)}
-  const say=(t,x,y,fill,halo=3.5)=>{const b=y+mid(lx);lx.lineWidth=halo||.01;lx.strokeStyle=T.halo;lx.strokeText(t,x,b);lx.fillStyle=fill;lx.fillText(t,x,b)};
+  const say=(t,x,y,fill,halo=3.5)=>{const b=y+mid(lx,t);lx.lineWidth=halo||.01;lx.strokeStyle=T.halo;lx.strokeText(t,x,b);lx.fillStyle=fill;lx.fillText(t,x,b)};
   const wrap=t=>{if(t.length<11)return[t];const cut=[...t.matchAll(/[ -]/g)].map(m=>m.index+1).sort((a,b)=>Math.abs(a-t.length/2)-Math.abs(b-t.length/2))[0];return cut?[t.slice(0,cut).trim(),t.slice(cut).trim()]:[t]};
   let pool=null; // the Reflecting Pool's box on screen; nothing is laid over it
   // try the text beside a point in several positions and keep the clearest one
@@ -140,7 +142,7 @@ function* labelling(){
     for(const lines of[[name],wrap(name)]){
       const w=Math.max(...lines.map(l=>lx.measureText(l).width)),h=lines.length*fs*1.08;
       const o=[[r,-h/2,0],[-r-w,-h/2,1],[-w/2,r-2,2],[-w/2,-r-h+2,2],[r*.9,r*.4,0],[r*.9,-h-r*.4,0],[-w-r*.9,r*.4,1],[-w-r*.9,-h-r*.4,1],[-w/2,r+8,2],[-w/2,-r-h-8,2]];
-      if(under)o.unshift([-w/2,r+1,2],[-w/2,-r-h-3,2]);
+      if(under)o.unshift([-w/2,r+2,2],[-w/2,-r-h-4,2]);
       if(far)o.push([-w*.8,r,2],[-w*.2,r,2],[-w*.8,-r-h,2],[-w*.2,-r-h,2],[r,h*.5,0],[r,-h*1.5,0],[-r-w,h*.5,1],[-r-w,-h*1.5,1],[r+4,h,0],[r+4,-h*2,0],[-r-w-4,h,1],[-r-w-4,-h*2,1],[-w-r*.9,r*1.2,1],[-w-r*.9,r*1.5,1],[-w-r*.9,r*1.8,1]); // interchanges may sit a little further off, so they always get a name
       o.forEach(([dx,dy,al],i)=>{const a=x+dx,b=y+dy,n=test(a-1,b,a+w+1,b+h);if(n>1e8||pool&&a<pool[2]&&a+w>pool[0]&&b<pool[3]&&b+h>pool[1])return;const cost=n/(w*h/16)*60+i*.8+(lines.length>1?2:0);if(!best||cost<best.cost)best={cost,a,b,w,h,al,lines}});
     }
@@ -165,7 +167,7 @@ function* labelling(){
     let icon=big(o),r=icon/2;let[x,y]=o.p;o.done=true;if(near&&!o.held){const f=settle(o,r);if(!f)return;icon*=f;r*=f}[x,y]=o.p;if(!o.held&&test(x-r,y-r,x+r,y+r)>1e8)return;
     const fs=T.sight.size(z)*big$*(near&&icon>60?1.12:1);lx.font=T.sight.font(fs);
     if(o.fit){ // the WWII Memorial's room is tight: its name goes straight beneath it, on two lines
-      const ls=['WWII','Memorial'],w=Math.max(...ls.map(t=>lx.measureText(t).width)),h=ls.length*fs*1.08,top=y+r-1;
+      const ls=['WWII','Memorial'],w=Math.max(...ls.map(t=>lx.measureText(t).width)),h=ls.length*fs*1.08,top=y+r;
       if(T.ribbon)drawRibbon(lx,x-w/2,top,w,h);
       ls.forEach((t,i)=>say(t,x-lx.measureText(t).width/2,top+fs*1.08*(i+.5),T.sight.color,T.ribbon?0:3.5));mark(x-w/2,top,x+w/2,top+h,2)}
     else if(!beside(o.s[0],x,y,r+(near?1:T.ribbon?9:5),fs,T.sight.color,o.held?1e6:26,T.ribbon,o.pinned||o.held&&o.s[0]==='Washington Monument',near)&&!o.held)return;
