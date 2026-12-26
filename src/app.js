@@ -5,7 +5,7 @@
 const LINES={
   RD:{name:'Red Line',   line:'#c9332a',shade:['#8f1b13','#ff5549'],ends:['Shady Grove','Glenmont']},
   OR:{name:'Orange Line',line:'#d97f08',shade:['#a55f00','#ffb545'],ends:['Vienna','New Carrollton']},
-  SV:{name:'Silver Line',line:'#98a3ab',shade:['#5d6870','#e6ecf0'],ends:['Ashburn','Largo or New Carrollton']},
+  SV:{name:'Silver Line',line:'#98a3ab',shade:['#5d6870','#cfd8de'],ends:['Ashburn','Largo or New Carrollton']},
   BL:{name:'Blue Line',  line:'#2560d8',shade:['#1440b0','#5b93ff'],ends:['Franconia','Largo']},
   YL:{name:'Yellow Line',line:'#d9b80f',shade:['#8f7600','#ffe55c'],ends:['Huntington','Mt Vernon Sq or Greenbelt']},
   GR:{name:'Green Line', line:'#00994a',shade:['#00652c','#2fd06f'],ends:['Branch Ave','Greenbelt']},
