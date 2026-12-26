@@ -244,6 +244,14 @@ body.finding .alert-chip,body.panel-open .alert-chip,body.sheet-open .alert-chip
 .lift-out{background:none;border:0;}
 @media(max-width:600px){.ride-bar{left:8px;transform:none;width:auto;right:62px;justify-content:space-between;}}
 
+.bus-strip{padding:0 4px 0 0;gap:2px;}.bus-strip button{background:none;border:0;font:inherit;color:inherit;cursor:pointer;}
+.strip-open{display:flex;flex-direction:column;min-width:0;padding:8px 4px 8px 12px!important;text-align:left;line-height:1.3;}.strip-open b{color:var(--accent);}.strip-open span{font-weight:400;}
+.strip-open b::after{content:'';display:inline-block;width:.42em;height:.42em;margin:0 0 .05em .55em;border:solid;border-width:2px 0 0 2px;rotate:45deg;}
+.strip-shut{flex:none;width:36px;height:40px;font-size:20px!important;color:var(--mut)!important;}
+.leaflet-popup.folded{pointer-events:none;}.leaflet-popup.folded *{pointer-events:none!important;}.leaflet-popup.folded>*{opacity:0;}
+body.way-open .notice{visibility:hidden;opacity:0;}
+@media(max-width:760px){body.way-open .title-block.title-block.title-block{visibility:hidden;opacity:0;}}
+
 /* Closed streets */
 .no-entry{background:none;border:0;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45));}
 .soon-tag{background:none;border:0;}

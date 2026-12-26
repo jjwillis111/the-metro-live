@@ -30,7 +30,7 @@ Side streets (every map, close up) are not in the page: `streets/` holds them in
 
 Not affiliated with WMATA.
 
-Live buses: the relay (`relay/worker.js`, route `/buses`) passes on WMATA's bus positions and route lines, and `src/buses.js` draws them. Off until switched on, and shown only from zoom 14 in. A tapped bus shows its own trip's path and stops, from WMATA's schedule for the day (`/buses?trips=`) and list of stops (`/buses?near=`).
+Live buses: the relay (`relay/worker.js`, route `/buses`) passes on WMATA's bus positions and route lines, and `src/buses.js` draws them. Off until switched on, and shown only from zoom 14 in. A tapped bus shows its own trip's path and stops, from WMATA's schedule for the day (`/buses?trips=`) and list of stops (`/buses?near=`). See the Whole Route folds its card into a strip and fits the route where no panel covers it (`seeWay`).
 
 Street closures: `.github/workflows/closures.yml` runs `tools/closures.py` twice an hour and saves `closures.json` on the `closures` branch, which `src/closures.js` reads. If GitHub pauses the schedule (it does after 60 days without activity in the repository), turn it back on under Actions. Traffic needs a free TomTom key in `TOMTOM` in `src/closures.js`.
 
