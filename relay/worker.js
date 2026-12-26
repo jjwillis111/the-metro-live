@@ -86,22 +86,25 @@ async function buses(request, env, url, headers) {
 // secret ADSBLOL_KEY, never in this file), so it is asked only every 2 minutes (720 a day at most, in each
 // Cloudflare data center). It adds mainly planes parked at Reagan, which can wait that long. If
 // FlyItalyADSB is down it is all there is, and is asked every 10 seconds until FlyItaly is back.
-let lastLol; // the last good answer this copy of the Worker saw, to ride out one that fails
+let lolAsked, lastLol; // this copy of the Worker's own latest ask, and its last good answer
 
 // One feed's aircraft, or why there are none. Only status codes and error names go out, never a key.
 async function feed(url, headers, ttl) {
   try {
     const r = await fetch(url, { headers: { 'user-agent': 'metro-planes-relay', ...headers }, signal: AbortSignal.timeout(5000), cf: { cacheTtlByStatus: { '200-299': ttl, '300-599': ttl }, cacheEverything: true } });
-    const out = { status: r.status, age: Math.max(0, Math.round((Date.now() - (Date.parse(r.headers.get('date')) || Date.now())) / 1000)) };
+    const out = { status: r.status, at: Date.parse(r.headers.get('date')) || Date.now(), cache: r.headers.get('cf-cache-status') };
     const left = r.headers.get('x-ratelimit-remaining');
     if (left !== null) out.left = +left;
     if (r.ok) {
-      const { ac } = await r.json();
+      const { ac, now } = await r.json();
+      // the feed's own time of the data, which a cached copy keeps
+      if (now > 1e12) out.at = now; else if (now > 1e9) out.at = now * 1000;
       if (Array.isArray(ac)) out.ac = ac; else out.why = 'no aircraft list';
     } else out.why = r.status === 429 ? 'over its request limit' : 'refused';
     return out;
-  } catch (e) { return { why: e.name === 'TimeoutError' ? 'timed out' : 'failed' }; }
+  } catch (e) { return { at: Date.now(), why: e.name === 'TimeoutError' ? 'timed out' : 'failed' }; }
 }
+const ageOf = f => Math.max(0, Math.round((Date.now() - f.at) / 1000));
 
 // ── MARC and VRE trains ──
 // Both publish GTFS-realtime, which is protocol buffers, and neither lets a web page read it. No key is needed. VRE asks
@@ -167,14 +170,20 @@ export default {
     if (url.pathname === '/buses') return buses(request, env, url, headers);
     // FlyItalyADSB takes its radius in kilometres, the others in nautical miles
     const fly = env.FLYITALY_KEY ? await feed('https://api.flyitalyadsb.com/v2/lat/38.9/lon/-77.03/dist/75', { 'X-Api-Key': env.FLYITALY_KEY }, 10) : { why: 'no key set' };
-    const slow = !!fly.ac;
-    let lol = await feed('https://api.adsb.lol/v2/point/38.9/-77.03/40' + (slow ? '' : '?live'), env.ADSBLOL_KEY ? { 'x-api-key': env.ADSBLOL_KEY } : {}, slow ? 120 : 10);
+    if (fly.at) fly.age = ageOf(fly);
+    const slow = !!fly.ac, ttl = slow ? 120 : 10;
+    // Cloudflare's cache holds the pace; this copy of the Worker also keeps to it by itself.
+    if (!lolAsked || lolAsked.slow !== slow || Date.now() - lolAsked.when >= ttl * 1000) {
+      lolAsked = { slow, when: Date.now(), answer: feed('https://api.adsb.lol/v2/point/38.9/-77.03/40' + (slow ? '' : '?live'), env.ADSBLOL_KEY ? { 'x-api-key': env.ADSBLOL_KEY } : {}, ttl) };
+    }
+    const lol = { ...await lolAsked.answer };
+    lol.age = ageOf(lol);
     const feeds = { flyitalyadsb: fly, 'adsb.lol': lol };
     lol.key = !!env.ADSBLOL_KEY;
-    if (lol.ac) lastLol = { at: Date.now() - lol.age * 1000, ac: lol.ac };
+    if (lol.ac) lastLol = { at: lol.at, ac: lol.ac };
     else if (lastLol && Date.now() - lastLol.at < 600000) {
       lol.ac = lastLol.ac;
-      lol.age = Math.round((Date.now() - lastLol.at) / 1000);
+      lol.age = ageOf(lastLol);
     }
 
     // one record per aircraft, the most recently heard position
@@ -190,9 +199,9 @@ export default {
     if (lol.ac) {
       let added = 0, left = 0;
       for (const a of lol.ac) {
-        // From an older copy, only planes on the ground: one in the air would stand still, jump or blink.
+        // From the slow or an old copy, only planes on the ground: one in the air would stand still, jump or blink.
         // A parked plane keeps the "seen" it had when fetched, or the map would drop it between copies.
-        if (lol.age > 15 && a.alt_baro !== 'ground') { if (!best.has(a.hex)) left++; continue; }
+        if ((slow || lol.age > 15) && a.alt_baro !== 'ground') { if (!best.has(a.hex)) left++; continue; }
         if (take(a, (a.seen_pos ?? 1e9) + lol.age)) added++;
       }
       if (added) used.push('adsb.lol');
@@ -203,7 +212,7 @@ export default {
       const fi = feeds['adsb.fi'] = await feed('https://opendata.adsb.fi/api/v3/lat/38.9/lon/-77.03/dist/40', {}, 10);
       if (fi.ac) { used.push('adsb.fi'); for (const a of fi.ac) take(a, a.seen_pos ?? 1e9); }
     }
-    for (const f of Object.values(feeds)) if (f.ac) { f.planes = f.ac.length; delete f.ac; }
+    for (const f of Object.values(feeds)) { delete f.at; if (f.ac) { f.planes = f.ac.length; delete f.ac; } }
     if (!used.length) return new Response(JSON.stringify({ error: 'no flight data', feeds }), { status: 502, headers });
     return new Response(JSON.stringify({ source: used.join('+'), feeds, ac: [...best.values()] }), { headers });
   },
