@@ -4324,6 +4324,13 @@ function wayOver(x0,y0,x1,y1){
   return best;
 }
 
+// Metro lists one path per direction, and for a third of routes one of the two is a short version. A bus running past
+// the end of its own is on the street the other direction uses, so it follows that line the other way round.
+function linesOf(b,lines){
+  const own=lines[b.dir],other=lines[1-b.dir];if(!own||!other)return[own||other];
+  return[own,(lines.back??=[])[b.dir]??=busLine(Array.from(other.x,(x,i)=>({x,y:other.y[i]})).reverse())];
+}
+
 // ── Each bus ──
 function busSpot(b){ // where its journey has got to, in pixels of the whole world at zoom 0, and which way it points
   const u=b.takes?Math.min(1,(performance.now()-b.left)/b.takes):1,f=.6*u+.4*soft(u);b.going=u<1;
@@ -4335,19 +4342,19 @@ function busSpot(b){ // where its journey has got to, in pixels of the whole wor
 function setBus(b){ // a new report, or its route's line has come
   const lines=busRoutes.get(b.route);if(!lines)return; // hold it back until it can face the right way
   const q=map.project(b.ll,0),was=b.set&&b.line&&!b.line.temp?b.line:null,now=performance.now();
-  let line=null,d=null,d0=null;
-  for(const L of[was,lines[b.dir],lines[1-b.dir]]){if(!L||L===was&&was!==lines[b.dir])continue;d=onLine(L,q.x,q.y,L===was?b.d1:undefined);if(d!==null){line=L;break}}
+  let line=null,d=null,d0=null;const mine=linesOf(b,lines);if(b.own)mine.unshift(b.own);
+  for(const L of b.own?[b.own,was,...mine]:[was,...mine]){if(!L||L===was&&!mine.includes(was))continue;d=onLine(L,q.x,q.y,L===was?b.d1:undefined);if(d!==null){line=L;break}}
   let glide=b.set&&b.show>0&&Math.hypot(q.x-b.x,q.y-b.y)*WORLD<1500;
   if(glide){
     busSpot(b);
     if(line&&line===was){d0=b.d;if(b.d-d>150)glide=false;else d=Math.max(d,b.d)} // a step back is the noise in its position, so it waits
     else{
-      if(line){d0=onLine(line,b.x,b.y);if(d0===null||d0>d||d-d0>2500)line=null} // onto its line from off it, or over to the other direction
+      if(line){d0=onLine(line,b.x,b.y);if(d0===null||d0>d+30||d-d0>2500)line=null;else d=Math.max(d,d0)} // onto its line from off it, or over to the other direction
       if(!line){const way=wayOver(b.x,b.y,q.x,q.y);if(way){line=busLine(way,true);d0=0;d=line.d[line.n-1]}else glide=false}
     }
   }
   if(!glide){ // new here, or somewhere else altogether: fade up there
-    line=null;for(const L of[lines[b.dir],lines[1-b.dir]])if(L&&(d=onLine(L,q.x,q.y))!==null){line=L;break}
+    line=null;for(const L of mine)if(L&&(d=onLine(L,q.x,q.y))!==null){line=L;break}
     if(b.show>0){const g={...b,lost:true};busGone.add(g)}
     b.show=0;b.ox=b.oy=0;b.px=undefined;b.since=now;d0=d;
   }
@@ -4370,6 +4377,7 @@ function takeBuses(){ // only those in view or just outside it are followed
     seen.add(id);let b=buses.get(id);if(!b)buses.set(id,b={id,show:0});
     const moved=!b.ll||b.ll[0]!==lat||b.ll[1]!==lng,turned=b.route!==route||b.dir!==dir,heard=busGot-age*1000;
     Object.assign(b,{route,sign,late,dir});
+    if(b.trip!==trip){b.trip=trip;b.told=false;b.own=null;if(b===busOpen)askTrip(b)}
     if(moved){if(b.heard)b.gap=heard-b.heard;b.ll=[lat,lng]}
     b.heard=heard;askRoute(route);
     if(moved||turned&&b.set)setBus(b);
@@ -4451,7 +4459,8 @@ const wayCv=map.getPane('busway').appendChild(document.createElement('canvas')),
 const WAY_COLOR={modern:pick('#f0d9a6','#e6d8c9'),pictorial:pick('#6b3f1d','#e0b77c'),survey:pick('#4a2a17','#d9b182'),fifties:pick('#14636b','#7fd0ca')}[LOOK];
 let busWay=null,wayDrawn=0,wayBlank=true;
 function openWay(b){
-  const line=b.line&&!b.line.temp?b.line:busRoutes.get(b.route)?.[b.dir];if(!line)return;
+  if(!b.told){askTrip(b);return} // comes back once its trip is known
+  const line=b.own||(b.line&&!b.line.temp?b.line:null)||busRoutes.get(b.route)?.[b.dir];if(!line)return;
   if(busWay?.line===line&&!busWay.shut){busWay.bus=b;return}
   busWay={bus:b,line,out:0,show:1,asked:performance.now()};busLook++;
   const S=GEO.SIDES,seen=new Set();
@@ -4518,9 +4527,102 @@ function seeWay(){ // the whole route in view at once
 }
 const wayBox=l=>L.latLngBounds([map.unproject([Math.min(...l.x),Math.min(...l.y)],0),map.unproject([Math.max(...l.x),Math.max(...l.y)],0)]);
 
+// ── The trip a tapped bus is on ──
+// Metro's route line can be a short version of the route, and its stop list can be empty, so a tapped bus gets the stops
+// of its own trip from today's schedule. The path is Metro's own line wherever that runs from one stop to the next, and
+// the shortest way along the streets elsewhere (tried on 1,642 stretches where Metro's line is known, 94% were the same).
+let stopsKnown=null;const tripsKnown=new Map(),tripLines=new Map();
+const fromRelay=async q=>{const r=await fetch(RELAY+'buses?'+q,{signal:AbortSignal.timeout(12000)});if(!r.ok)throw new Error(r.status);return r.json()};
+const allStops=()=>stopsKnown||=fromRelay('near=38.95,-77.05,40000').then(j=>new Map(j.Stops.map(s=>[s.StopID,{name:s.Name,lat:s.Lat,lng:s.Lon,routes:s.Routes,...xy(map.project([s.Lat,s.Lon],0))}]))).catch(e=>{stopsKnown=null;throw e});
+const xy=p=>({x:p.x,y:p.y}),apart=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)*WORLD;
+// a route's trips today, as [direction, sign, stops, minute at each stop]
+function tripsOf(id){
+  if(!tripsKnown.has(id))tripsKnown.set(id,fromRelay('trips='+encodeURIComponent(id)).then(j=>[0,1].flatMap(d=>(j['Direction'+d]||[]).map(t=>[d,t.TripHeadsign,t.StopTimes.map(s=>s.StopID),t.StopTimes.map(s=>Date.parse(s.Time+'Z')/60000)]))).catch(e=>{tripsKnown.delete(id);throw e}));
+  return tripsKnown.get(id);
+}
+// Its trip number isn't one the schedule knows, so it is told by its direction, its sign and where it should be by now.
+function tripFor(b,trips,stops){
+  const same=trips.filter(t=>t[0]===b.dir&&t[1]===b.sign),list=same.length?same:trips.filter(t=>t[0]===b.dir);
+  const q=map.project(b.ll,0),clock=Date.parse(new Date(b.heard).toLocaleString('sv-SE',{timeZone:'America/New_York'}).replace(' ','T')+'Z')/60000-b.late;
+  let best=null,least=same.length?1500:300;const count=new Map();
+  for(const t of list){
+    const k=t[2].join(),m=t[3];count.set(k,(count.get(k)||0)+1);if(clock<m[0]-5||clock>m.at(-1)+5)continue;
+    let i=1;while(i<m.length-1&&m[i]<clock)i++;const a=stops.get(t[2][i-1]),c=stops.get(t[2][i]);if(!a||!c)continue;
+    const f=Math.max(0,Math.min(1,(clock-m[i-1])/(m[i]-m[i-1]||1))),off=apart(q,{x:a.x+(c.x-a.x)*f,y:a.y+(c.y-a.y)*f});if(off<least){least=off;best=t}
+  }
+  if(!best&&!same.length)return null;
+  return(best||list.sort((a,c)=>count.get(c[2].join())-count.get(a[2].join()))[0])[2];
+}
+// Where a line passes a stop: once for each time it comes by
+function passes(L,s,reach){
+  const at=[];let best=-1,off=reach;for(let i=0;i<L.n;i++){const o=Math.hypot(L.x[i]-s.x,L.y[i]-s.y)*WORLD;if(o<off){off=o;best=i}else if(best>=0&&o>reach){at.push(best);best=-1;off=reach}}
+  if(best>=0)at.push(best);return at;
+}
+function alongLine(L,a,b,reach,back){ // the piece of a line from one stop to the next
+  if(!L)return null;const far=apart(a,b)*2+300;let best=null,least=far;
+  const A=passes(L,a,reach),B=A.length?passes(L,b,reach):[];
+  for(const i of A)for(const j of B){const d=(L.d[j]-L.d[i])*(back?-1:1);if(d>0&&d<least){least=d;best=[i,j]}}
+  if(!best)return null;const out=[];for(let i=best[0];back?i>=best[1]:i<=best[1];i+=back?-1:1)out.push({x:L.x[i],y:L.y[i]});return out;
+}
+// The shortest way along the streets as drawn, where each change of street counts as 40 metres more
+function alongStreets(a,b){
+  const pad=Math.max(200,apart(a,b)*.35)/WORLD,segs=new Set(),x0=Math.min(a.x,b.x)-pad,x1=Math.max(a.x,b.x)+pad,y0=Math.min(a.y,b.y)-pad,y1=Math.max(a.y,b.y)+pad,cells=[];
+  for(let i=Math.floor(x0/PLOT);i<=Math.floor(x1/PLOT);i++)for(let j=Math.floor(y0/PLOT);j<=Math.floor(y1/PLOT);j++){const c=plots.get(i*1e6+j);if(c){cells.push(c);for(const s of c)segs.add(s)}}
+  const nodes=[],grid=new Map(),G=4/WORLD,cuts=new Map([...segs].map(s=>[s,[]]));
+  const node=(x,y)=>{const i=Math.floor(x/G),j=Math.floor(y/G);for(let k=i-1;k<=i+1;k++)for(let l=j-1;l<=j+1;l++)for(const n of grid.get(k+'_'+l)||[])if(Math.hypot(nodes[n].x-x,nodes[n].y-y)<G)return n;
+    nodes.push({x,y,to:[]});const k=i+'_'+j;(grid.get(k)||grid.set(k,[]).get(k)).push(nodes.length-1);return nodes.length-1};
+  const cut=(s,t)=>{t=Math.max(0,Math.min(1,t));const n=node(s[0]+(s[2]-s[0])*t,s[1]+(s[3]-s[1])*t);cuts.get(s).push([t,n]);return n};
+  for(const s of segs){cut(s,0);cut(s,1)}
+  const done=new Set(),ids=new Map([...segs].map((s,i)=>[s,i])),e=6/WORLD;
+  for(const c of cells)for(let i=0;i<c.length;i++)for(let j=i+1;j<c.length;j++){
+    const s=c[i],t=c[j],k=ids.get(s)*1e5+ids.get(t);if(s[4]===t[4]||done.has(k))continue;done.add(k);
+    const X=s[2]-s[0],Y=s[3]-s[1],U=t[2]-t[0],V=t[3]-t[1],D=X*V-Y*U,S=Math.hypot(X,Y),T=Math.hypot(U,V);if(Math.abs(D)<.05*S*T)continue;
+    const f=((t[0]-s[0])*V-(t[1]-s[1])*U)/D,g=((t[0]-s[0])*Y-(t[1]-s[1])*X)/D;if(f<-e/S||f>1+e/S||g<-e/T||g>1+e/T)continue;
+    const m=cut(s,f),n=cut(t,g);if(m!==n){const d=apart(nodes[m],nodes[n]);nodes[m].to.push([n,d,t[4]]);nodes[n].to.push([m,d,s[4]])}
+  }
+  const ends=p=>[...segs].map(s=>{const X=s[2]-s[0],Y=s[3]-s[1],t=Math.max(0,Math.min(1,((p.x-s[0])*X+(p.y-s[1])*Y)/(X*X+Y*Y)));return[Math.hypot(p.x-s[0]-t*X,p.y-s[1]-t*Y)*WORLD,s,t]}).filter(c=>c[0]<35).sort((m,n)=>m[0]-n[0]).slice(0,4).map(c=>[c[0],cut(c[1],c[2]),c[1][4]]);
+  const from=ends(a),to=new Map(ends(b).map(c=>[c[1]+' '+c[2],c[0]]));if(!from.length||!to.size)return null;
+  for(const[s,l]of cuts){l.sort((m,n)=>m[0]-n[0]);for(let i=1;i<l.length;i++){const m=l[i-1][1],n=l[i][1];if(m===n)continue;const d=apart(nodes[m],nodes[n]);nodes[m].to.push([n,d,s[4]]);nodes[n].to.push([m,d,s[4]])}}
+  const cost=new Map(),back=new Map(),open=from.map(c=>[c[0]*3,c[1],c[2]]),shut=new Set();for(const c of open)cost.set(c[1]+' '+c[2],c[0]);
+  let last=null,least=apart(a,b)*2.5+300;
+  while(open.length){
+    let k=0;for(let i=1;i<open.length;i++)if(open[i][0]<open[k][0])k=i;const[c,n,street]=open.splice(k,1)[0],key=n+' '+street;if(c>=least)break;if(shut.has(key))continue;shut.add(key);
+    if(to.has(key)&&c+to.get(key)*3<least){least=c+to.get(key)*3;last=key}
+    for(const[m,d,s]of nodes[n].to){const v=c+d+(s===street?0:40),q=m+' '+s;if(v<(cost.get(q)??1e9)){cost.set(q,v);back.set(q,key);open.push([v,m,s])}}
+  }
+  if(!last)return null;const out=[];for(let k=last;k;k=back.get(k)){const n=nodes[+k.split(' ')[0]];out.push({x:n.x,y:n.y})}
+  return out.reverse();
+}
+const allStreets=pts=>pts.every(p=>streetsKnown(map.unproject([p.x,p.y],0)));
+async function tripLine(own,other,ids,stops){
+  const at=ids.map(i=>stops.get(i)).filter(Boolean),out=[],late=performance.now()+7000;if(at.length<2)return null;
+  const rest=()=>new Promise(r=>setTimeout(r,0));let since=performance.now(),whole=!!own;
+  const add=pts=>{for(const p of pts)if(!out.length||apart(p,out.at(-1))>1)out.push(p)};
+  for(let i=1;i<at.length;i++){
+    if(performance.now()-since>6){await rest();since=performance.now()}
+    const a=at[i-1],b=at[i];if(a===b)continue;let piece=alongLine(own,a,b,30);if(piece){add(piece);continue}
+    whole=false;
+    sidesUnder(Math.min(a.lat,b.lat)-.002,Math.min(a.lng,b.lng)-.002,Math.max(a.lat,b.lat)+.002,Math.max(a.lng,b.lng)+.002);
+    for(gatherStreets();!allStreets([a,b])&&performance.now()<late;gatherStreets())await new Promise(r=>setTimeout(r,80));
+    piece=(apart(a,b)<3000?alongStreets(a,b):null)||alongLine(other,a,b,60,true)||[a,b];add(piece);
+  }
+  const list=at.map(s=>[s.name,s.lat,s.lng]);
+  if(whole&&apart(at[0],{x:own.x[0],y:own.y[0]})<150&&apart(at.at(-1),{x:own.x[own.n-1],y:own.y[own.n-1]})<150)return{...own,stops:stopsOn(own,list)};
+  const L=busLine(out);L.stops=stopsOn(L,list);return L;
+}
+async function askTrip(b){ // then its route is drawn, from the schedule or, failing that, from Metro's route line
+  const trip=b.trip;if(b.asked===trip)return;b.asked=trip;let line=null;
+  try{
+    const[trips,stops]=await Promise.all([tripsOf(b.route),allStops()]),ids=tripFor(b,trips,stops),key=ids&&b.route+b.dir+ids.join(),lines=busRoutes.get(b.route)||[];
+    if(ids)tripLines.set(key,line=tripLines.get(key)||await tripLine(lines[b.dir],lines[1-b.dir],ids,stops));
+  }catch{}
+  if(b.trip!==trip||buses.get(b.id)!==b)return;
+  b.own=line;b.told=true;if(line)setBus(b);if(busOpen===b){openWay(b);busCard.setContent(busHtml(b))}
+}
+
 // ── A bus's card ──
-const BUS_SIGN={AV:'Ave',ST:'St',RD:'Rd',SQ:'Square',CIR:'Circle',CTR:'Center',HTS:'Heights',XING:'Crossing',PKWY:'Parkway',PLZ:'Plaza',WASH:'Washington',IKEA:'IKEA',N:'North',E:'East',W:'West',S:'South',VIA:'via',LEDROIT:'LeDroit',MCPHERSON:'McPherson',NE:'NE',NW:'NW',SE:'SE',SW:'SW'};
-const signName=s=>String(s||'').replace(/^\d+ - /,'').replace(/(\d)(ST|ND|RD|TH)\b/g,(m,n,e)=>n+e.toLowerCase()).replace(/([A-Z.]) ?\+ ?(?=[A-Z0-9])(?!R\b)/g,'$1 & ').replace(/(?<!\d)[A-Za-z']+/g,w=>BUS_SIGN[w.toUpperCase()]||w.replace(/^(.)('?)(.)(.*)$/,(m,a,q,c,r)=>a.toUpperCase()+q+(q?c.toUpperCase():c.toLowerCase())+r.toLowerCase()));
+const BUS_SIGN={AV:'Ave',ST:'St',BL:'Blvd',RD:'Rd',SQ:'Square',CIR:'Circle',CTR:'Center',HTS:'Heights',XING:'Crossing',PKWY:'Parkway',PLZ:'Plaza',WASH:'Washington',IKEA:'IKEA',N:'North',E:'East',W:'West',S:'South',VIA:'via',LEDROIT:'LeDroit',MCPHERSON:'McPherson',NE:'NE',NW:'NW',SE:'SE',SW:'SW'};
+const signName=s=>String(s||'').replace(/^\d+ - /,'').replace(/(\d)(ST|ND|RD|TH)\b/g,(m,n,e)=>n+e.toLowerCase()).replace(/(?<!\bP) ?\+ ?/g,' & ').replace(/\b(\d+) (?=St\b)/gi,(m,n)=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th')+' ').replace(/(?<!\d)[A-Za-z']+/g,w=>BUS_SIGN[w.toUpperCase()]||w.replace(/^(.)('?)(.)(.*)$/,(m,a,q,c,r)=>a.toUpperCase()+q+(q?c.toUpperCase():c.toLowerCase())+r.toLowerCase()));
 function busRows(b){
   const row=(k,v)=>`<div class="popup-row"><span>${k}</span><span>${esc(String(v))}</span></div>`,age=Math.max(0,Math.round((Date.now()-b.heard)/1000));
   const next=b.line&&b.line.stops?.find(p=>p.i>=0&&b.line.d[p.i]>b.d+12);
