@@ -135,6 +135,15 @@ function planeAt(p){ // carry it forward along its heading since it was last hea
   const t=grounded(p.a)?0:Math.min((Date.now()-p.heard)/1000,30),d=(p.a.gs||0)*.514444*t,h=(p.a.track||0)*Math.PI/180;
   return[p.a.lat+d*Math.cos(h)/111320,p.a.lon+d*Math.sin(h)/(111320*Math.cos(p.a.lat*Math.PI/180))];
 }
+// Carried forward between reports, a plane or boat can be drawn a little past where the next report puts it.
+// Rather than slide it backwards, leave it where it is until the reckoning catches up.
+function onward(marker,to,heading,slack){
+  const was=marker.getLatLng(),h=heading*Math.PI/180,n=(to[0]-was.lat)*111320,e=(to[1]-was.lng)*111320*Math.cos(was.lat*Math.PI/180);
+  if(Number.isFinite(heading)&&n*Math.cos(h)+e*Math.sin(h)<0&&Math.hypot(n,e)<slack)return;
+  marker.setLatLng(to);
+}
+// fast enough to have a forward: a helicopter hovering or backing up is left to do as it does
+const nudge=p=>onward(p.marker,planeAt(p),p.a.gs>40?p.a.track:NaN,600);
 function takePlanes(list){
   const seen=new Set();
   for(const a of list){
@@ -144,7 +153,7 @@ function takePlanes(list){
     const trail=p.trail??=[],spot=[p.heard/1000,a.lat,a.lon];
     if(trail.at(-1)?.[1]!==a.lat||trail.at(-1)?.[2]!==a.lon){trail.push(spot);if(trail.length>500)trail.shift()}
     if(fresh)p.marker=L.marker(planeAt(p),{pane:'planes',icon:planeIcon(p),alt:'Plane'}).bindPopup(()=>planeHtml(p),{autoPan:false}).addTo(map);
-    else{p.marker.setLatLng(planeAt(p));p.marker.setIcon(planeIcon(p));if(p.marker.isPopupOpen())p.marker.getPopup().update()}
+    else{nudge(p);p.marker.setIcon(planeIcon(p));if(p.marker.isPopupOpen())p.marker.getPopup().update()}
     findRoute(p);
   }
   for(const[k,p]of planes)if(!seen.has(k)){p.marker.remove();planes.delete(k)}
@@ -179,7 +188,7 @@ function showPlanes(note){
 }
 function setPlanes(on){
   planesOn=on;store.set('planes',on);clearInterval(skyMoves);
-  if(on){skyMoves=setInterval(()=>{if(!document.hidden)for(const p of planes.values())p.marker.setLatLng(planeAt(p))},calm?2000:250);showPlanes('Looking');pollSky()}
+  if(on){skyMoves=setInterval(()=>{if(!document.hidden)for(const p of planes.values())nudge(p)},calm?2000:250);showPlanes('Looking');pollSky()}
   else{clearTimeout(skyTimer);takePlanes([]);creditSky();showPlanes()}
 }
 planeBtn.onclick=()=>setPlanes(!planesOn);

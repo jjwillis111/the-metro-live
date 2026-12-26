@@ -33,7 +33,7 @@ function takeShips(list){
     seen.add(a.mmsi);let s=ships.get(a.mmsi);const fresh=!s;if(fresh)ships.set(a.mmsi,s={});
     s.a=a;s.ll=[lat,lon];s.heard=Date.parse(a.seen)||Date.now();
     if(fresh)s.marker=L.marker(shipAt(s),{pane:'ships',icon:shipIcon(s),alt:a.name||'Boat'}).bindPopup(()=>shipHtml(s),{autoPan:false}).addTo(map);
-    else{s.marker.setLatLng(shipAt(s));s.marker.setIcon(shipIcon(s));if(s.marker.isPopupOpen())s.marker.getPopup().update()}
+    else{onward(s.marker,shipAt(s),underway(s.a)&&s.a.cog<360?s.a.cog:NaN,120);s.marker.setIcon(shipIcon(s));if(s.marker.isPopupOpen())s.marker.getPopup().update()}
   }
   for(const[k,s]of ships)if(!seen.has(k)){s.marker.remove();ships.delete(k)}
 }
@@ -65,7 +65,7 @@ function showShips(note){
 }
 function setBoats(on){
   boatsOn=on;store.set('boats',on);clearInterval(aisMoves);
-  if(on){aisMoves=setInterval(()=>{if(!document.hidden)for(const s of ships.values())if(underway(s.a))s.marker.setLatLng(shipAt(s))},calm?2000:500);showShips('Looking');pollShips()}
+  if(on){aisMoves=setInterval(()=>{if(!document.hidden)for(const s of ships.values())if(underway(s.a))onward(s.marker,shipAt(s),s.a.cog<360?s.a.cog:NaN,120)},calm?2000:500);showShips('Looking');pollShips()}
   else{clearTimeout(aisTimer);takeShips([]);realBoats=false;creditShips();showShips()}
 }
 shipBtn.onclick=()=>setBoats(!boatsOn);
