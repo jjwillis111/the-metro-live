@@ -90,14 +90,9 @@ function drawTrains(){
       tx.save();tx.lineCap=tx.lineJoin='round';if(!dark)tx.translate(w*.12,w*.24);tx.beginPath();q.forEach((p,i)=>i?tx.lineTo(...p):tx.moveTo(...p));
       tx.strokeStyle=dark?color:'#140c06';for(const[grow,a]of[[1.1,.09],[.75,.13],[.45,.19],[.18,.27]]){tx.globalAlpha=dark?a*1.25:a;tx.lineWidth=w*(.85+grow);tx.stroke()}tx.restore();
     }
-    if(atStation(t)){ // stopped with its doors open: rings spread out from it
-      const x=(cars[0].x+cars[1].x)/2,y=(cars[0].y+cars[1].y)/2;tx.save();
-      for(const lag of calm?[.4]:[0,.5]){const q=calm?lag:(performance.now()/1600+lag)%1;
-        tx.beginPath();tx.arc(x,y,l*(.8+q*.9),0,7);tx.globalAlpha=(1-q)*.9;tx.lineWidth=4.5;tx.strokeStyle=NIGHT||LOOK==='modern'?'rgba(0,0,0,.6)':'rgba(255,255,255,.8)';tx.stroke();tx.lineWidth=2.5;tx.strokeStyle=LINES[t.line].shade[1];tx.stroke()}
-      tx.restore();
-    }
+    const halt=atStation(t); // stopped with its doors open: each car's doors slide, a steam engine blows off
     const each=f=>{for(const c of cars){tx.save();tx.translate(c.x,c.y);tx.rotate(c.g);if(Math.cos(c.g)<-.01)tx.scale(1,-1);f(c);tx.restore()}};
-    if(T.car){T.car(each,l,w,color,ring,beat,z);continue}
+    if(T.car){T.car(each,l,w,color,ring,beat,z,halt);continue}
     if(z>=14)each(c=>{if(!c.nose)return;const r=w*2.3,h=tx.createLinearGradient(l/2,0,l/2+r,0);h.addColorStop(0,'rgba(255,240,180,.6)');h.addColorStop(1,'rgba(255,240,180,0)');tx.fillStyle=h;tx.beginPath();tx.moveTo(l/2-1,w*.05);tx.lineTo(l/2+r,-w*.55);tx.lineTo(l/2+r,w*.75);tx.lineTo(l/2-1,w*.3);tx.fill()});
     each(c=>{carShape(l,w,c.nose,c.tail);tx.lineJoin='round';if(ring){tx.strokeStyle=`rgba(${ring},.35)`;tx.lineWidth=8+beat*6;tx.stroke();tx.strokeStyle=`rgb(${ring})`;tx.lineWidth=5+beat;tx.stroke()}else{tx.strokeStyle='#000';tx.lineWidth=3;tx.stroke()}});
     each(c=>{
@@ -109,6 +104,7 @@ function drawTrains(){
       if(c.nose){tx.fillStyle=pale?'#27304d':'#d8f2ff';tx.beginPath();tx.moveTo(l/2-w*.4,-w*.34);tx.lineTo(l/2-w*.26,-w*.34);tx.quadraticCurveTo(l/2-w*.1,-w*.26,l/2-w*.06,-w*.02);tx.lineTo(l/2-w*.4,-w*.02);tx.fill();
         tx.fillStyle='#fffbe0';tx.beginPath();tx.arc(l/2-w*.09,w*.17,w*.11,0,7);tx.fill()}
       if(c.tail){tx.fillStyle='#ff4d4d';tx.beginPath();tx.arc(-l/2+w*.08,w*.17,w*.09,0,7);tx.fill()}
+      if(halt)doors(l,w,-w*.36,w*.3);
     });
   }
   // line letters, so nobody has to tell the lines apart by color alone
