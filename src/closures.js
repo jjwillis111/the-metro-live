@@ -1,4 +1,4 @@
-// ── Closed streets, and traffic ──────────────────────────────────────
+// ── Closed streets ───────────────────────────────────────────────────
 // tools/closures.py reads DC police notices and DDOT event permits twice an hour into the "closures" branch.
 // The list is never complete, so nothing here may say a street is open, only that no closure is listed.
 const CLOSURES='https://raw.githubusercontent.com/jjwillis111/the-metro-live/closures/closures.json';
@@ -119,19 +119,3 @@ async function pollClosed(){
 }
 shut.addTo(map);map.on('zoomend',drawClosed);setInterval(pollClosed,600000);showRoads();pollClosed();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollClosed()});
-
-// Traffic, off until switched on. Needs a free TomTom key, limited to this site's address in TomTom's
-// settings (a key used by a web page is always visible). Until it is filled in, there is no Traffic switch.
-const TOMTOM='';
-if(TOMTOM){
-  map.createPane('traffic').style.cssText+='z-index:380;pointer-events:none';
-  // "relative-delay" colours only the streets that are slower than usual, which keeps the map calm
-  const tiles=L.tileLayer(`https://{s}.api.tomtom.com/traffic/map/4/tile/flow/relative-delay/{z}/{x}/{y}.png?key=${TOMTOM}&tileSize=512&thickness=5`,
-    {subdomains:'abcd',tileSize:512,zoomOffset:-1,minZoom:10,maxZoom:22,pane:'traffic',opacity:.85,attribution:'Traffic © <a href="https://www.tomtom.com" target="_blank" rel="noopener">TomTom</a>'});
-  let on=store.get('traffic',false);
-  const note=t=>sw.querySelector('small').textContent=t,sw=switchRow('Traffic','Streets Slower Than Usual',on,()=>{on=!on;store.set('traffic',on);sw.setAttribute('aria-pressed',on);on?tiles.addTo(map):tiles.remove()});
-  $('roadRows').prepend(sw);
-  tiles.on('tileerror',()=>note('Not Available Right Now')).on('tileload',()=>note('Streets Slower Than Usual'));
-  if(on)tiles.addTo(map);
-  setInterval(()=>{if(on&&!document.hidden)tiles.redraw()},300000);
-}

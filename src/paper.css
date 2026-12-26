@@ -367,3 +367,4 @@ html.paper{--walk:#8c2414;--walk-edge:#fbf3df;}html.paper.night{--walk:#ffd479;-
 .wx-chip.on{opacity:1;visibility:visible;}.wx-chip b,.wx-chip small{display:block;}.wx-chip small{color:var(--mut);}
 body.finding .wx-chip,body.sheet-open .wx-chip{opacity:0;}
 @media(max-width:600px){body.panel-open .wx-chip{opacity:0;}.wx-chip{font-size:calc(11.5px*var(--fs));max-width:132px;padding:3px 7px;}.wx-chip small span{display:none;}}
+.leaflet-traffic-pane,.traffic{pointer-events:none;transition:opacity .4s;}.traffic.out{opacity:0;}

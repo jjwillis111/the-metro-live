@@ -735,6 +735,7 @@ countLive();
 /*BEASTS*/
 /*EXTRAS*/
 /*CLOSURES*/
+/*TRAFFIC*/
 /*WEATHER*/
 
 // ── Start ─────────────────────────────────────────────────────────

@@ -32,7 +32,7 @@ Not affiliated with WMATA.
 
 Live buses: the relay (`relay/worker.js`, route `/buses`) passes on WMATA's bus positions and route lines, and `src/buses.js` draws them. Off until switched on, and shown only from zoom 14 in. A tapped bus shows its own trip's path and stops, from WMATA's schedule for the day (`/buses?trips=`) and list of stops (`/buses?near=`). See the Whole Route folds its card into a strip and fits the route where no panel covers it (`seeWay`).
 
-Street closures: `.github/workflows/closures.yml` runs `tools/closures.py` twice an hour and saves `closures.json` on the `closures` branch, which `src/closures.js` reads. If GitHub pauses the schedule (it does after 60 days without activity in the repository), turn it back on under Actions. Traffic needs a free TomTom key in `TOMTOM` in `src/closures.js`.
+Street closures: `.github/workflows/closures.yml` runs `tools/closures.py` twice an hour and saves `closures.json` on the `closures` branch, which `src/closures.js` reads. If GitHub pauses the schedule (it does after 60 days without activity in the repository), turn it back on under Actions. Traffic (`src/traffic.js`) needs a free TomTom key in `TOMTOM`.
 
 Amtrak, MARC and VRE trains (`src/rail.js`, off until switched on): Amtrak's positions come from [Amtraker](https://amtraker.com), an unofficial service (ODC-By), MARC's and VRE's from their own GTFS-realtime feeds by way of the relay's `/rail` route. They ride the tracks in `data/rail.json` (`tools/rail.py`). Positions are never guessed ahead of the latest report.
 
