@@ -157,15 +157,16 @@ print(len(out),os.path.getsize('data/network.json'),sorted(stat.items()))
 # ── side streets: every other street, in squares that the modern map fetches only up close (streets/) ──
 TS,TW=.04,.05 # one square, in degrees of latitude and longitude
 side=collections.defaultdict(list)
-for r in pq.read_table(SEG,filters=[('subtype','=','road'),('class','in',['motorway','trunk','primary','secondary','tertiary','residential','unclassified','living_street','service'])]).to_pylist():
+for r in pq.read_table(SEG,filters=[('subtype','=','road'),('class','in',['motorway','trunk','primary','secondary','tertiary','residential','unclassified','living_street','service','pedestrian'])]).to_pylist():
     if r['subclass']=='link':continue
     g=shapely.from_wkb(r['geometry']);g=LineString([xy(y,x) for x,y in g.coords])
     if not g.intersects(BOX):continue
     n=called(r,True)
+    if r['class']=='pedestrian' and n!='Beach Dr':continue # its car-free stretches through Rock Creek Park are still the road people know
     if r['class']=='service': # only those with a street's name: no alleys, driveways or parking, nothing shut to all
         if not n or r['subclass'] or any(a['access_type']=='denied' and not a.get('when') for a in r['access_restrictions'] or []):continue
-    elif r['class'] not in('residential','unclassified','living_street') and rank(r,n,g) is not None:continue # already a large street
-    tier=int(r['class'] not in('residential','living_street','service')) # 1: a street that leads somewhere, drawn a little wider
+    elif r['class'] not in('residential','unclassified','living_street','pedestrian') and rank(r,n,g) is not None:continue # already a large street
+    tier=int(r['class'] not in('residential','living_street','service'))  # car-free Beach Drive keeps a through road's width # 1: a street that leads somewhere, drawn a little wider
     for s,kind,z in cuts(r,g):
         if kind!=2:side[(n,tier)].append(s)
 tiles=collections.defaultdict(lambda:collections.defaultdict(list))
