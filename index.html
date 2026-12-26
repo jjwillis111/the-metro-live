@@ -4157,7 +4157,7 @@ function takePlanes(list,feeds){
   // One missing from the list is gone, but at the airport the picture runs behind the news and the feeds come and go:
   // let it finish what it was doing, and leave a parked one a while.
   for(const[k,p]of planes)if(!listed.has(k)){
-    const q=p.log.at(-1),stay=planesOn&&nearField(q.a)&&!list.some(a=>a.hex===k)&&(grounded(q.a)&&!(q.a.gs>30)?now-p.listed<150000:clockOf(p)<q.t+8000);
+    const q=p.log.at(-1),stay=planesOn&&nearField(q.a)&&!list.some(a=>a.hex===k)&&(grounded(q.a)&&!(q.a.gs>30)?now-p.listed<(q.a.gs>2?20000:150000):clockOf(p)<q.t+8000);
     if(!stay)dropPlane(k,p);
   }
   if(flownOf)drawPath();
