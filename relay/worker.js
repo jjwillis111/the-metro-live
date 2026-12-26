@@ -173,10 +173,14 @@ export default {
     if (fly.at) fly.age = ageOf(fly);
     const slow = !!fly.ac, ttl = slow ? 120 : 10;
     // Cloudflare's cache holds the pace; this copy of the Worker also keeps to it by itself.
-    if (!lolAsked || lolAsked.slow !== slow || Date.now() - lolAsked.when >= ttl * 1000) {
-      lolAsked = { slow, when: Date.now(), answer: feed('https://api.adsb.lol/v2/point/38.9/-77.03/40' + (slow ? '' : '?live'), env.ADSBLOL_KEY ? { 'x-api-key': env.ADSBLOL_KEY } : {}, ttl) };
+    // Only a finished answer is kept: a Worker may not wait on another visitor's request.
+    let answer = lolAsked && lolAsked.slow === slow && Date.now() - lolAsked.when < ttl * 1000 ? lolAsked.answer : null;
+    if (!answer) {
+      const when = Date.now();
+      answer = await feed('https://api.adsb.lol/v2/point/38.9/-77.03/40' + (slow ? '' : '?live'), env.ADSBLOL_KEY ? { 'x-api-key': env.ADSBLOL_KEY } : {}, ttl);
+      lolAsked = { slow, when, answer };
     }
-    const lol = { ...await lolAsked.answer };
+    const lol = { ...answer };
     lol.age = ageOf(lol);
     const feeds = { flyitalyadsb: fly, 'adsb.lol': lol };
     lol.key = !!env.ADSBLOL_KEY;
