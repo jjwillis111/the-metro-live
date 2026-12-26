@@ -35,14 +35,14 @@ function drawLabels(){
   step();
 }
 let placed={};
-// Close up, the Union Station building is the stop: no dot. Further out it stands just above its dot, like any other
-// stop on the line. Either way, tapping anywhere on the building gives the times.
-let unionSize=0,unionOver=false,unionShown='';
+// Where the Union Station building is drawn over its stop it stands just above the dot, which shows at every zoom like
+// any other stop on the line. Tapping anywhere on the building gives the times too.
+let unionSize=0,unionShown=0;
 function fitUnion(){
-  const now=unionSize+','+unionOver;if(now===unionShown)return;unionShown=now;
+  if(unionSize===unionShown)return;unionShown=unionSize;
   const s=stations.find(s=>s.name==='Union Station'),w=Math.round(unionSize)||20,h=Math.round(unionSize*.82)||20;
-  s.marker.setIcon(L.divIcon({className:'',iconSize:[w,h],iconAnchor:[w/2,unionOver?h:unionSize?Math.round(h/2+unionSize*.11):h/2],
-    html:`<div class="stop-hit${unionOver?' under-landmark':unionSize?' at-landmark':''}" style="width:${w}px;height:${h}px"><div class="stop-dot"></div></div>`}));
+  s.marker.setIcon(L.divIcon({className:'',iconSize:[w,h],iconAnchor:[w/2,unionSize?h:h/2],
+    html:`<div class="stop-hit${unionSize?' under-landmark':''}" style="width:${w}px;height:${h}px"><div class="stop-dot"></div></div>`}));
   markWatched();
 }
 var edgesReady; // set once everything the labels draw from has loaded; a remembered view can ask sooner
@@ -51,7 +51,7 @@ function* labelling(){
   if(!edgesReady)return;
   const size=map.getSize(),z=map.getZoom(),px=Math.round(size.x*.35),py=Math.round(size.y*.35),W=size.x+2*px,H=size.y+2*py,dpr=Math.min(devicePixelRatio||1,Math.max(2,Math.min(3,Math.sqrt(8000000/(W*H)))));
   if(!size.x)return;
-  unionSize=0;unionOver=false;
+  unionSize=0;
   spare.width=W*dpr;spare.height=H*dpr;
   const o=map.containerPointToLayerPoint([-px,-py]),corner=map.containerPointToLatLng([-px,-py]);
   lx.setTransform(dpr,0,0,dpr,0,0);lx.textBaseline='middle';lx.lineJoin='round';
@@ -107,7 +107,7 @@ function* labelling(){
       ls.forEach((t,i)=>say(t,x-lx.measureText(t).width/2,top+fs*1.08*(i+.5),T.sight.color,T.ribbon?0:3.5));mark(x-w/2,top,x+w/2,top+h,2)}
     else if(!beside(o.s[0],x,y,r+(near?1:T.ribbon?9:5),fs,T.sight.color,o.held?1e6:26,T.ribbon,o.pinned||o.held&&o.s[0]==='Washington Monument',near)&&!o.held)return;
     mark(x-r,y-r,x+r,y+r,2);placed.sights++;
-    if(o.pinned){unionSize=icon;unionOver=!near}
+    if(o.pinned)unionSize=icon;
     BIG[o.s[1]]&&(icon>=30||!ART[o.s[1]])?paintBig(lx,o.s[1],x,y,icon):paint(lx,ART[o.s[1]]?o.s[1]:'museum',x,y,icon);
   };
   // the best-known sights hold their spot before any station name is placed
@@ -122,9 +122,9 @@ function* labelling(){
       if(o.fit){const f=T.sight.size(z)*big$;mark(o.p[0]-f*2.8,o.p[1]+r-1,o.p[0]+f*2.8,o.p[1]+r+f*2.3,2)}} // and keep its name's place
     else if(near?TOP.has(o.s[0]):T.sightZoom(o.s)<=12){const r=big(o)/2; // further out they may step aside to stay on the map
     // Union Station never steps aside: it stands over its Metro stop, so the Red Line runs behind it to the doors.
-    // Before the close-up it stands on top of the stop's dot, and further out still it may step aside.
+    // It stands on top of the stop's dot; further out it may step aside.
     const pinned=o.pinned=o.s[0]==='Union Station'&&z>=13;
-    if(pinned){const p=at(38.89772,-77.00674);o.p=[p[0],p[1]-(near?r*.3:r*.72+8)]}
+    if(pinned){const p=at(38.89772,-77.00674);o.p=[p[0],p[1]-r*.72-8]}
     if(pinned||settle(o,r*.92)){mark(o.p[0]-r*.92,o.p[1]-r*.92,o.p[0]+r*.92,o.p[1]+r*.92,2);o.held=true}}};
   const named=[];
   if(T.waters&&z>=14){const[x,y]=at(38.8848,-77.0385);mark(x-60,y-11,x+60,y+11,2)}
