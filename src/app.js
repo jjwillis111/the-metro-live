@@ -340,7 +340,7 @@ function take(list){ // list: {id,line,ll|(path,d),trip,destCode,destName,cars,d
     if(!t||t.path!==path||Math.abs(t.shown-d)>3000){
       // on a change of route, the drawn spot carries across where the two run together, so nothing hops
       const was=t&&t.path!==path&&nearest(path,placeOn(t.path,t.shown));
-      t=Object.assign(t||{id:r.id},{show:was&&was.off<150&&Math.abs(was.d-d)<1500?t.show:0,shown:was&&was.off<150&&Math.abs(was.d-d)<1500?was.d:d,v:0,aim:null,held:0,hist:[],recent:[],fresh:true});
+      t=Object.assign(t||{id:r.id},{show:was&&was.off<150&&Math.abs(was.d-d)<1500?t.show:0,shown:was&&was.off<150&&Math.abs(was.d-d)<1500?was.d:d,unmoved:true,v:0,aim:null,held:0,hist:[],recent:[],fresh:true});
     }else if(t.dir===dir&&!/doors open/i.test(r.desc||'')){
       // the feed often steps a train back a block and then forward again, so a step back has to be repeated
       const back=(t.d-d)*(dir?1:-1);
@@ -348,6 +348,7 @@ function take(list){ // list: {id,line,ll|(path,d),trip,destCode,destName,cars,d
     }
     // which way it is really going beats what the destination sign suggests
     const then=t.path===path&&t.hist[0],gone=then?d-then[1]:0,way=Math.abs(gone)>400&&Math.abs(gone)<3000?(gone>0?1:0):dir;
+    if(t.since&&Math.abs(t.d-d)>5)t.unmoved=false;
     if(!t.since||Math.abs(t.d-d)>5)t.since=now; // when the feed last had it somewhere else
     Object.assign(t,{line:r.line,path,d,dir:way,dest,destName:dest?.name||r.destName||'',cars:r.cars,desc:r.desc||'',seen:now});
     if(!t.hist.length||t.hist.at(-1)[1]!==d){t.hist.length===1&&t.fresh?(t.hist=[[now,d]],t.fresh=false):t.hist.push([now,d]);movedAt=now}
@@ -368,10 +369,12 @@ function speedOf(t){ // the speed right now: how far it has come in the last 15 
 // Standing at a platform or held on the line, on a feed that is still moving. The feed says "doors open" for only the
 // middle of a stop, so a train that hasn't moved for a few seconds beside a platform counts as stopped there too.
 // Between stations the feed often goes quiet for 10 or 15 seconds under a moving train, so that takes longer to believe.
+// A train just come into view has no history to wait on. The feed names a station for one that is in it, and most of
+// those are standing, so that is believed at once, until it is seen to move.
 const atPlatform=t=>t.path.stops.some(s=>Math.abs(s.d-t.d)<60); // the feed puts a train with its doors open within about 12 m
 function standing(t){
   const now=Date.now();if(now-movedAt>120000||Math.abs(t.shown-t.d)>150)return false;
-  return atPlatform(t)?/doors open/i.test(t.desc)||now-t.since>6000:now-t.since>20000;
+  return atPlatform(t)?/doors open/i.test(t.desc)||t.unmoved&&!!t.desc||now-t.since>6000:now-t.since>20000;
 }
 function whereIs(t){
   const near=t.path.stops.find(s=>Math.abs(s.d-t.d)<110);
