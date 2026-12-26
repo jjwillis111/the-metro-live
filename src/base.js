@@ -115,6 +115,9 @@ function* ground(g,z,W,H,at){
   if(labelsOn.streets){g.lineCap='butt'; // bridges: a dark edge lifts the deck off the water
     for(const hw of[0,1]){if(!hw&&z<12)continue;const t=trace(GEO.BRIDGES.filter(b=>b[0]===hw).map(b=>b[1])),d=hw?w*1.3:w;
       g.strokeStyle=MOD.land;g.lineWidth=d+(z<13?1.2:2.4);g.stroke(t);g.strokeStyle=MOD.road[0];g.lineWidth=d;g.stroke(t)}
+    for(const o of GEO.OVER){const t=trace([o[1]]),d=o[0]?w*1.3:w;g.strokeStyle=MOD.land;g.lineWidth=d+4;g.stroke(t);g.strokeStyle=MOD.road[0];g.lineWidth=d;g.stroke(t)}
+    const r=trace(GEO.RAIL),q=z<14?4:7;g.strokeStyle='#8c9ab8';g.lineWidth=q+2;g.stroke(r);g.strokeStyle=MOD.land;g.lineWidth=q;g.stroke(r);g.strokeStyle='#8c9ab8';g.setLineDash([2,4]);g.stroke(r);g.setLineDash([]);
+    const m=trace(GEO.METRO),mw=z<14?20:z<15?28:36;g.strokeStyle='#8c9ab8';g.lineWidth=mw+3;g.stroke(m);g.strokeStyle='#46557a';g.lineWidth=mw;g.stroke(m);
     g.lineCap='round'}
   yield;
 }
@@ -201,6 +204,12 @@ function* drawDecor(W,H,dpr,at){
     g.lineCap='butt';
     for(const big of[0,1]){if(!big&&z<12)continue;const t=path(GEO.BRIDGES.filter(b=>+!!(b[0]||GRAND.test(b[2]))===big).map(b=>b[1])),d=rw*(big?1.25:.8);
       g.strokeStyle=C.ink;g.lineWidth=d+(z<13?1.4:2.2);g.stroke(t);g.strokeStyle=big&&C.road||C.street;g.lineWidth=d;g.stroke(t)}
+    g.lineCap='round'}
+  { g.lineCap='butt';
+    if(labelsOn.streets){for(const o of GEO.OVER){const big=+!!(o[0]||GRAND.test(o[2]));if(close&&!big)continue;const t=path([o[1]]),d=rw*(big?1.25:.8);
+      g.strokeStyle=C.ink;g.lineWidth=d+3;g.stroke(t);g.strokeStyle=big&&C.road||C.street;g.lineWidth=d;g.stroke(t)}}
+    const r=path(GEO.RAIL),w=z<14?4:7;g.strokeStyle=C.ink;g.lineWidth=w+2.4;g.stroke(r);g.strokeStyle=C.land;g.lineWidth=w;g.stroke(r);g.strokeStyle=C.ink;g.setLineDash([2,4]);g.stroke(r);g.setLineDash([]);
+    const m=path(GEO.METRO),mw=z<14?20:z<15?28:36;g.strokeStyle=C.ink;g.lineWidth=mw+3;g.stroke(m);g.strokeStyle=C.cream;g.lineWidth=mw;g.stroke(m);
     g.lineCap='round'}
   drawAirfield(g,z,at,{apron:C.street,edge:C.ink,lead:C.faint,runway:C.ink,paint:C.cream,building:C.red,wall:C.ink,text:C.ink,halo:C.land,font:'Georgia,serif'});
   yield;
