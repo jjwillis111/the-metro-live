@@ -45,7 +45,8 @@ function paint(g,name,x,y,size){ // a dark edge keeps each drawing clear of the 
 
 // ── Trains, drawn car by car so they bend along the track ─────────
 map.createPane('trains').style.cssText+='z-index:640;pointer-events:none';
-const tcv=map.getPane('trains').appendChild(document.createElement('canvas')),tx=tcv.getContext('2d');
+const tcv=map.getPane('trains').appendChild(document.createElement('canvas')),screen_=tcv.getContext('2d');
+let tx=screen_; // lent to a car's picture while it is being inked, then handed back
 let origin=null,tdpr=1,carL=15,carW=10,mpp=15;
 function trainStage(){
   const s=map.getSize();if(!s.x)return;const px=Math.round(s.x*.3),py=Math.round(s.y*.3),z=map.getZoom(),W=s.x+2*px,H=s.y+2*py;
@@ -79,6 +80,21 @@ function shade(glow,long,w){
   for(const[grow,a]of[[1.1,.09],[.75,.13],[.45,.19],[.18,.27]]){g.globalAlpha=glow?a*1.25:a;g.lineWidth=w*(.85+grow);g.beginPath();g.moveTo(pad,pad);g.lineTo(pad+long,pad);g.stroke()}
   shades.set(key,c);return c;
 }
+// A car is inked once for each way it can look and then stamped: drawing fifty trains stroke by stroke,
+// twenty times a second, was more than the page could keep up with.
+const cars_=new Map();
+function stamp(key,l,w,draw){
+  key=[...key,w,tdpr].join();let c=cars_.get(key);
+  const half=Math.ceil(l/2+w*1.2),tall=Math.ceil(w*1.4),fine=tdpr*1.5;
+  if(!c){
+    if(cars_.size>700)cars_.clear();
+    c=document.createElement('canvas');c.width=Math.ceil(half*2*fine);c.height=Math.ceil(tall*2*fine);
+    tx=c.getContext('2d');tx.scale(fine,fine);tx.translate(half,tall);
+    try{draw()}finally{tx=screen_}
+    cars_.set(key,c);
+  }
+  tx.drawImage(c,-half,-tall,c.width/fine,c.height/fine);
+}
 function drawTrains(){
   if(!origin)return;
   const W=tcv.width/tdpr,H=tcv.height/tdpr,l=carL,w=carW,step=(l+1.6)*mpp,z=map.getZoom(),beat=calm?.5:(Math.sin(performance.now()/190)+1)/2;
@@ -107,7 +123,7 @@ function drawTrains(){
     if(T.car){T.car(each,l,w,color,ring,beat,z,halt,t);continue}
     if(z>=14)each(c=>{if(!c.nose)return;const r=w*2.3,h=tx.createLinearGradient(l/2,0,l/2+r,0);h.addColorStop(0,'rgba(255,240,180,.6)');h.addColorStop(1,'rgba(255,240,180,0)');tx.fillStyle=h;tx.beginPath();tx.moveTo(l/2-1,w*.05);tx.lineTo(l/2+r,-w*.55);tx.lineTo(l/2+r,w*.75);tx.lineTo(l/2-1,w*.3);tx.fill()});
     each(c=>{carShape(l,w,c.nose,c.tail);tx.lineJoin='round';if(ring){tx.strokeStyle=`rgba(${ring},.35)`;tx.lineWidth=8+beat*6;tx.stroke();tx.strokeStyle=`rgb(${ring})`;tx.lineWidth=5+beat;tx.stroke()}else{tx.strokeStyle='#000';tx.lineWidth=3;tx.stroke()}});
-    each(c=>{
+    each(c=>{stamp([color,c.nose,c.tail],l,w,()=>{
       tx.fillStyle='#8d8797';for(const q of[-.27,.27]){tx.beginPath();tx.arc(l*q,w*.4,w*.13,0,7);tx.fill()}
       carShape(l,w,c.nose,c.tail);tx.fillStyle=color;tx.fill();tx.strokeStyle='rgba(255,255,255,.5)';tx.lineWidth=.8;tx.stroke(); // a pale rim, so dark shades don't shrink into the black
       tx.fillStyle=pale?'rgba(0,0,0,.28)':'rgba(255,255,255,.38)';tx.fillRect(-l/2+w*.06,w*.1,l-w*.12,w*.1);
@@ -116,6 +132,7 @@ function drawTrains(){
       if(c.nose){tx.fillStyle=pale?'#27304d':'#d8f2ff';tx.beginPath();tx.moveTo(l/2-w*.4,-w*.34);tx.lineTo(l/2-w*.26,-w*.34);tx.quadraticCurveTo(l/2-w*.1,-w*.26,l/2-w*.06,-w*.02);tx.lineTo(l/2-w*.4,-w*.02);tx.fill();
         tx.fillStyle='#fffbe0';tx.beginPath();tx.arc(l/2-w*.09,w*.17,w*.11,0,7);tx.fill()}
       if(c.tail){tx.fillStyle='#ff4d4d';tx.beginPath();tx.arc(-l/2+w*.08,w*.17,w*.09,0,7);tx.fill()}
+    });
       if(halt)doors(l,w,-w*.36,w*.3);
     });
   }

@@ -93,9 +93,10 @@ function steam(each,l,w,color,ring,beat,z,halt,t){
   if(ring)each(()=>{tx.fillStyle=`rgba(${ring},${.35+beat*.3})`;tx.beginPath();tx.roundRect(-l/2-4,-w*.62-2,l+8,w*1.2+4,6);tx.fill()});
   if(t.moving&&z>=12)each(c=>{if(!c.nose)return; // smoke, drifting back over the coaches
     for(let i=0;i<4;i++){const f=(now*.55+i/4)%1;tx.fillStyle=NIGHT?`rgba(190,170,140,${.5*(1-f)})`:`rgba(250,244,228,${.95*(1-f)})`;tx.beginPath();tx.arc(l*.27-f*l*.7,-w*.74-f*w*.45,w*(.13+f*.24),0,7);tx.fill();if(!NIGHT){tx.strokeStyle=`rgba(51,36,26,${.45*(1-f)})`;tx.lineWidth=.7;tx.stroke()}}});
-  each(c=>{
+  const spin=Math.floor((turn%(Math.PI/3))/(Math.PI/18));
+  each(c=>stamp([color,c.nose,c.tail,z>=14?spin:0,z>=14],l,w,()=>{
     tx.strokeStyle=ink;tx.lineWidth=z>=14?1.3:1.1;tx.lineJoin='round';tx.fillStyle=color;
-    const wheel=(x,r)=>{tx.fillStyle=NIGHT?'#6e5a3c':'#efe2c0';tx.beginPath();tx.arc(x,w*.44-r,r,0,7);tx.fill();tx.stroke();if(z>=14){tx.beginPath();for(let i=0;i<3;i++){const g=turn+i*Math.PI/3,a=Math.cos(g)*r,b=Math.sin(g)*r;tx.moveTo(x-a,w*.44-r-b);tx.lineTo(x+a,w*.44-r+b)}tx.stroke()}};
+    const wheel=(x,r)=>{tx.fillStyle=NIGHT?'#6e5a3c':'#efe2c0';tx.beginPath();tx.arc(x,w*.44-r,r,0,7);tx.fill();tx.stroke();if(z>=14){tx.beginPath();for(let i=0;i<3;i++){const g=spin*Math.PI/18+i*Math.PI/3,a=Math.cos(g)*r,b=Math.sin(g)*r;tx.moveTo(x-a,w*.44-r-b);tx.lineTo(x+a,w*.44-r+b)}tx.stroke()}};
     if(c.nose){
       tx.beginPath();tx.moveTo(l*.34,w*.18);tx.lineTo(l*.54,w*.42);tx.lineTo(l*.3,w*.42);tx.closePath();tx.fillStyle='#8a6b42';tx.fill();tx.stroke();
       tx.fillStyle=color;tx.beginPath();tx.rect(l*.21,-w*.62,l*.11,w*.42);tx.fill();tx.stroke();tx.beginPath();tx.moveTo(l*.16,-w*.76);tx.lineTo(l*.37,-w*.76);tx.lineTo(l*.32,-w*.58);tx.lineTo(l*.21,-w*.58);tx.closePath();tx.fill();tx.stroke();
@@ -112,7 +113,7 @@ function steam(each,l,w,color,ring,beat,z,halt,t){
       wheel(-l*.27,w*.16);wheel(l*.27,w*.16);
       tx.beginPath();tx.moveTo(l*.47,w*.15);tx.lineTo(l*.58,w*.15);tx.stroke();
     }
-  });
+  }));
   if(halt)each(c=>{if(!c.nose)return; // standing at the platform: steam rises from the stack and hisses out by the wheels
     const puff=(x,y,r,a)=>{tx.beginPath();tx.arc(x,y,r,0,7);tx.fillStyle=NIGHT?`rgba(215,205,185,${a*.7})`:`rgba(255,252,242,${a})`;tx.fill();tx.strokeStyle=`rgba(51,36,26,${a*.55})`;tx.lineWidth=.8;tx.stroke()};
     for(let i=0;i<3;i++){const f=calm?(i+.5)/3:(now*.6+i/3)%1,fade=1-f*f;
@@ -130,12 +131,13 @@ function streamliner(each,l,w,color,ring,beat,z,halt,t){
   if(z>=12)each(c=>{if(!c.nose)return;tx.strokeStyle=t.moving?pick('rgba(57,65,74,.35)','rgba(255,240,200,.35)'):'transparent';tx.lineWidth=1.2;tx.beginPath();for(const y of[-.36,-.05,.24]){tx.moveTo(-l*.5-w*.2,w*y);tx.lineTo(-l*.5-w*.2,w*y)}tx.stroke();
     const r=w*1.9,h=tx.createLinearGradient(l/2,0,l/2+r,0);h.addColorStop(0,'rgba(255,214,90,.75)');h.addColorStop(1,'rgba(255,214,90,0)');tx.fillStyle=h;tx.beginPath();tx.moveTo(l/2,-w*.05);tx.lineTo(l/2+r,-w*.5);tx.lineTo(l/2+r,w*.5);tx.lineTo(l/2,w*.15);tx.fill()});
   each(c=>{shape(c);if(ring){tx.strokeStyle=`rgba(${ring},.4)`;tx.lineWidth=8+beat*6;tx.stroke();tx.strokeStyle=`rgb(${ring})`;tx.lineWidth=5+beat;tx.stroke()}else{tx.strokeStyle=ink;tx.lineWidth=2.2;tx.stroke()}});
-  each(c=>{
+  each(c=>{stamp([color,c.nose,c.tail],l,w,()=>{
     tx.fillStyle=ink;for(const q of[-.28,.28]){tx.beginPath();tx.arc(l*q,w*.36,w*.12,0,7);tx.fill()}
     shape(c);tx.fillStyle=color;tx.fill();tx.strokeStyle=ink;tx.lineWidth=.9;tx.stroke();
     tx.fillStyle='#fff6df';tx.fillRect(-l/2+(c.tail?w*.12:0),w*.02,l-(c.tail?w*.12:0)-(c.nose?w*.02:0),w*.11);
     tx.fillStyle='#2b343c';const a=-l/2+(c.tail?w*.5:w*.12),b=l/2-(c.nose?w*.85:w*.12);tx.beginPath();tx.roundRect(a,-w*.31,b-a,w*.19,w*.09);tx.fill();
     if(c.nose){tx.fillStyle='#d8f2ff';tx.beginPath();tx.moveTo(l/2-w*.68,-w*.3);tx.lineTo(l/2-w*.36,-w*.24);tx.lineTo(l/2-w*.2,-w*.08);tx.lineTo(l/2-w*.68,-w*.08);tx.fill();tx.fillStyle='#ffe58a';tx.beginPath();tx.arc(l/2+w*.02,w*.08,w*.1,0,7);tx.fill()}
+  });
     if(halt)doors(l,w,-w*.34,w*.28);
   });
 }
