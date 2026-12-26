@@ -132,11 +132,43 @@ function fitUnion(){
   markWatched();
 }
 var edgesReady; // set once everything the labels draw from has loaded; a remembered view can ask sooner
-let sideShown=false;
+// ── The background ──
+// Where a zoom will end is known as it starts, so the picture for there is begun at once, in small steps between the
+// zoom's own frames, and is often up by the time it stops. Labels come after; they reuse it if nothing has changed.
+let inkedFor='',inkAhead=null,sideShown=false;
+const inkRoom=size=>{const px=Math.round(size.x*.35),py=Math.round(size.y*.35),W=size.x+2*px,H=size.y+2*py;return{px,py,W,H,dpr:Math.min(devicePixelRatio||1,Math.max(2,Math.min(3,Math.sqrt(8000000/(W*H)))))}};
+// the squares of side streets under the view, and a name for everything the picture depends on
+function inkView(){
+  const size=map.getSize(),z=map.getZoom(),{px,py}=inkRoom(size),c=map.project(map.getCenter(),z);let sides=[];
+  if(sidesOn(z)){const a=map.containerPointToLatLng([-px,size.y+py]),b=map.containerPointToLatLng([size.x+px,-py]);sides=sidesUnder(a.lat,a.lng,b.lat,b.lng)}
+  return{sides,c,key:[z,size.x,size.y,labelsOn.streets,!!region,JSON.stringify(visible),sides.length].join()};
+}
+const sameInk=v=>inkedFor.key===v.key&&inkedFor.c.distanceTo(v.c)<2;
+function* inkBase(v){
+  const size=map.getSize(),z=map.getZoom(),{px,py,W,H,dpr}=inkRoom(size),corner=map.containerPointToLatLng([-px,-py]),o=map.project(corner,z),world=256*2**z;
+  // the map's own sum, written out: asking Leaflet for each of many thousands of points was a good part of the wait.
+  // Fractions are kept: rounded to whole pixels, a straight line wavers.
+  const fine=(a,b)=>{const s=Math.sin(a*Math.PI/180);return[(b+180)/360*world-o.x,(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*world-o.y]};
+  // side streets in hand under this drawing; their coming and going is eased
+  const ease=sidesFresh||sideShown!==v.sides.length>0;sidesFresh=false;sideShown=v.sides.length>0;inkedFor='';
+  yield*drawDecor(W,H,dpr,fine,v.sides);yield;chart(W,H,fine,z,'line');baseInk.end(W,H,dpr,corner,ease);inkedFor=v;
+}
+map.on('zoomstart',()=>inkAhead=null);
+function lookAhead(center,zoom){
+  if(!edgesReady||zoom===map.getZoom())return;
+  const mine=inkAhead={};let steps;
+  const step=()=>{
+    if(mine!==inkAhead||!zooming())return;
+    const t=performance.now();let done;
+    asIf(center,zoom,()=>{if(!steps){PATHS.forEach(layPath);mine.view=inkView();steps=mine.steps=inkBase(mine.view)}do done=steps.next().done;while(!done&&performance.now()-t<5)});
+    if(!done)requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
 let drawnView=null; // the view the labels and background were last drawn for
 function* labelling(){
   if(!edgesReady)return;
-  const size=map.getSize(),z=map.getZoom(),px=Math.round(size.x*.35),py=Math.round(size.y*.35),W=size.x+2*px,H=size.y+2*py,dpr=Math.min(devicePixelRatio||1,Math.max(2,Math.min(3,Math.sqrt(8000000/(W*H)))));
+  const size=map.getSize(),z=map.getZoom(),{px,py,W,H,dpr}=inkRoom(size);
   if(!size.x)return;
   unionSize=0;
   spare.width=W*dpr;spare.height=H*dpr;
@@ -148,11 +180,9 @@ function* labelling(){
   // the streets, shores and bridges keep their fractions: rounded to whole pixels, a straight line wavers
   const fine=(a,b)=>{const s=Math.sin(a*Math.PI/180);return[(b+180)/360*world+ox,(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*world+oy]};
   drawnView={z,w:size.x,h:size.y,at:map.project(map.getCenter(),z)};
-  // side streets in hand under this drawing; their coming and going is eased
-  let sides=[];
-  if(sidesOn(z)){const a=map.containerPointToLatLng([-px,size.y+py]),b=map.containerPointToLatLng([size.x+px,-py]);sides=sidesUnder(a.lat,a.lng,b.lat,b.lng)}
-  const ease=sidesFresh||sideShown!==sides.length>0;sidesFresh=false;sideShown=sides.length>0;
-  yield*drawDecor(W,H,dpr,fine,sides);yield;chart(W,H,fine,z,'line');baseInk.end(W,H,dpr,corner,ease);yield;
+  const view=inkView(),sides=view.sides,begun=inkAhead;inkAhead=null;
+  if(begun?.steps&&!sidesFresh&&begun.view.key===view.key&&begun.view.c.distanceTo(view.c)<2)yield*begun.steps; // what is left of it, if anything
+  if(sidesFresh||!sameInk(view)){yield*inkBase(view);yield}
   // occupancy grid: 1 = a Metro line runs here, 2 = taken
   const C=4,gw=Math.ceil(W/C),gh=Math.ceil(H/C),G=new Uint8Array(gw*gh);
   const mark=(x0,y0,x1,y1,v)=>{for(let y=Math.max(0,y0/C|0);y<=Math.min(gh-1,y1/C|0);y++)for(let x=Math.max(0,x0/C|0);x<=Math.min(gw-1,x1/C|0);x++)if(G[y*gw+x]<v)G[y*gw+x]=v};

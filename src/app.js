@@ -152,7 +152,7 @@ const zooming=()=>!!(map._animatingZoom||map.touchZoom?._zooming&&map.touchZoom.
 const glideEase=t=>{let a=0,b=1;for(let i=0;i<14;i++){const u=(a+b)/2;.75*u*u*(1-u)+u*u*u<t?a=u:b=u}return a*a*(3-2*a)}; // cubic-bezier(0,0,.25,1)
 map._animateZoom=function(center,zoom){
   const c0=this.project(this.getCenter(),0),c1=this.project(center,0),s0=2**this._zoom,s1=2**zoom;let start=0;
-  this._animatingZoom=true;
+  this._animatingZoom=true;lookAhead(center,zoom);
   const step=now=>{
     start||=now;const t=(now-start)/250;
     if(t>=1){this._animatingZoom=false;this._move(center,zoom,{pinch:true});this._moveEnd(true);return}

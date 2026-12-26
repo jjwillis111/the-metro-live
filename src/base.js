@@ -148,15 +148,18 @@ function inker(canvas){
   pen.createPattern=(image,repeat)=>{grain=image;return{grain:repeat}};
   pen.begin=()=>{ops=[];paths=[];seen=new Map()};
   // where the picture on screen belongs, at whatever zoom the map is now
-  const spot=()=>map.latLngToLayerPoint(drawn.nw);
-  const place=()=>{if(drawn)L.DomUtil.setTransform(canvas,zooming()?spot():spot().round(),map.getZoomScale(map.getZoom(),drawn.z))};
+  const leaving=new Map(); // pictures fading away on top of the newest, and the views they were drawn for
+  const lay=(c,d)=>{const p=map.latLngToLayerPoint(d.nw);L.DomUtil.setTransform(c,zooming()?p:p.round(),map.getZoomScale(map.getZoom(),d.z))};
+  let early=null; // a picture for where a zoom is heading waits until it fills the view
+  const fills=job=>{const p=map.latLngToContainerPoint(job.at.nw),k=map.getZoomScale(map.getZoom(),job.at.z),s=map.getSize();return p.x<=0&&p.y<=0&&p.x+job.W*k>=s.x&&p.y+job.H*k>=s.y};
+  const place=()=>{if(early&&(!zooming()||fills(early[1]))){const e=early;early=null;show(...e)}if(drawn)lay(canvas,drawn);leaving.forEach((d,c)=>lay(c,d))};
   map.on('zoom viewreset',place);
-  map.on('zoomanim',e=>{if(drawn)L.DomUtil.setTransform(canvas,map._latLngToNewLayerPoint(drawn.nw,e.zoom,e.center),map.getZoomScale(e.zoom,drawn.z))});
   canvas.classList.add('leaflet-zoom-animated');
   const show=(picture,job)=>{
+    early?.[0].close?.();early=null;if(zooming()&&drawn&&!fills(job)){early=[picture,job];return}
     if(job.ease&&drawn){ // the last picture stays on top for a moment and fades away
-      const old=canvas.cloneNode();old.getContext('2d').drawImage(canvas,0,0);canvas.after(old);
-      requestAnimationFrame(()=>requestAnimationFrame(()=>{old.style.transition='opacity .5s ease';old.style.opacity=0}));setTimeout(()=>old.remove(),700)}
+      const old=canvas.cloneNode();old.getContext('2d').drawImage(canvas,0,0);canvas.after(old);leaving.set(old,drawn);
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{old.style.transition='opacity .5s ease';old.style.opacity=0}));setTimeout(()=>{leaving.delete(old);old.remove()},700)}
     canvas.width=picture.width;canvas.height=picture.height;canvas.style.width=job.W+'px';canvas.style.height=job.H+'px';
     canvas.getContext('2d').drawImage(picture,0,0);picture.close?.();drawn=job.at;place();canvas.dataset.inked=1;
   };
