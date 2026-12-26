@@ -352,8 +352,9 @@ function drawWay(){
   g.strokeStyle=BUS_COLOR.line;g.lineWidth=fat+2.4;for(const t of[behind,ahead])g.stroke(t);
   g.strokeStyle=WAY_COLOR;g.lineWidth=fat;g.stroke(ahead);
   g.strokeStyle=BUS_COLOR.trim;g.globalAlpha=.55;g.stroke(behind);g.globalAlpha=1;
-  const r=z<12.5?0:z<14?1.9:z<15?2.8:z<16?3.6:4.6;
-  if(r){g.lineWidth=1.3;g.strokeStyle=BUS_COLOR.line;for(const p of w.line.stops||[]){
+  const gap=pts.at(-1)[2]/WORLD*s/(w.line.stops?.length||1); // with the whole route in view its stops show too, as long as they stay apart
+  const r=z<12.5?folded&&gap>5?1.5:0:z<14?1.9:z<15?2.8:z<16?3.6:4.6;
+  if(r){g.lineWidth=r<1.8?.9:1.3;g.strokeStyle=BUS_COLOR.line;for(const p of w.line.stops||[]){
     if(p.i>=0&&w.line.d[p.i]>end)continue;const x=(p.i<0?p.x:w.line.mx[p.i])*s-o.x,y=(p.i<0?p.y:w.line.my[p.i])*s-o.y;if(x<-9||y<-9||x>W+9||y>H+9)continue;
     g.fillStyle='#fffaf0';g.beginPath();g.arc(x,y,r,0,7);g.fill();g.stroke()}}
   wayCv.style.opacity=soft(w.show);
@@ -367,11 +368,47 @@ function nameStops(g,s,o,W,H,taken){ // the stops' names, once there is room for
     g.globalAlpha=soft(w.out)*soft(w.show);g.strokeStyle=dark?'#0b1120':T.halo;g.strokeText(p.name,x,y);g.fillStyle=dark?'#f5ecd7':'#22160d';g.fillText(p.name,x,y);
   }
 }
-function seeWay(){ // the whole route in view at once
-  if(!busWay)return;const b=wayBox(busWay.line);if(locked)setLock(false);
-  map.fitBounds(b,{paddingTopLeft:[40,40],paddingBottomRight:[70,innerWidth<=600?190:60],maxZoom:16});
+// The whole route in view at once. The card would lie across it, so it folds into a strip along the bottom, and the
+// route goes where nothing covers it: as large as it can be with every bit of it clear of the panels and buttons.
+const busStrip=document.createElement('div');busStrip.className='ride-bar bus-strip';busStrip.hidden=true;
+busStrip.innerHTML='<button class="strip-open" title="Show the Bus\'s Details"><b></b><span></span></button><button class="strip-shut" aria-label="Close">×</button>';document.body.append(busStrip);
+function seeWay(){
+  if(!busWay)return;if(locked)setLock(false);stopRide();foldCard(true);
+  const line=busWay.line,box=map.getContainer().getBoundingClientRect(),W=box.width,H=box.height,step=Math.max(1,Math.floor(line.n/160)),pts=[];
+  for(let i=0;i<line.n;i+=step)pts.push([line.x[i],line.y[i]]);pts.push([line.x[line.n-1],line.y[line.n-1]]);
+  const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  const inWay=[busStrip,...document.querySelectorAll('#leave:not([hidden]),#panel:not(.hidden),.alert-chip:not([hidden]),.leaflet-bottom.leaflet-right .leaflet-control:not(.leaflet-control-attribution),.title-block')].map(e=>e.getBoundingClientRect()).filter(q=>q.width&&q.height).map(q=>[q.left-box.left-12,q.top-box.top-12,q.right-box.left+12,q.bottom-box.top+12]);
+  const M=26,low=map.getMinZoom();let at=null;
+  for(let z=16;z>low&&!at?.clear;z-=.5){
+    const s=2**z,w=(x1-x0)*s,h=(y1-y0)*s,spareX=W-2*M-w,spareY=H-2*M-h;if(spareX<0||spareY<0)continue;
+    for(let i=0;i<=12;i++)for(let j=0;j<=12;j++){
+      const X=M+spareX*i/12-x0*s,Y=M+spareY*j/12-y0*s;let hid=0;
+      for(const[x,y]of pts){const a=x*s+X,b=y*s+Y;if(inWay.some(q=>a>q[0]&&a<q[2]&&b>q[1]&&b<q[3]))hid++}
+      const off=hid*1e4+Math.hypot(i-6,j-6);if(!at||off<at.off)at={off,z,clear:!hid,x:(W/2-X)/s,y:(H/2-Y)/s};
+    }
+  }
+  if(at)map.setView(map.unproject([at.x,at.y],0),at.z,{animate:true});else map.setView(map.unproject([(x0+x1)/2,(y0+y1)/2],0),low,{animate:true});
 }
-const wayBox=l=>L.latLngBounds([map.unproject([Math.min(...l.x),Math.min(...l.y)],0),map.unproject([Math.max(...l.x),Math.max(...l.y)],0)]);
+// The card shrinks into the strip, or grows back out of it
+let folded=false;
+function foldCard(on){
+  const el=busCard.getElement();if(folded===on)return;folded=on;
+  const from=el?.firstChild.getBoundingClientRect();
+  if(on)tellStrip();busStrip.hidden=!on;document.body.classList.toggle('way-open',on);if(!el||!busCard.isOpen())return;
+  if(on)document.body.classList.remove('sheet-open');
+  else{el.classList.remove('docked','folded');if(el.parentNode!==map.getPane('popupPane'))map.getPane('popupPane').append(el);busCard.setLatLng(map.unproject([busOpen.x,busOpen.y],0));dockPopup(busCard)}
+  const card=on?from:el.firstChild.getBoundingClientRect(),bar=busStrip.getBoundingClientRect();
+  if(on)el.classList.add('folded');if(calm)return;
+  const small={opacity:0,transformOrigin:'0 0',transform:`translate(${bar.left-card.left}px,${bar.top-card.top}px) scale(${bar.width/card.width},${bar.height/card.height})`},full={opacity:1,transformOrigin:'0 0',transform:'none'};
+  el.firstChild.animate(on?[full,small]:[small,full],{duration:320,easing:'cubic-bezier(.3,0,.2,1)'});
+}
+function tellStrip(){
+  const b=busOpen;if(!b)return;const next=nextStop(b),[top,under]=busStrip.firstChild.children,late=Math.abs(b.late)<2?'On Time':`${Math.abs(b.late)} min ${b.late>0?'Late':'Early'}`;
+  const h=b.route+(b.sign?' to '+signName(b.sign):' Bus'),t=late+(next?' · Next Stop: '+next.name:'');
+  if(top.textContent!==h)top.textContent=h;if(under.textContent!==t)under.textContent=t;
+}
+busStrip.firstChild.onclick=()=>foldCard(false);
+busStrip.lastChild.onclick=()=>map.closePopup(busCard);
 
 // ── The trip a tapped bus is on ──
 // Metro's route line can be a short version of the route, and its stop list can be empty, so a tapped bus gets the stops
@@ -470,16 +507,17 @@ async function askTrip(b){ // then its route is drawn, from the schedule or, fai
 // ── A bus's card ──
 const BUS_SIGN={AV:'Ave',ST:'St',BL:'Blvd',RD:'Rd',SQ:'Square',CIR:'Circle',CTR:'Center',HTS:'Heights',XING:'Crossing',PKWY:'Parkway',PLZ:'Plaza',WASH:'Washington',IKEA:'IKEA',N:'North',E:'East',W:'West',S:'South',VIA:'via',LEDROIT:'LeDroit',MCPHERSON:'McPherson',NE:'NE',NW:'NW',SE:'SE',SW:'SW'};
 const signName=s=>String(s||'').replace(/^\d+ - /,'').replace(/(\d)(ST|ND|RD|TH)\b/g,(m,n,e)=>n+e.toLowerCase()).replace(/(?<!\bP) ?\+ ?/g,' & ').replace(/\b(\d+) (?=St\b)/gi,(m,n)=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th')+' ').replace(/(?<!\d)[A-Za-z']+/g,w=>BUS_SIGN[w.toUpperCase()]||w.replace(/^(.)('?)(.)(.*)$/,(m,a,q,c,r)=>a.toUpperCase()+q+(q?c.toUpperCase():c.toLowerCase())+r.toLowerCase()));
+const nextStop=b=>b.line&&b.line.stops?.find(p=>p.i>=0&&b.line.d[p.i]>b.d+12);
 function busRows(b){
   const row=(k,v)=>`<div class="popup-row"><span>${k}</span><span>${esc(String(v))}</span></div>`,age=Math.max(0,Math.round((Date.now()-b.heard)/1000));
-  const next=b.line&&b.line.stops?.find(p=>p.i>=0&&b.line.d[p.i]>b.d+12);
+  const next=nextStop(b);
   return(b.sign?row('To',signName(b.sign)):'')+(next?row('Next Stop',next.name):'')+row('Schedule',Math.abs(b.late)<2?'On Time':`${Math.abs(b.late)} min ${b.late>0?'Late':'Early'}`)+row('Bus',b.id)+row('Last Heard',age<90?`${age} sec Ago`:`${Math.round(age/60)} min Ago`);
 }
 const busHtml=b=>`<div class="popup-title">${esc(b.route)} Bus</div><div class="bus-rows">${busRows(b)}</div>`+(busRoutes.get(b.route)?.length?'<button class="popup-link bus-fit">See the Whole Route ›</button>':'');
 const busCard=L.popup({autoPan:false,offset:[0,-4]});
-map.on('popupclose',e=>{if(e.popup===busCard){busOpen=null;if(busWay)busWay.shut=true}});
+map.on('popupclose',e=>{if(e.popup===busCard){foldCard(false);busCard.getElement()?.classList.remove('folded');busOpen=null;if(busWay)busWay.shut=true}});
 map.getContainer().addEventListener('click',e=>{if(e.target.closest('.bus-fit'))seeWay()});
-setInterval(()=>{if(busOpen&&!document.hidden){const el=busCard.getElement()?.querySelector('.bus-rows'),h=busRows(busOpen);if(el&&el.innerHTML!==h)el.innerHTML=h;if(busCard.isOpen())replace()}},1000);
+setInterval(()=>{if(busOpen&&!document.hidden){const el=busCard.getElement()?.querySelector('.bus-rows'),h=busRows(busOpen);if(el&&el.innerHTML!==h)el.innerHTML=h;if(folded)tellStrip();if(busCard.isOpen())replace()}},1000);
 function busUnder(e){
   if(!busesOn||busZoom()<.5)return null;let best=null,near=e.originalEvent?.pointerType==='mouse'||matchMedia('(hover:hover)').matches?15:22;
   for(const b of buses.values()){if(!b.set||!b.show)continue;const p=busPoint(b),d=Math.hypot(p.x-e.containerPoint.x,p.y-e.containerPoint.y);if(d<near){near=d;best=b}}

@@ -300,7 +300,7 @@ function besidePopup(popup,el){
   o.offset=o.home;el.classList.remove('side');return false;
 }
 function dockPopup(popup){
-  const el=popup.getElement();if(!el||!popup.isOpen())return;
+  const el=popup.getElement();if(!el||!popup.isOpen()||el.classList.contains('folded'))return;
   if(!el.classList.contains('docked')&&besidePopup(popup,el))return;
   const m=map.getContainer();el.classList.remove('side');el.classList.add('docked');if(el.parentNode!==m)m.append(el);
   document.body.classList.add('sheet-open');
