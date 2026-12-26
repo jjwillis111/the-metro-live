@@ -49,6 +49,7 @@ for n,parts in by.items():
     for l in getattr(d,'geoms',[d]):
         if l.is_empty or l.length*96000<150:continue
         s=l.simplify(3e-5 if l.intersects(DC) else 1.5e-4);out.append(pack(s.coords))
+import sys;sys.path.insert(0,'/home/user/the-metro-live/tools');from crisp import crisp;crisp(rings) # square up the man-made pools
 json.dump({'water':rings,'streams':out},open('/home/user/the-metro-live/data/water.json','w'),separators=(',',':'))
 print(len(rings),sum(map(len,rings))//2,len(out),sum(map(len,out))//2,len(open('/home/user/the-metro-live/data/water.json').read()))
 dcn=sorted({n for n,p in by.items() if unary_union(p).intersects(DC)});print(dcn)
