@@ -26,13 +26,14 @@ h.start=async({html,port=8123,mobile=false,dpr=1.5,map='pictorial',night=false,t
   return{pg,cx,br,st,srv,stop:async()=>{await br.close();srv.close()}};
 };
 // each visible picture's own points per screen point (1 = sharp)
-h.probe=pg=>pg.evaluate(()=>{const out={z:+map.getZoom().toFixed(2)};
+h.probe=pg=>pg.evaluate(()=>{let best=0;const out={z:+map.getZoom().toFixed(2)};
   for(const c of document.querySelectorAll('.leaflet-map-pane canvas')){const r=c.getBoundingClientRect(),pane=c.closest('.leaflet-pane')?.className.match(/leaflet-(\w+)-pane/)?.[1]||'?';
     if(c===document.querySelector('.leaflet-decor-pane canvas'))continue; // the far picture, always underneath
     let o=1;for(let e=c;e&&e.id!=='map';e=e.parentElement)o*=+getComputedStyle(e).opacity;if(!o||!r.width||(c.width===300&&c.height===150)||r.right<0||r.bottom<0||r.left>innerWidth||r.top>innerHeight||getComputedStyle(c).display==='none')continue;
-    const s=+(c.width/r.width/Math.min(devicePixelRatio,99)).toFixed(2);const k=pane;(out[k]??=[]).includes(s)||out[k].push(s)}
+    const s=+(c.width/r.width/Math.min(devicePixelRatio,99)).toFixed(2);const k=pane;(out[k]??=[]).includes(s)||out[k].push(s);if(k==='decor'&&r.left<=20&&r.right>=innerWidth-20&&r.top<=110&&r.bottom>=innerHeight-20&&o>.9)best=Math.max(best,s)}
+  if(best)out.decor=[best];
   return out});
-const[,,maps='pictorial',phone]=process.argv,mob=phone?'1':'0',html=ROOT+'/index.html',port=8130,night=false;(async()=>{
+const[,,maps='pictorial',phone]=process.argv,mob=phone?'1':'0',html=ROOT+'/index.html',port=8100+Math.floor(Math.random()*800),night=false;(async()=>{
 for(const mp of maps.split(',')){const mobile=mob==='1',x=await h.start({html,map:mp,mobile,port:+port});const{pg,cx,st}=x;await pg.waitForTimeout(3500);
 await pg.evaluate(n=>{localStorage.setItem('metroLive.traffic','true');localStorage.setItem('metroLive.buses','true');localStorage.setItem('metroLive.rail','true');if(n)localStorage.setItem('metroLive.night','true')},night);await pg.reload();await pg.waitForTimeout(3500);
 const mid=mobile?[200,450]:[600,350],cdp=await cx.newCDPSession(pg);

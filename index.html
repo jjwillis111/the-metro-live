@@ -3311,6 +3311,8 @@ class Trace{ // a path as plain numbers, one list for each unbroken line
   lineTo(x,y){this.lines.at(-1)?.push(x,y)}
   real(){const p=new Path2D();for(const l of this.lines){p.moveTo(l[0],l[1]);for(let i=2;i<l.length;i+=2)p.lineTo(l[i],l[i+1])}return p}
 }
+// a line without the points too close together to see: from afar a shoreline is mostly those, and each one costs time
+function noteLine(t,q){let x=1e9,y=1e9;q.forEach((p,i)=>{if(!i)t.moveTo(...p);else if(i===q.length-1||Math.abs(p[0]-x)+Math.abs(p[1]-y)>.8)t.lineTo(...p);else return;x=p[0];y=p[1]})}
 // plays the noted strokes back onto a real canvas; also runs inside the worker, so it must stand alone
 function replay(g,job,grain){
   const made=job.paths.map(lines=>{const p=new Path2D();for(const l of lines){p.moveTo(l[0],l[1]);for(let i=2;i<l.length;i+=2)p.lineTo(l[i],l[i+1])}return p});
@@ -3320,8 +3322,8 @@ function replay(g,job,grain){
     g[name](...a.map(v=>v?.path===undefined?v:made[v.path]));
   }
 }
-function inker(canvas){
-  let ops=[],paths=[],seen=new Map(),busy=false,next=null,drawn=null,worker=null,grain=null;
+function inker(canvas,wide){
+  let ops=[],paths=[],seen=new Map(),busy=false,next=null,drawn=null,drawnJob=null,worker=null,hire=null,grain=null;
   const pen={};
   for(const n of'save restore scale translate rotate setTransform beginPath closePath moveTo lineTo arc rect fill stroke clip fillRect strokeRect fillText strokeText setLineDash'.split(' '))
     pen[n]=(...a)=>{ops.push([n,...a.map(v=>{if(!(v instanceof Trace))return v;if(!seen.has(v))seen.set(v,paths.push(v.lines)-1);return{path:seen.get(v)}})])};
@@ -3330,43 +3332,61 @@ function inker(canvas){
   pen.createPattern=(image,repeat)=>{grain=image;return{grain:repeat}};
   pen.begin=()=>{ops=[];paths=[];seen=new Map()};
   // where the picture on screen belongs, at whatever zoom the map is now
+  const fronts=new Set(),drop=c=>{leaving.delete(c);fronts.delete(c);c.remove()};
   const leaving=new Map(); // pictures fading away on top of the newest, and the views they were drawn for
   const lay=(c,d)=>{const p=map.latLngToLayerPoint(d.nw);L.DomUtil.setTransform(c,zooming()?p:p.round(),map.getZoomScale(map.getZoom(),d.z))};
   let early=null; // a picture for where a zoom is heading waits until it fills the view
   const fills=job=>{const p=map.latLngToContainerPoint(job.at.nw),k=map.getZoomScale(map.getZoom(),job.at.z),s=map.getSize();return p.x<=0&&p.y<=0&&p.x+job.W*k>=s.x&&p.y+job.H*k>=s.y};
-  const place=()=>{if(early&&(!zooming()||fills(early[1]))){const e=early;early=null;show(...e)}if(drawn)lay(canvas,drawn);leaving.forEach((d,c)=>lay(c,d))};
+  const place=()=>{if(early&&(!zooming()||fills(early[1]))){const e=early;early=null;(e[1].of?showView:show)(...e)}if(drawn)lay(canvas,drawn);leaving.forEach((d,c)=>lay(c,d))};
   map.on('zoom viewreset',place);
   canvas.classList.add('leaflet-zoom-animated');
+  // The part on screen is drawn before the rest, which is nearly three screens' worth, and fades in over the old picture
+  const viewOf=job=>{const s=map.getSize(),W=Math.min(job.W,s.x+16),H=Math.min(job.H,s.y+16),x=Math.round((job.W-W)/2),y=Math.round((job.H-H)/2),z=job.at.z;
+    return{of:job,x,y,W,H,at:{z,nw:map.unproject(map.project(job.at.nw,z).add([x,y]),z)}}};
+  const showView=(picture,v)=>{
+    if(zooming()&&!fills(v)){early?.[0].close?.();early=[picture,v];return}
+    const c=document.createElement('canvas');c.className=canvas.className;c.width=picture.width;c.height=picture.height;c.style.width=v.W+'px';c.style.height=v.H+'px';
+    c.getContext('2d').drawImage(picture,0,0);picture.close?.();canvas.parentNode.append(c);lay(c,v.at);leaving.set(c,v.at);setTimeout(()=>{for(const f of fronts)if(f!==c&&f.born<c.born)drop(f)},250);c.born=performance.now();fronts.add(c);v.of.front=c;
+    if(!calm)c.animate({opacity:[0,1]},{duration:200,easing:'ease'});
+  };
   const show=(picture,job)=>{
     early?.[0].close?.();early=null;if(zooming()&&drawn&&!fills(job)){early=[picture,job];return}
+    if(job.front)job.ease=false;for(const c of fronts)c===job.front?setTimeout(drop,250,c):drop(c);
     if(job.ease&&drawn){ // the last picture stays on top for a moment and fades away
       const old=canvas.cloneNode();old.getContext('2d').drawImage(canvas,0,0);canvas.after(old);leaving.set(old,drawn);
       requestAnimationFrame(()=>requestAnimationFrame(()=>{old.style.transition='opacity .5s ease';old.style.opacity=0}));setTimeout(()=>{leaving.delete(old);old.remove()},700)}
     canvas.width=picture.width;canvas.height=picture.height;canvas.style.width=job.W+'px';canvas.style.height=job.H+'px';
-    canvas.getContext('2d').drawImage(picture,0,0);picture.close?.();drawn=job.at;place();canvas.dataset.inked=1;
+    canvas.getContext('2d').drawImage(picture,0,0);picture.close?.();drawn=job.at;drawnJob=job;place();canvas.dataset.inked=1;
   };
   const here=job=>{const c=document.createElement('canvas');c.width=job.W*job.dpr;c.height=job.H*job.dpr;replay(c.getContext('2d'),job,grain);show(c,job)};
   const send=job=>{
     if(!worker)return here(job);
-    busy=job;let skin=null;
+    busy=job;let skin=null;const v=job.view=wide||drawn&&drawn.z===job.at.z&&fills(drawnJob)?null:viewOf(job);
     if(grain&&!job.sentGrain)skin=grain.getContext('2d').getImageData(0,0,grain.width,grain.height);
-    worker.postMessage({W:job.W,H:job.H,dpr:job.dpr,ops:job.ops,paths:job.paths,skin});
+    worker.postMessage({W:job.W,H:job.H,dpr:job.dpr,ops:job.ops,paths:job.paths,skin,view:v&&{x:v.x,y:v.y,W:v.W,H:v.H}});
   };
   try{
     if(typeof OffscreenCanvas!=='function'||!window.createImageBitmap)throw 0;
     const code=`${replay};let grain;onmessage=({data:job})=>{
       if(job.skin){grain=new OffscreenCanvas(job.skin.width,job.skin.height);grain.getContext('2d').putImageData(job.skin,0,0)}
-      const c=new OffscreenCanvas(job.W*job.dpr,job.H*job.dpr),g=c.getContext('2d',{willReadFrequently:true});
-      replay(g,job,grain);const picture=c.transferToImageBitmap();postMessage(picture,[picture])}`;
-    worker=new Worker(URL.createObjectURL(new Blob([code],{type:'text/javascript'})));
-    worker.onmessage=e=>{const job=busy;busy=false;if(next){const n=next;next=null;send(n)}
-      if(job)show(e.data,job)};
-    worker.onerror=()=>{const job=next||busy;worker=null;busy=next=null;if(job)here(job)}; // draw on the page instead
+      const draw=(x,y,W,H,part)=>{const c=new OffscreenCanvas(W*job.dpr,H*job.dpr),g=c.getContext('2d',{willReadFrequently:true}),set=g.setTransform;
+        if(part)g.setTransform=(a,b,c,d,e,f)=>set.call(g,a,b,c,d,e-x*job.dpr,f-y*job.dpr);
+        replay(g,job,grain);const picture=c.transferToImageBitmap();postMessage({picture,part},[picture])};
+      const v=job.view;if(v)draw(v.x,v.y,v.W,v.H,true);
+      draw(0,0,job.W,job.H,false)}`,url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+    hire=()=>{worker=new Worker(url);
+    worker.onmessage=({data:{picture,part}})=>{const job=busy;if(part){if(job.view)showView(picture,job.view);return}
+      busy=false;if(next){const n=next;next=null;send(n)}
+      if(job)show(picture,job)};
+    worker.onerror=()=>{const job=next||busy;worker=null;busy=next=null;if(job)here(job)}}; // draw on the page instead
+    hire();
   }catch{worker=null}
   // the strokes are all noted: draw them. Only the newest waits if the worker is still on the last one.
   pen.end=(W,H,dpr,nw,ease,to)=>{const job={ease,W,H,dpr,ops,paths,grain,at:{nw,z:map.getZoom()}};if(to)to.take(job);else pen.take(job)};
-  pen.take=job=>{grain=job.grain;if(busy){job.ease||=next?.ease;next=job}else send(job)};
-  pen.drawn=()=>drawn;
+  pen.take=job=>{grain=job.grain;
+    if(busy&&worker&&busy.at.z!==job.at.z){worker.terminate();busy=next=null;hire()} // nobody is waiting for a zoom already left
+    if(busy){job.ease||=next?.ease;next=job}else send(job)};
+  pen.drawn=()=>drawn;pen.busy=()=>!!busy;
   return pen;
 }
 
@@ -3377,7 +3397,7 @@ function blackBase(){
 function styleRoads(){} // drawn afresh with the rest each time
 function* ground(g,z,W,H,at,sides){
   const trace=(rings,shut)=>{const t=new Trace();for(const r of rings){const q=r.map(c=>at(...c));let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const p of q){a=Math.min(a,p[0]);b=Math.min(b,p[1]);c=Math.max(c,p[0]);d=Math.max(d,p[1])}
-    if(c<-20||d<-20||a>W+20||b>H+20)continue;q.forEach((p,i)=>i?t.lineTo(...p):t.moveTo(...p));if(shut)t.lineTo(...q[0])}return t};
+    if(c<-20||d<-20||a>W+20||b>H+20)continue;noteLine(t,q);if(shut)t.lineTo(...q[0])}return t};
   const fill=(rings,color,rule)=>{g.fillStyle=color;g.fill(trace(rings,true),rule||'nonzero')};
   g.lineJoin=g.lineCap='round';g.fillStyle=MOD.land;g.fillRect(0,0,W,H);
   if(MOD.dcFill)fill([dcLine()],MOD.dcFill);
@@ -3449,7 +3469,7 @@ function* drawDecor(W,H,dpr,at,sides){
   const g=dx,z=map.getZoom(),k=2**(z-13);
   g.lineJoin=g.lineCap='round';g.fillStyle=C.land;g.fillRect(0,0,W,H);
   const near=q=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const p of q){a=Math.min(a,p[0]);b=Math.min(b,p[1]);c=Math.max(c,p[0]);d=Math.max(d,p[1])}return c>-20&&d>-20&&a<W+20&&b<H+20};
-  const path=(rings,shut)=>{const p=new Trace();for(const r of rings){const q=r.map(c=>at(...c));if(!near(q))continue;q.forEach((c,i)=>i?p.lineTo(...c):p.moveTo(...c));if(shut)p.lineTo(...q[0])}return p};
+  const path=(rings,shut)=>{const p=new Trace();for(const r of rings){const q=r.map(c=>at(...c));if(!near(q))continue;noteLine(p,q);if(shut)p.lineTo(...q[0])}return p};
   const parks=path(GEO.PARKS.flat(),true);yield;const water=path(z>=14?[...GEO.WATER,poolRing()]:GEO.WATER,true);
   // blocks first, then every street as an ink line with a paper line laid inside it
   yield;const blocks=path(BLOCKS,true),close=z>=14,sw=close?2.2:Math.max(.7,2.1*k);
@@ -3494,7 +3514,7 @@ function* drawDecor(W,H,dpr,at,sides){
 }
 const{dc,dx:baseInk,styleRoads,drawDecor,compassArt}=(LOOK==='modern'?blackBase:paperBase)();
 // Under it lies the same map drawn from much further out, so zooming out never runs off the edge of the paper
-const farInk=inker(dc.parentNode.insertBefore(document.createElement('canvas'),dc));
+const farInk=inker(dc.parentNode.insertBefore(document.createElement('canvas'),dc),true);
 
 
 // ── Up close, landmarks grow and the best known grow most ──
@@ -3526,6 +3546,7 @@ function drawLabels(){
 let farKey='';
 function drawFar(mine){
   if(mine!==lettering||zooming()||!edgesReady)return;
+  if(baseInk.busy()){setTimeout(drawFar,300,mine);return} // the two would only slow each other
   const size=map.getSize(),center=map.getCenter(),z=Math.max(map.getMinZoom(),map.getZoom()-2),key=[z,size,labelsOn.streets,JSON.stringify(visible)].join();
   if(!size.x||z>=map.getZoom())return;
   const had=farInk.drawn();if(had&&key===farKey&&map.project(center,z).distanceTo(map.project(had.nw,z).add(size.multiplyBy(.85)))<Math.min(size.x,size.y)*.3)return;

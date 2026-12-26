@@ -39,6 +39,7 @@ function drawLabels(){
 let farKey='';
 function drawFar(mine){
   if(mine!==lettering||zooming()||!edgesReady)return;
+  if(baseInk.busy()){setTimeout(drawFar,300,mine);return} // the two would only slow each other
   const size=map.getSize(),center=map.getCenter(),z=Math.max(map.getMinZoom(),map.getZoom()-2),key=[z,size,labelsOn.streets,JSON.stringify(visible)].join();
   if(!size.x||z>=map.getZoom())return;
   const had=farInk.drawn();if(had&&key===farKey&&map.project(center,z).distanceTo(map.project(had.nw,z).add(size.multiplyBy(.85)))<Math.min(size.x,size.y)*.3)return;
