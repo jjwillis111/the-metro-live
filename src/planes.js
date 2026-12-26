@@ -91,6 +91,10 @@ async function fetchTrack(p){
     const r=await fetch(RELAY+'track?hex='+encodeURIComponent(p.a.hex),{signal:AbortSignal.timeout(9000)});
     if(!r.ok){trackOff=r.status===503||r.status===403;traced(p);return}
     const j=await r.json();if(!Array.isArray(j.points)){trackOff=true;traced(p);return} // a relay without this route
+    // It must reach the present. When today's record can't be had, a relay can answer with an earlier flight
+    // (yesterday's), which drew a line off across the map to wherever that one was last heard.
+    const last=j.points.at(-1);
+    if(last&&Date.now()/1000-last[0]>1200){traced(p);return} // keep any good one from before
     p.track=j.points;
     const first=j.points[0]; // a track that begins on the ground or just above it began at an airport
     if(first&&(first[3]==='ground'||first[3]<4000))p.origin=[first[1],first[2]];
@@ -110,7 +114,7 @@ function doublesBack(a,b,c){
   return(b[0]-a[0])*(c[0]-b[0])+(b[1]-a[1])*k*(c[1]-b[1])*k<0&&metres(b,c)<3000;
 }
 function pathOf(p){
-  const track=p.track||[],seen=p.trail||[],last=track.at(-1),line=track.map(q=>[q[1],q[2]]);
+  const seen=p.trail||[],kept=p.track||[],track=kept.length&&(p.heard??Date.now())/1000-kept.at(-1)[0]>1200?[]:kept,last=track.at(-1),line=track.map(q=>[q[1],q[2]]);
   // The two sources time their reports a little differently, so one "after" the track can lie back along it.
   for(const q of last?seen.filter(q=>q[0]>last[0]):seen)if(!doublesBack(line.at(-2),line.at(-1),[q[1],q[2]]))line.push([q[1],q[2]]);
   return line;
@@ -198,7 +202,7 @@ function planeHtml(p){
   const a=p.a,flight=(a.flight||'').trim(),type=a.desc||a.t,named=flight||a.r,kind=type||(isCopter(a)?'Helicopter':KINDS[a.category]);
   const row=(k,v)=>`<div class="popup-row"><span>${k}</span><span>${esc(String(v))}</span></div>`,climb=a.baro_rate>200?', Climbing':a.baro_rate<-200?', Descending':'';
   return`<div class="popup-title">${esc(named||kind||'Unidentified Aircraft')}</div>`+(named?'':`<div class="popup-note">No flight or tail number is being sent.${/^tisb/.test(a.type||'')?' Its position comes from FAA ground stations.':''}</div>`)+(p.route?.either?row('Route',`${p.route.either[0].name} and ${p.route.either[1].name}, Direction Unknown`):p.route?row('From',p.route.from.name)+row('To',p.route.to.name):p.route===null&&flight?row('Route','Not in the Free List'):'')+(type&&named?row('Aircraft',type):'')+(a.r?row('Tail Number',a.r):'')+
-    (grounded(a)?row('Altitude','On the Ground'):'')+(Number.isFinite(a.alt_baro)?row('Altitude',heightOf(a)+climb):'')+(a.gs?row('Speed',Math.round(a.gs*1.15078)+' mph'):'')+(!p.traced?row('Path','Loading'):pathOf(p).length>1?row('Path',p.track?.length?'This Flight So Far':'Since You Opened the Site'):'')+
+    (grounded(a)?row('Altitude','On the Ground'):'')+(Number.isFinite(a.alt_baro)?row('Altitude',heightOf(a)+climb):'')+(a.gs?row('Speed',Math.round(a.gs*1.15078)+' mph'):'')+(!p.traced?row('Path','Loading'):pathOf(p).length>1?row('Path',p.track?.length&&(p.heard??Date.now())/1000-p.track.at(-1)[0]<=1200?'This Flight So Far':'Since You Opened the Site'):'')+
     // private and charter flights file plans that only the trackers publish
     (p.route===null&&(a.flight||a.r)?`<a class="popup-link" href="https://www.flightaware.com/live/flight/${encodeURIComponent((a.flight||a.r).trim())}" target="_blank" rel="noopener">Look It Up on FlightAware ›</a>`:'');
 }

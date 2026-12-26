@@ -41,14 +41,16 @@ async function track(request, env, url, headers) {
     flySpent.push(Date.now());
     try {
       const r = await fetch(`https://api.flyitalyadsb.com/v2/history/${hex}/${d}`, { headers: { 'X-Api-Key': env.FLYITALY_KEY, 'user-agent': 'metro-planes-relay' }, signal: AbortSignal.timeout(7000), cf: { cacheTtlByStatus: { '200-299': 60, '404': 60 }, cacheEverything: true } });
-      if (!r.ok) return [];
+      if (!r.ok) return r.status === 404 ? [] : null; // 404: nothing recorded that day
       const j = await r.json();
       return (j.trace || []).map(p => [Math.round(j.timestamp + p[0]), p[1], p[2], p[3], p[6]]);
-    } catch (e) { return []; }
+    } catch (e) { return null; }
   };
   let pts = await get(day(Date.now()));
+  // without today's file, yesterday's last flight would be passed off as this one
+  if (!pts) return new Response('{"error":"flight record did not answer"}', { status: 502, headers });
   // the files turn over at midnight UTC, so a flight under way then starts in yesterday's
-  if (!pts.length || pts[0][0] < Date.parse(day(Date.now())) / 1000 + 1800) pts = (await get(day(Date.now() - 864e5))).concat(pts);
+  if (!pts.length || pts[0][0] < Date.parse(day(Date.now())) / 1000 + 1800) pts = (await get(day(Date.now() - 864e5)) || []).concat(pts);
   // only the flight it is on now: after the last new-leg mark, long silence or long stop on the ground
   let start = 0, down = null;
   for (let i = 1; i < pts.length; i++) {
@@ -57,6 +59,7 @@ async function track(request, env, url, headers) {
     else { if (down !== null && pts[i][0] - down > 240) start = i - 1; down = null; }
   }
   pts = pts.slice(start);
+  if (pts.length && Date.now() / 1000 - pts.at(-1)[0] > 1200) pts = []; // an earlier flight, not one under way
   const step = Math.max(1, Math.ceil(pts.length / 400));
   return new Response(JSON.stringify({ points: pts.filter((p, i) => i % step === 0 || i === pts.length - 1).map(p => p.slice(0, 4)) }), { headers });
 }
