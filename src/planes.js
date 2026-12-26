@@ -115,6 +115,29 @@ function pathOf(p){
   for(const q of last?seen.filter(q=>q[0]>last[0]):seen)if(!doublesBack(line.at(-2),line.at(-1),[q[1],q[2]]))line.push([q[1],q[2]]);
   return line;
 }
+// Dotted like a journey marked on an old map: short sepia pen strokes on 1801, brown dots edged in cream on the
+// 1926 and road maps, cream dots on the modern one. Layers go bottom first.
+const PATH_STYLE=(()=>{const dots=(color,weight)=>({color,weight,opacity:1,dashArray:'0.1 9'});
+  if(LOOK==='modern')return[dots('#000',8.5),dots('#f7efdc',4.8)];
+  if(LOOK==='survey')return[{color:NIGHT?'#d3aa7c':'#5a3418',weight:3,opacity:.95,dashArray:'6 8 4.5 9 7 8.5'}];
+  return[dots(NIGHT?'#000':'#fdf3da',7.4),dots(NIGHT?'#e8a27a':'#7a3b1e',5)];
+})();
+// The path draws itself out toward the plane. The line itself grows, since the usual dash trick would undo the dots.
+let grown=1;
+function firstPart(line,k){
+  const at=line.map(q=>L.latLng(q)),len=at.slice(1).map((q,i)=>metres([at[i].lat,at[i].lng],[q.lat,q.lng]));
+  let left=len.reduce((t,d)=>t+d,0)*k;const out=[at[0]];
+  for(let i=0;i<len.length;i++){
+    if(len[i]>=left){const f=len[i]?left/len[i]:0;out.push(L.latLng(at[i].lat+(at[i+1].lat-at[i].lat)*f,at[i].lng+(at[i+1].lng-at[i].lng)*f));break}
+    out.push(at[i+1]);left-=len[i];
+  }
+  return out;
+}
+function growPath(){
+  const began=performance.now(),mine=flownOf;grown=0;
+  const step=now=>{if(flownOf!==mine||!flown)return;const t=Math.min(1,Math.max(0,(now-began)/1100));grown=t<.5?2*t*t:1-2*(1-t)*(1-t);drawPath();if(t<1)requestAnimationFrame(step)};
+  requestAnimationFrame(step);
+}
 function drawPath(){
   if(!flownOf||!planes.has(flownOf.a.hex))return clearPath();
   if(!flownOf.traced)return; // nothing until then, rather than a guess that jumps
@@ -123,12 +146,11 @@ function drawPath(){
   const ahead=q=>(q[0]-end.lat)*Math.cos(h)+(q[1]-end.lng)*Math.cos(end.lat*Math.PI/180)*Math.sin(h)>0&&metres([end.lat,end.lng],q)<1500;
   if(flownOf.a.gs>40&&Number.isFinite(h))while(past.length&&ahead(past.at(-1)))past.pop();
   const line=[...past,end];
-  if(!flown){flown=[L.polyline(line,{pane:'flown',weight:6,color:NIGHT||LOOK==='modern'?'#000':'#fff',opacity:.7,smoothFactor:0,interactive:false}),L.polyline(line,{pane:'flown',weight:2.5,color:NIGHT||LOOK==='modern'?'#ffd479':'#8a1f5c',smoothFactor:0,interactive:false})].map(l=>l.addTo(map));
-    // the path draws itself out toward the plane
-    if(!calm)flown.forEach(l=>{const e=l.getElement();if(!e)return;e.setAttribute('pathLength',1);
-      e.animate({strokeDasharray:['1 1','1 1'],strokeDashoffset:[1,0]},{duration:1100,easing:'ease-in-out'})});
-  }
-  else flown.forEach(l=>l.setLatLngs(line));
+  const first=!flown;if(first)grown=calm?1:0;
+  const shown=grown<1?firstPart(line,grown):line;
+  if(!flown)flown=PATH_STYLE.map(o=>L.polyline(shown,{pane:'flown',lineCap:'round',smoothFactor:0,noClip:true,interactive:false,...o}).addTo(map)); // noClip: clipping at the screen's edge made the dots crawl on a drag
+  else flown.forEach(l=>l.setLatLngs(shown));
+  if(first&&!calm)growPath();
   // Mid-zoom Leaflet only stretches the drawing it has, so new points would land in the wrong place: lay the
   // whole drawing out again for the zoom as it is now.
   if(zooming()){const r=flown[0]._renderer,was=map._animatingZoom;map._animatingZoom=false;r._reset();map._animatingZoom=was}
