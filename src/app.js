@@ -124,7 +124,18 @@ const last=locked||(()=>{try{return JSON.parse(sessionStorage.getItem('metroLive
 const map=L.map('map',{center:last?.c||T.center,zoom:last?.z||13,zoomControl:false,minZoom:9,zoomSnap:.5,wheelPxPerZoomLevel:90});
 map.createPane('river').style.zIndex=150;
 map.attributionControl.setPrefix(false); // Leaflet's licence notice travels with its code
-map.attributionControl.addAttribution('Trains: WMATA. Map: Open Data DC, MWCOG, US Census, Mapzen/USGS, Overture Maps, © OpenStreetMap contributors. Not affiliated with WMATA');
+// Phones show the short form (two lines at most); tapping the line or "More" opens the rest (.cr-x in paper.css)
+map.attributionControl.addAttribution('Trains: WMATA<span class="cr-x">. Map: Open Data DC, MWCOG, US Census, Mapzen/USGS,</span><span class="cr-p"> ·</span><span class="cr-x"> Overture Maps,</span> © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a><span class="cr-x"> contributors. Not affiliated with WMATA</span>');
+map.attributionControl.getContainer().addEventListener('click',e=>{if(!e.target.closest('a')){e.currentTarget.classList.toggle('all');fitCredits()}});
+// large phone text or many live feeds: step the type down until the short form fits in two lines
+function fitCredits(){
+  const el=map.attributionControl.getContainer();el.style.removeProperty('font-size');
+  if(!matchMedia('(max-width:760px)').matches||el.classList.contains('all'))return;
+  const c=getComputedStyle(el);let fs=parseFloat(c.fontSize);const k=parseFloat(c.lineHeight)/fs,pad=parseFloat(c.paddingTop)+parseFloat(c.paddingBottom);
+  while(el.offsetHeight-pad>fs*k*2.5&&fs>7)el.style.setProperty('font-size',(fs-=.25)+'px','important');
+}
+new MutationObserver(fitCredits).observe(map.attributionControl.getContainer(),{childList:true});
+addEventListener('resize',fitCredits);document.fonts?.ready.then(fitCredits);fitCredits();
 map.createPane('casing').style.cssText+='z-index:390;pointer-events:none';
 L.control.zoom({position:'bottomright'}).addTo(map);
 
