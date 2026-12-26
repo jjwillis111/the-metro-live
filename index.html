@@ -5833,36 +5833,71 @@ shut.addTo(map);map.on('zoomend',drawClosed);setInterval(pollClosed,600000);show
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollClosed()});
 
 // ── Live traffic ─────────────────────────────────────────────────────
-// TomTom's "relative-delay" tiles draw only the streets that are slower than usual, which keeps the map calm.
-// Their own green, orange and red would read as Metro lines, so every pixel is inked again in plum.
+// Drawn here from TomTom's vector flow tiles ("relative-delay": only the streets slower than usual, which keeps
+// the map calm), in plum, because green, orange and red would read as Metro lines. Their terms forbid repainting
+// their picture tiles, so we take the data.
 // Needs a free TomTom key, limited to this site's address (a key used by a web page is always visible).
 // Until it is filled in, there is no traffic button or switch.
 const TOMTOM='';
 if(TOMTOM){
   const DARK=NIGHT||LOOK==='modern';
   // slow, heavy, standing: darker by day and brighter on black, so the worst always stands out
-  const INK=DARK?[[176,122,190,170],[220,124,224,225],[255,170,250,255]]:[[167,110,160,185],[134,52,128,225],[84,14,92,250]];
-  const ink=(r,g,b)=>{ // which of the three a TomTom colour stands for; greys and whites are left clear
-    const hi=Math.max(r,g,b),lo=Math.min(r,g,b);if(hi-lo<40)return null;
-    const hue=((hi===r?(g-b)/(hi-lo):hi===g?2+(b-r)/(hi-lo):4+(r-g)/(hi-lo))*60+360)%360;
-    return INK[hue>=40&&hue<180?0:hue>=15&&hue<40?1:hi>=185?1:2];
-  };
+  const INK=DARK?['#b07abe','#dc7ce0','#ffaafa']:['#a76ea0','#863480','#540e5c'];
+
+  // Just enough of the Mapbox vector tile format (protocol buffers) to read the lines and their tags
+  function fields(u,each){
+    let i=0;const num=()=>{let v=0,m=1,b;do{b=u[i++];v+=(b&127)*m;m*=128}while(b&128);return v};
+    while(i<u.length){const k=num(),f=k>>>3,w=k&7;
+      if(w===0)each(f,num());else if(w===2){const n=num();each(f,u.subarray(i,i+=n))}
+      else if(w===1){each(f,u.subarray(i,i+=8))}else if(w===5){each(f,u.subarray(i,i+=4))}else throw new Error('bad tile')}
+  }
+  const packed=u=>{const out=[];let v=0,m=1;for(const b of u){v+=(b&127)*m;if(b&128)m*=128;else{out.push(v);v=0;m=1}}return out};
+  const text=u=>new TextDecoder().decode(u);
+  function value(u){
+    let out=null;const d=new DataView(u.buffer,u.byteOffset,u.byteLength);
+    fields(u,(f,v)=>{out=f===1?text(v):f===2?d.getFloat32(1,true):f===3?d.getFloat64(1,true):f===6?(v%2?-(v+1)/2:v/2):f===7?!!v:v});
+    return out;
+  }
+  function read(buf){ // every line in the tile, as {level: share of the usual speed, shut, paths, extent}
+    const out=[];
+    fields(new Uint8Array(buf),(f,layer)=>{
+      if(f!==3)return;const keys=[],vals=[],feats=[];let extent=4096;
+      fields(layer,(g,v)=>{if(g===2)feats.push(v);else if(g===3)keys.push(text(v));else if(g===4)vals.push(value(v));else if(g===5)extent=v});
+      for(const ft of feats){
+        let tags=[],geom=[],type=0;fields(ft,(g,v)=>{if(g===2)tags=packed(v);else if(g===3)type=v;else if(g===4)geom=packed(v)});
+        if(type!==2)continue;const t={};for(let i=0;i<tags.length;i+=2)t[keys[tags[i]]]=vals[tags[i+1]];
+        const paths=[];let x=0,y=0,path;
+        for(let i=0;i<geom.length;){const cmd=geom[i]&7;let n=geom[i++]>>>3;if(cmd===7)continue;
+          while(n--){const a=geom[i++],b=geom[i++];x+=a%2?-(a+1)/2:a/2;y+=b%2?-(b+1)/2:b/2;if(cmd===1)paths.push(path=[]);path.push([x,y])}}
+        out.push({level:Number(t.traffic_level),shut:!!t.road_closure,paths,extent});
+      }
+    });
+    return out;
+  }
+  const grade=l=>l<.25?2:l<.5?1:l<.8?0:-1; // under a quarter, half or four fifths of the usual speed
+  function draw(canvas,z,lines){
+    const g=canvas.getContext('2d'),dpr=canvas.width/512,wide=(z<=12?2.5:z<=14?3.5:4.5)*dpr;
+    g.clearRect(0,0,canvas.width,canvas.height);g.lineCap=g.lineJoin='round';
+    for(let k=0;k<3;k++){ // the worst last, on top
+      g.strokeStyle=INK[k];g.lineWidth=wide*(1+k*.15);g.beginPath();
+      for(const l of lines){if(l.shut||grade(l.level)!==k)continue;const s=canvas.width/l.extent; // closed streets have their own marks
+        for(const p of l.paths)p.forEach(([x,y],i)=>i?g.lineTo(x*s,y*s):g.moveTo(x*s,y*s))}
+      g.stroke();
+    }
+  }
   map.createPane('traffic').classList.add('traffic');map.getPane('traffic').style.zIndex=380;
-  const url=c=>`https://api.tomtom.com/traffic/map/4/tile/flow/relative-delay/${c.z-1}/${c.x}/${c.y}.png?key=${TOMTOM}&tileSize=512&thickness=4`;
+  const url=c=>`https://api.tomtom.com/traffic/map/4/tile/flow/relative-delay/${c.z-1}/${c.x}/${c.y}.pbf?key=${TOMTOM}`;
   let on=store.get('traffic',false),trouble=false;
-  function paint(canvas,c,done){
-    const img=new Image();img.crossOrigin='anonymous';
-    img.onload=()=>{
-      const g=canvas.getContext('2d',{willReadFrequently:true});g.clearRect(0,0,512,512);g.drawImage(img,0,0,512,512);
-      const px=g.getImageData(0,0,512,512),d=px.data;
-      for(let i=0;i<d.length;i+=4){if(!d[i+3])continue;const k=ink(d[i],d[i+1],d[i+2]);if(!k){d[i+3]=0;continue}d[i]=k[0];d[i+1]=k[1];d[i+2]=k[2];d[i+3]=d[i+3]*k[3]/255}
-      g.putImageData(px,0,0);say(false);done&&done();
-    };
-    img.onerror=()=>{say(true);done&&done()}; // past the month's free tiles, TomTom answers 429
-    img.src=url(c);
+  async function paint(canvas,c,done){
+    try{
+      const r=await fetch(url(c),{signal:AbortSignal.timeout(15000)});
+      if(!r.ok)throw new Error(r.status); // past the month's free tiles, TomTom answers 429
+      draw(canvas,c.z,read(await r.arrayBuffer()));say(false);
+    }catch(e){console.warn('Traffic:',e.message);say(true)}
+    done&&done();
   }
   const Flow=L.GridLayer.extend({createTile(c,done){
-    const t=document.createElement('canvas');t.width=t.height=512;paint(t,c,()=>done(null,t));return t;
+    const t=document.createElement('canvas');t.width=t.height=512*Math.min(2,Math.round(devicePixelRatio||1));paint(t,c,()=>done(null,t));return t;
   }});
   // 512 px tiles, one zoom out, and nothing beyond the Washington area: a quarter as many requests
   const tiles=new Flow({pane:'traffic',tileSize:512,minZoom:10,maxNativeZoom:16,maxZoom:22,keepBuffer:1,updateWhenZooming:false,updateWhenIdle:true,
