@@ -98,13 +98,14 @@ async function buses(request, env, url, headers) {
 // adsb.lol allows 500 requests a day from one address without a key and 1,000 with its free key (the
 // secret ADSBLOL_KEY, never in this file), so it is asked only every 2 minutes (720 a day at most, in each
 // Cloudflare data center). It adds mainly planes parked at Reagan, which can wait that long. If
-// FlyItalyADSB is down it is all there is, and is asked every 10 seconds until FlyItaly is back.
+// FlyItalyADSB is down it is all there is, and is asked every 15 seconds until FlyItaly is back (the key
+// allows 300 an hour, and repeated refusals can get it revoked, so after one it is left 10 minutes).
 let lolAsked, lastLol; // this copy of the Worker's own latest ask, and its last good answer
 
 // One feed's aircraft, or why there are none. Only status codes and error names go out, never a key.
-async function feed(url, headers, ttl) {
+async function feed(url, headers, ttl, hold = ttl) {
   try {
-    const r = await fetch(url, { headers: { 'user-agent': 'metro-planes-relay', ...headers }, signal: AbortSignal.timeout(5000), cf: { cacheTtlByStatus: { '200-299': ttl, '300-599': ttl }, cacheEverything: true } });
+    const r = await fetch(url, { headers: { 'user-agent': 'metro-planes-relay', ...headers }, signal: AbortSignal.timeout(5000), cf: { cacheTtlByStatus: { '200-299': ttl, '300-428': ttl, '429': hold, '430-599': ttl }, cacheEverything: true } });
     const out = { status: r.status, at: Date.parse(r.headers.get('date')) || Date.now(), cache: r.headers.get('cf-cache-status') };
     const left = r.headers.get('x-ratelimit-remaining');
     if (left !== null) out.left = +left;
@@ -194,13 +195,13 @@ export default {
     // FlyItalyADSB takes its radius in kilometres, the others in nautical miles
     const fly = env.FLYITALY_KEY ? await feed('https://api.flyitalyadsb.com/v2/lat/38.9/lon/-77.03/dist/75', { 'X-Api-Key': env.FLYITALY_KEY }, 10) : { why: 'no key set' };
     if (fly.at) fly.age = ageOf(fly);
-    const slow = !!fly.ac, ttl = slow ? 120 : 10;
+    const slow = !!fly.ac, ttl = slow ? 120 : 15;
     // Cloudflare's cache holds the pace; this copy of the Worker also keeps to it by itself.
     // Only a finished answer is kept: a Worker may not wait on another visitor's request.
-    let answer = lolAsked && lolAsked.slow === slow && Date.now() - lolAsked.when < ttl * 1000 ? lolAsked.answer : null;
+    let answer = lolAsked && lolAsked.slow === slow && Date.now() - lolAsked.when < (lolAsked.answer.status === 429 ? 600 : ttl) * 1000 ? lolAsked.answer : null;
     if (!answer) {
       const when = Date.now();
-      answer = await feed('https://api.adsb.lol/v2/point/38.9/-77.03/40' + (slow ? '' : '?live'), env.ADSBLOL_KEY ? { 'x-api-key': env.ADSBLOL_KEY } : {}, ttl);
+      answer = await feed('https://api.adsb.lol/v2/point/38.9/-77.03/40' + (slow ? '' : '?live'), env.ADSBLOL_KEY ? { 'x-api-key': env.ADSBLOL_KEY } : {}, ttl, slow ? ttl : 600);
       lolAsked = { slow, when, answer };
     }
     const lol = { ...answer };
