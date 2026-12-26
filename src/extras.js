@@ -62,11 +62,11 @@ findBtn.onclick=()=>openFinder(finder.hidden);
 const skip=document.createElement('button');skip.className='skip';skip.textContent='Stations and Arrivals as a List';skip.onclick=()=>{openFinder(true);fInput.focus()};document.body.prepend(skip);
 
 // Alerts and elevator outages show on the map itself
-const chip=document.createElement('button');chip.className='alert-chip';chip.hidden=true;document.body.append(chip);
+const chip=document.createElement('button');chip.className='alert-chip alert-icon';chip.hidden=true;document.body.append(chip);
 chip.onclick=()=>{found=null;openFinder(true)};
 const outMarks=L.layerGroup();
 function showOutages(){
-  chip.hidden=!incidents.length;chip.textContent=`⚠ ${incidents.length} Service Alert${incidents.length===1?'':'s'}`;
+  chip.hidden=!incidents.length;chip.textContent='⚠';chip.title=`${incidents.length} Service Alert${incidents.length===1?'':'s'}`;chip.setAttribute('aria-label',chip.title);
   outMarks.clearLayers();
   for(const s of stations)if(elevatorsAt(s).length)L.marker(s.pos,{alt:'Elevator out at '+s.name,title:'Elevator out at '+s.name,icon:L.divIcon({className:'lift-out',iconSize:[15,15],iconAnchor:[-3,18],
     html:'<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><rect width="16" height="16" rx="3" fill="#c9332a" stroke="#fff"/><path d="M5 6.500L8 3l3 3.500zM5 9.500L8 13l3-3.500z" fill="#fff"/></svg>'})}).on('click',()=>{openFinder(true);goToStation(s)}).addTo(outMarks);

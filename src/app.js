@@ -97,6 +97,7 @@ let locked=store.get('locked',null); // a view the visitor chose to hold on to
 const last=locked||(()=>{try{return JSON.parse(sessionStorage.getItem('metroLive.view'))}catch{return null}})(); // keep the spot when switching maps
 const map=L.map('map',{center:last?.c||T.center,zoom:last?.z||13,zoomControl:false,minZoom:9,zoomSnap:.5,wheelPxPerZoomLevel:90});
 map.createPane('river').style.zIndex=150;
+map.attributionControl.setPrefix(false); // Leaflet's licence notice travels with its code
 map.attributionControl.addAttribution('Trains: WMATA. Map: Open Data DC, MWCOG, US Census, Mapzen/USGS, Overture Maps, © OpenStreetMap contributors. Not affiliated with WMATA');
 map.createPane('casing').style.cssText+='z-index:390;pointer-events:none';
 L.control.zoom({position:'bottomright'}).addTo(map);
@@ -216,7 +217,15 @@ function take(list){ // list: {id,line,ll|(path,d),trip,destCode,destName,cars,d
     const dir=end&&Math.abs(end.d-d)>300?(end.d>d?1:0):end===path.stops.at(-1)?1:end===path.stops[0]?0:(r.trip===2?0:1);
     seen.add(r.id);
     let t=trains.get(r.id);
-    if(!t||t.path!==path||Math.abs(t.shown-d)>3000)t=Object.assign(t||{id:r.id},{shown:d,hist:[],recent:[],fresh:true});
+    if(!t||t.path!==path||Math.abs(t.shown-d)>3000){
+      // on a change of route, the drawn spot carries across where the two run together, so nothing hops
+      const was=t&&t.path!==path&&nearest(path,placeOn(t.path,t.shown));
+      t=Object.assign(t||{id:r.id},{shown:was&&was.off<150&&Math.abs(was.d-d)<1500?was.d:d,v:0,aim:null,held:0,hist:[],recent:[],fresh:true});
+    }else if(t.dir===dir&&!/doors open/i.test(r.desc||'')){
+      // the feed often steps a train back a block and then forward again, so a step back has to be repeated
+      const back=(t.d-d)*(dir?1:-1);
+      if(back>0&&back<600&&++t.held<3)d=t.d;else t.held=0;
+    }
     Object.assign(t,{line:r.line,path,d,dir,dest,destName:dest?.name||r.destName||'',cars:r.cars,desc:r.desc||'',seen:now});
     if(!t.hist.length||t.hist.at(-1)[1]!==d){t.hist.length===1&&t.fresh?(t.hist=[[now,d]],t.fresh=false):t.hist.push([now,d]);movedAt=now}
     while(t.hist.length>2&&now-t.hist[1][0]>60000)t.hist.shift();
@@ -233,6 +242,8 @@ function speedOf(t){ // the speed right now: how far it has come in the last 15 
   const mph=Math.round(Math.abs(last[1]-first[1])/secs*2.237);
   return mph>75?'Measuring':mph<3?'Stopped':mph+' mph'; // 75 is Metro's top speed, so anything above it is a jump in the feed
 }
+// doors open at a platform, on a feed that is still moving, and the drawing has arrived too
+const atStation=t=>/doors open/i.test(t.desc)&&Date.now()-movedAt<120000&&Math.abs(t.shown-t.d)<60&&t.path.stops.some(s=>Math.abs(s.d-t.d)<150);
 function whereIs(t){
   const near=t.path.stops.find(s=>Math.abs(s.d-t.d)<110);
   if(near)return`At ${near.st.name}${/doors open/i.test(t.desc)?', Doors Open':''}`;
@@ -251,12 +262,21 @@ function drawTrain(t){ // the drawing is on the canvas; this unseen marker takes
 }
 function place(t){t.marker.setLatLng(placeOn(t.path,t.shown))}
 let lastMove=0;
-function moveTrains(force){ // glide toward the latest reported spot
+function moveTrains(force){ // a steady run to the latest reported spot, never past it
   const now=performance.now(),dt=(now-lastMove)/1000;if(!force&&dt<.04)return;lastMove=now;
   for(const t of trains.values()){
     if(!t.marker||!visible[t.line])continue;
-    const gap=t.d-t.shown;if(!force&&Math.abs(gap)<1)continue;
-    t.shown+=gap*(1-Math.exp(-Math.min(dt,1)/2.5));place(t);
+    let gap=t.d-t.shown;if(Math.abs(gap)<1){t.sp=0;if(!force)continue}
+    if(gap*(t.dir?1:-1)<0&&gap>-200&&gap<200&&!/doors open/i.test(t.desc))gap=0; // a small step back is feed noise: wait
+    if(Math.abs(gap)>2500)t.shown=t.d; // after a long silence, go straight there
+    else{
+      if(t.aim!==t.d){t.aim=t.d;t.v=Math.min(45,Math.abs(gap)/9)} // paced to get there about when the next report does
+      // pulls away and brakes rather than changing speed all at once
+      const want=Math.min(Math.max(3,t.v),Math.max(2,Math.sqrt(6*Math.abs(gap)))),s=Math.min(dt,1);
+      t.sp=(t.sp||0)+Math.max(-9*s,Math.min(5*s,want-(t.sp||0)));
+      t.shown+=Math.sign(gap)*Math.min(Math.abs(gap),t.sp*s);
+    }
+    place(t);
   }
   drawTrains();
 }

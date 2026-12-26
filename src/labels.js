@@ -103,7 +103,7 @@ function drawLabels(){
       if(o.fit){const f=T.sight.size(z)*big$;mark(o.p[0]-f*2.8,o.p[1]+r-1,o.p[0]+f*2.8,o.p[1]+r+f*2.3,2)}} // and keep its name's place
     else if(near?TOP.has(o.s[0]):T.sightZoom(o.s)<=12){const r=big(o)/2; // further out they may step aside to stay on the map
     // Union Station never steps aside: it stands over its Metro stop, so the Red Line runs behind it to the doors
-    const pinned=o.pinned=o.s[0]==='Union Station';if(pinned){const p=at(38.89772,-77.00674);o.p=[p[0],p[1]-r*.3]}
+    const pinned=o.pinned=o.s[0]==='Union Station'&&z>=13; // further out the stop keeps its dot and the building stands beside itif(pinned){const p=at(38.89772,-77.00674);o.p=[p[0],p[1]-r*.3]}
     if(pinned||settle(o,r*.92)){mark(o.p[0]-r*.92,o.p[1]-r*.92,o.p[0]+r*.92,o.p[1]+r*.92,2);o.held=true}}};
   const named=[];
   if(T.waters&&z>=14){const[x,y]=at(38.8848,-77.0385);mark(x-60,y-11,x+60,y+11,2)}
@@ -123,7 +123,7 @@ function drawLabels(){
   if(labelsOn.stations){
     const rank=s=>(s.name==='Metro Center'?200:0)+(slots.some(q=>q.st===s)?100:0)+(s.codes.length>1||s.name==='Rosslyn'?50:0)+(PATHS.some(p=>p.stops[0].st===s||p.stops.at(-1).st===s)?40:0)+s.lines.length;
     stops.sort((a,b)=>rank(b.s)-rank(a.s));
-    const put=o=>{if(o.s.name==='Union Station'&&labelsOn.sights&&z>=12)return; // the landmark carries the name
+    const put=o=>{if(o.s.name==='Union Station'&&labelsOn.sights&&z>=13)return; // the landmark carries the name
       const main=rank(o.s)>=40,fs=T.station.size(z,main)*big$*(near?1.1:1);lx.font=T.station.font(fs,main);if(beside(o.s.name.replace('Gallery Pl-Chinatown',z<14?'Gallery Place':'$&').replace(/ \((DCA|IAD)\)|-(GWU|CUA|UDC|AU|GMU|MU|Howard U|Gallaudet U|Brentwood|U of Md|Ballpark|Seat Pleasant|Merrifield)$|\/Fairfax-GMU$/,''),...o.p,T.gap*(near?1.35:1),fs,T.station.color(main),z>=13||main?1e6:34,false,main)){placed.stations++;named.push([o.s.name,...o.p])}else placed.missed.push(o.s.name)};
     // on a small screen the two names everyone steers by go down before the landmarks
     const first=innerWidth<600&&z<13?stops.filter(o=>['Metro Center',"L'Enfant Plaza"].includes(o.s.name)):[];first.forEach(put);

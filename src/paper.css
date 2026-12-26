@@ -132,8 +132,8 @@ html .leave .pl .lv-go{font-size:calc(21px*var(--fs));margin:2px 0;}html.fifties
 .f-by input{background:var(--btn);color:var(--txt);border:1px solid var(--btn-b);border-radius:6px;padding:2px 4px;font:inherit;}
 @media(max-width:600px){.lv-out,.lv-form{max-height:36vh;}.leave.picking .lv-form,.leave.picking .lv-out{max-height:0;overflow:hidden;}.leave.picking{opacity:.85;}.pl p,.pl-note,.pl-foot span{display:none;}.leave .pl p:not(.pl-note){display:block;}}
 .plane-btn em{font-style:normal;white-space:pre;}
-.plane .rotor{transform-box:view-box;animation:rotor .45s linear infinite;}
-.plane .screw{transform-box:view-box;animation:screw .5s ease-in-out infinite alternate;}
+.plane .rotor{transform-box:view-box;animation:rotor .9s linear infinite;}
+.plane .screw{transform-box:view-box;animation:screw .9s ease-in-out infinite alternate;}
 @keyframes rotor{to{transform:rotate(360deg);}}
 @keyframes screw{to{transform:scaleX(-1);}}
 @media(prefers-reduced-motion:reduce){.plane .rotor,.plane .screw{animation:none;}}
@@ -255,3 +255,14 @@ body.finding .alert-chip,body.panel-open .alert-chip,body.sheet-open .alert-chip
 .pa+.pa{margin-top:7px;}.pa span{display:block;}
 .road-chip{text-align:left;max-width:min(290px,calc(100vw - 150px));line-height:1.3;}.road-chip small{display:block;font-size:calc(12px*var(--fs));font-weight:400;}
 .no-entry b{position:absolute;left:calc(100% + 3px);top:50%;transform:translateY(-50%);width:max-content;max-width:130px;padding:3px 7px;font:600 12px/1.2 var(--f-body);color:var(--txt);background:var(--surf);border:1px solid #d8473b;border-radius:8px;}
+/* the alerts and road tags sit inside each map's frame */
+:root{--edge:10px;}html.pictorial{--edge:17px;}html.fifties{--edge:21px;}
+.alert-chip{left:var(--edge);top:calc(var(--hdr) + var(--edge));}
+.alert-chip.alert-icon{width:34px;height:34px;padding:0;border-radius:50%;font-size:17px;line-height:1;color:#d8473b;}
+.alert-chip:not([hidden])~.road-chip{top:calc(var(--hdr) + var(--edge) + 40px);}
+.road-chip{max-width:min(290px,calc(100vw - 150px - var(--edge)));}
+/* data credits: small, centred along the bottom, inside each map's frame, with the sign and buttons above them */
+:root{--foot:3px;}html.pictorial{--foot:15px;}html.fifties{--foot:18px;}
+html .leaflet-control-attribution.leaflet-control-attribution{position:fixed;left:var(--edge);right:var(--edge);bottom:var(--foot);width:fit-content;max-width:min(760px,calc(100% - 2*var(--edge)))!important;margin:0 auto!important;padding:1px 6px;text-align:center;font-size:8.5px!important;line-height:1.25;border-radius:4px;}
+.leaflet-bottom.leaflet-right{padding-bottom:calc(var(--foot) + 20px);}
+@media(max-width:760px){html .title-block.title-block.title-block{bottom:calc(var(--foot) + 30px);}.leaflet-bottom.leaflet-right{padding-bottom:calc(var(--foot) + 26px);}}
