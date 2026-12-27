@@ -2587,8 +2587,9 @@ function findMe(){
 //  6. A time nobody is tracking is marked Scheduled. With no timetable there is no guess, only "getting times".
 const GAP=4,SOONER=3,SOON=90; // minutes
 // Minutes to be on the platform before the time given for a train: how early 1 train in 20 really comes, by line,
-// for a live time and for the timetable's (tools/leavecheck.js real). First values, from tools/measure.js.
-const EARLY={RD:[2,2],GR:[3,3],YL:[3,3],SV:[3,4],OR:[3,4],BL:[4,5]},spareOf=(line,live)=>EARLY[line][live?0:1];
+// for a live time and for the timetable's (tools/leavecheck.js real).
+// Set from 75 minutes of real trains on 2026-12-26 in the evening, during track work.
+const EARLY={RD:[2,3],GR:[4,3],YL:[3,3],SV:[3,5],OR:[3,5],BL:[4,5]},spareOf=(line,live)=>EARLY[line][live?0:1];
 // Each station's street doors and the minutes from each to each platform come with the timetable.
 const median=a=>a.sort((x,y)=>x-y)[a.length>>1];
 let doorsFor=null;const doorsHad=new Map(); // kept until the timetable changes
@@ -2651,7 +2652,7 @@ function decide(from,place,was){
   else pick=can.sort(soonest)[0]||null;
   // keep to the train already named, unless it has gone or another is clearly better
   if(was?.kind==='train'){
-    all=all.concat(look(Math.max(now-was.spare+1,was.leave-3),was.leave+3,4).filter(w=>w.leave>now-w.spare)); // the last answer's train is always weighed again
+    all=all.concat(look(was.leave-3,was.leave+3,6).filter(w=>w.leave>now-w.spare)); // the last answer's train is always weighed again
     const old=was.legs[0],off=w=>Math.abs(w.legs[0].dep-old.dep);
     const same=all.filter(w=>w.st===was.st&&w.legs[0].line===old.line&&w.legs[0].dest===old.dest&&off(w)<=2).sort((a,b)=>off(a)-off(b)||soonest(a,b))[0];
     if(same&&(!pick||(onTime.length?same.arrive<=due&&pick.leave<same.leave+SOONER:cost(pick)>cost(same)-SOONER)))pick=same;
