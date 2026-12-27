@@ -738,6 +738,7 @@ function retime(){store.set('timing',timing);showTiming();refreshView()}
 /*VEHICLES*/
 /*BOATS*/
 /*LABELS*/
+/*POIS*/
 /*PLANES*/
 /*BOATLIVE*/
 /*BUSES*/

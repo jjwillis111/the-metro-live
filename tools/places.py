@@ -12,29 +12,50 @@ if sys.argv[1:]==['get']:
     s3=fs.S3FileSystem(anonymous=True,region='us-west-2',proxy_options=os.environ.get('HTTPS_PROXY'),tls_ca_file_path=os.path.expanduser('~/.ccr/ca-bundle.crt'))
     f=(pc.field('bbox','xmin')<E)&(pc.field('bbox','xmax')>W)&(pc.field('bbox','ymin')<N)&(pc.field('bbox','ymax')>S)
     d=ds.dataset('overturemaps-us-west-2/release/2026-12-16.0/theme=places/type=place/',filesystem=s3,format='parquet')
-    pq.write_table(d.to_table(columns=['geometry','names','taxonomy','confidence','addresses','operating_status'],filter=f),PQ);sys.exit()
+    pq.write_table(d.to_table(columns=['geometry','names','taxonomy','confidence','addresses','operating_status'],filter=f),PQ)
+    # what tools/placecheck.py compares them with
+    for theme,typ,cols in(('addresses','address',['number','street','postcode','geometry']),*((th,ty,['geometry','names','class','sources']) for th,ty in(('buildings','building'),('base','land_use'),('base','infrastructure'),('base','land')))):
+        d=ds.dataset(f'overturemaps-us-west-2/release/2026-12-16.0/theme={theme}/type={typ}/',filesystem=s3,format='parquet')
+        pq.write_table(d.to_table(columns=cols,filter=f if typ=='address' else f&pc.field('names','primary').is_valid()),f'/tmp/walk/{"addresses" if typ=="address" else typ}.parquet')
+    sys.exit()
 SKIP=set('the of and at for in on a an dc llc inc us'.split())
 def words(n):
     n=unicodedata.normalize('NFKD',n).encode('ascii','ignore').decode().lower().replace('&',' and ').replace("'",'')
     n=re.sub(r'\b([a-z])\.(?=[a-z]\b)',r'\1',n) # U.S. -> us
     return re.findall(r'[a-z0-9]+',n)
 BIG={'community_and_government','education','cultural_and_historic','arts_and_entertainment','travel_and_transportation','geographic_entities'}
-out=collections.defaultdict(list);seen=set();n=0
+# -- published records --
+def published(rows,wrong):
+    seen=set()
+    SKIP=set('the of and at for in on a an dc llc inc us'.split())
+    BIG={'community_and_government','education','cultural_and_historic','arts_and_entertainment','travel_and_transportation','geographic_entities'}
+    for r in sorted(rows,key=lambda r:-(r['confidence'] or 0)):
+        name=((r['names'] or {}).get('primary') or '').strip()
+        top=((r['taxonomy'] or {}).get('hierarchy') or [''])[0]
+        big=top in BIG
+        if not name or len(name)>70 or (r['confidence'] or 0)<(.6 if big else .8) or r['operating_status'] not in(None,'open'):continue
+        key=[x for x in words(name) if x not in SKIP]
+        if not key:continue
+        p=shapely.from_wkb(r['geometry']);la,lo=round(p.y,5),round(p.x,5)
+        if (name,la,lo) in wrong:continue
+        k=(' '.join(key),round(la,3),round(lo,3))
+        if k in seen:continue
+        seen.add(k);yield dict(name=name,la=la,lo=lo,key=key,top=top,big=big,row=r)
+# -- end --
 # records pinned in the wrong spot: a one-of-a-kind place filed far from where it stands (checked 2026-12-26)
 WRONG={tuple(r) for r in json.load(open('data/badplaces.json'))}
-rows=pq.read_table(PQ).to_pylist();rows.sort(key=lambda r:-(r['confidence'] or 0))
-for r in rows:
-    name=((r['names'] or {}).get('primary') or '').strip()
-    top=((r['taxonomy'] or {}).get('hierarchy') or [''])[0]
-    big=top in BIG
-    if not name or len(name)>70 or (r['confidence'] or 0)<(.6 if big else .8) or r['operating_status'] not in(None,'open'):continue
-    w=words(name);key=[x for x in w if x not in SKIP]
-    if not key:continue
-    p=shapely.from_wkb(r['geometry']);la,lo=round(p.y,5),round(p.x,5)
-    if (name,la,lo) in WRONG:continue
+# every other pin, checked against its street address and OpenStreetMap (tools/placecheck.py)
+FIX=json.load(open('data/placefix.json'))
+MOVE={tuple(r[:3]):r[3:] for r in FIX['move']}
+WRONG|={tuple(r) for r in FIX['hide']}
+out=collections.defaultdict(list);n=0;at=set()
+rows=pq.read_table(PQ).to_pylist()
+for x in published(rows,WRONG):
+    r,name,key,top,big=x['row'],x['name'],x['key'],x['top'],x['big']
+    la,lo=MOVE.get((name,x['la'],x['lo']),(x['la'],x['lo']))
     k=(' '.join(key),round(la,3),round(lo,3))
-    if k in seen:continue
-    seen.add(k);n+=1
+    if k in at:continue
+    at.add(k);n+=1
     a=(r['addresses'] or [{}])[0];addr=', '.join(x for x in((a.get('freeform') or '')[:40],a.get('locality')) if x)
     rec=[name,la,lo,addr,round((r['confidence'] or 0)*100)+(1000 if big else 0)]
     heads={x[:2] for x in key if len(x)>1}

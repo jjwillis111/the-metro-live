@@ -64,6 +64,28 @@ async function track(request, env, url, headers) {
   return new Response(JSON.stringify({ points: pts.filter((p, i) => i % step === 0 || i === pts.length - 1).map(p => p.slice(0, 4)) }), { headers });
 }
 
+// The flights seen under one flight number in the past week, with the airports each really left and reached
+// (FlyItalyADSB's observed flights, CC BY-SA 4.0). Kept for six hours: it only changes overnight.
+const flownBy = new Map();
+async function flights(request, env, url, headers) {
+  if (request.headers.get('origin') !== SITE) return new Response('{"error":"not for this caller"}', { status: 403, headers });
+  if (!env.FLYITALY_KEY) return new Response('{"error":"no flight key"}', { status: 503, headers });
+  const cs = url.searchParams.get('cs') || '';
+  if (!/^[A-Z]{3}[0-9A-Z]{1,5}$/.test(cs)) return new Response('{"error":"bad flight"}', { status: 400, headers });
+  const kept = flownBy.get(cs);
+  if (kept && Date.now() - kept.when < 216e5) return new Response(kept.body, { headers });
+  if (flyUsed() >= 18) return new Response('{"error":"busy, live positions come first"}', { status: 429, headers });
+  flySpent.push(Date.now());
+  try {
+    const r = await fetch(`https://api.flyitalyadsb.com/v2/flights/callsign/${cs}?days=7`, { headers: { 'X-Api-Key': env.FLYITALY_KEY, 'user-agent': 'metro-planes-relay' }, signal: AbortSignal.timeout(7000) });
+    if (!r.ok) return new Response('{"error":"flight history did not answer"}', { status: 502, headers });
+    const body = await r.text();
+    if (flownBy.size > 500) flownBy.clear();
+    flownBy.set(cs, { when: Date.now(), body });
+    return new Response(body, { headers });
+  } catch (e) { return new Response('{"error":"flight history did not answer"}', { status: 502, headers }); }
+}
+
 // Every Metrobus WMATA can see, trimmed to what the map draws: [vehicle, lat, lng, route, headsign, minutes late, trip, direction, seconds since it was heard].
 async function buses(request, env, url, headers) {
   if (request.headers.get('origin') !== SITE) return new Response('{"error":"not for this caller"}', { status: 403, headers });
@@ -206,6 +228,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === '/rail') return rail(request, headers);
     if (url.pathname === '/track') return track(request, env, url, headers);
+    if (url.pathname === '/flights') return flights(request, env, url, headers);
     if (url.pathname === '/buses') return buses(request, env, url, headers);
     // FlyItalyADSB takes its radius in kilometres, the others in nautical miles
     if (env.FLYITALY_KEY && !(flyAsked && Date.now() - flyAsked.when < 9000)) {
