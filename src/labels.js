@@ -124,7 +124,7 @@ function* riverNames({g,z,at,W,H,view,test,mark}){
 }
 // Where the Union Station building is drawn over its stop it stands just above the dot, which shows at every zoom like
 // any other stop on the line. Tapping anywhere on the building gives the times too.
-let unionSize=0;
+let unionSize=0,unionShown=0;
 function fitUnion(){
   if(unionSize===unionShown)return;unionShown=unionSize;
   const s=stations.find(s=>s.name==='Union Station'),w=Math.round(unionSize)||20,h=Math.round(unionSize*.82)||20;
@@ -171,7 +171,7 @@ function* labelling(){
   if(!edgesReady)return;
   const size=map.getSize(),z=map.getZoom(),{px,py,W,H,dpr}=inkRoom(size);
   if(!size.x)return;
-  unionSize=0;
+  unionSize=0;let unionNext=null;
   spare.width=W*dpr;spare.height=H*dpr;
   const o=map.containerPointToLayerPoint([-px,-py]),corner=map.containerPointToLatLng([-px,-py]);
   lx.setTransform(dpr,0,0,dpr,0,0);lx.textBaseline='middle';lx.lineJoin='round';
@@ -232,6 +232,7 @@ function* labelling(){
     else if(!beside(o.s[0],x,y,r+(near?1:T.ribbon?9:5),fs,T.sight.color,o.held?1e6:26,T.ribbon,o.pinned||o.held&&o.s[0]==='Washington Monument',near)&&!o.held)return;
     mark(x-r,y-r,x+r,y+r,2);placed.sights++;
     if(o.pinned)unionSize=icon;
+    if(o.s[0]==='Union Station')unionNext={ll:map.containerPointToLatLng([x-px,y-py]),w:icon,z};
     BIG[o.s[1]]&&(icon>=30||!ART[o.s[1]])?paintBig(lx,o.s[1],x,y,icon):paint(lx,ART[o.s[1]]?o.s[1]:'museum',x,y,icon);
   };
   // the best-known sights hold their spot before any station name is placed
@@ -330,7 +331,7 @@ function* labelling(){
     }
   }
   yield*nameThem(false);
-  fitUnion();
+  fitUnion();unionBox=unionNext;
   lc.width=spare.width;lc.height=spare.height;lc.style.width=W+'px';lc.style.height=H+'px';
   L.DomUtil.setPosition(lc,o);screenLx.drawImage(spare,0,0);lc.style.opacity=1;
 }
