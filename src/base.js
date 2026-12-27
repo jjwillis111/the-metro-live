@@ -219,11 +219,11 @@ function* ground(g,z,W,H,at,sides){
   const fill=(rings,color,rule)=>{g.fillStyle=color;g.fill(trace(rings,true),rule||'nonzero')};
   g.lineJoin=g.lineCap='round';g.fillStyle=MOD.land;g.fillRect(0,0,W,H);
   if(MOD.dcFill)fill([dcLine()],MOD.dcFill);
-  fill(GEO.PARKS.flat(),MOD.park,'evenodd');
+  if(ownLand(z))fill(GEO.PARKS.flat(),MOD.park,'evenodd');
   chart(W,H,at,z,'land');
   const look={slim:.8,fill:r=>r<3?MOD.road[0]:MOD.road[1],lift:{color:MOD.land,w:2,alpha:.8},deck:{color:MOD.deck,w:z<13?1:z<14.5?1.7:2.2,alpha:1},dash:{color:MOD.road[0],alpha:1}};
   if(labelsOn.streets&&z>=13)yield*drawRoads(g,z,at,W,H,look,true);
-  yield;fill(GEO.WATER,MOD.water,'evenodd');yield;
+  yield;if(ownLand(z))fill(GEO.WATER,MOD.water,'evenodd');yield;
   if(z>=14)fill([poolRing()],MOD.water);
   if(z>=13){g.strokeStyle=MOD.water;g.lineWidth=z<14?1:z<15?1.6:z<16?2.5:4;g.stroke(trace(GEO.STREAMS))}
   if(sidesOn(z))inkSides(g,z,yield*sidePaths(z,at,W,H,sides),MOD.side);
@@ -254,6 +254,10 @@ const within=(rings,y,x)=>{let c=false;for(const r of rings)for(let i=0,j=r.leng
 let rn=7;const rnd=()=>(rn=rn*16807%2147483647)/2147483647;
 const TREES=[];
 const WET=GEO.WATER.map(r=>{let a=90,b=180,c=-90,d=-180;for(const[y,x]of r){a=Math.min(a,y);c=Math.max(c,y);b=Math.min(b,x);d=Math.max(d,x)}return{r,a,b,c,d}});
+// The shores without the straight cuts where the water data stops, which would otherwise be inked across the river.
+const SHORE=GEO.WATER.flatMap(r=>{const cut=(a,b)=>[0,1].some(i=>a[i]===b[i]&&(i?[-77.55,-76.72]:[38.7,39.15]).some(v=>Math.abs(a[i]-v)<2e-5)),out=[];let run=[r[0]];
+  for(let i=1;i<=r.length;i++){const a=r[i-1],b=r[i%r.length];if(cut(a,b)){if(run.length>1)out.push(run);run=[b]}else run.push(b)}
+  if(run.length>1)out.push(run);return out});
 const wet=(y,x)=>within(WET.filter(w=>y>=w.a&&y<=w.c&&x>=w.b&&x<=w.d).map(w=>w.r),y,x);
 GEO.PARKS.forEach(p=>{const q=p[0],ys=q.map(c=>c[0]),xs=q.map(c=>c[1]);if(metres([Math.min(...ys),Math.min(...xs)],[Math.max(...ys),Math.max(...xs)])<700)return;
   for(let y=Math.min(...ys);y<Math.max(...ys);y+=.0012)for(let x=Math.min(...xs);x<Math.max(...xs);x+=.0016){const a=y+rnd()*.0009,b=x+rnd()*.0013;if(within(p,a,b)&&!wet(a,b)&&!(a>38.8888&&a<38.8900&&b>-77.0486&&b<-77.0408)&&Math.sin(a*900)+Math.sin(b*700+a*300)>-.35)TREES.push([a,b,rnd()])}});
@@ -288,7 +292,7 @@ function* drawDecor(W,H,dpr,at,sides){
   g.lineJoin=g.lineCap='round';g.fillStyle=C.land;g.fillRect(0,0,W,H);
   const near=q=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const p of q){a=Math.min(a,p[0]);b=Math.min(b,p[1]);c=Math.max(c,p[0]);d=Math.max(d,p[1])}return c>-20&&d>-20&&a<W+20&&b<H+20};
   const path=(rings,shut)=>{const p=new Trace();for(const r of rings){const q=r.map(c=>at(...c));if(!near(q))continue;noteLine(p,q);if(shut)p.lineTo(...q[0])}return p};
-  const parks=path(GEO.PARKS.flat(),true);yield;const water=path(z>=14?[...GEO.WATER,poolRing()]:GEO.WATER,true);
+  const parks=path(GEO.PARKS.flat(),true);yield;const water=path(z>=14?[...GEO.WATER,poolRing()]:GEO.WATER,true),shore=path(z>=14?[...SHORE,[...poolRing(),poolRing()[0]]]:SHORE)
   // blocks first, then every street as an ink line with a paper line laid inside it
   yield;const blocks=path(BLOCKS,true),close=z>=14,sw=close?2.2:Math.max(.7,2.1*k);
   // Side streets, up close. Inside the old city the gaps between the blocks are the streets already, so there they
@@ -299,19 +303,21 @@ function* drawDecor(W,H,dpr,at,sides){
   if(z>=12){airPath(g,at,[AIR.field],true);g.fillStyle=C.park;g.fill()}
   if(z>=12){g.strokeStyle=C.ink;g.lineWidth=sw+(close?.7:z>=13?1.1:.5);g.globalAlpha=close?T.outline*.3:z>=13?T.outline:T.outline/2;g.stroke(blocks);g.globalAlpha=1}
   if(z>=12){g.strokeStyle=C.street;g.lineWidth=sw;g.stroke(blocks)}
-  g.fillStyle=C.park;g.fill(parks,'evenodd');g.strokeStyle=C.faint;g.lineWidth=.8;g.stroke(parks);
+  if(ownLand(z)){g.fillStyle=C.park;g.fill(parks,'evenodd');g.strokeStyle=C.faint;g.lineWidth=.8;g.stroke(parks)}
   chart(W,H,at,z,'land');
   const look={slim:1,fill:r=>r<2&&C.road||r===4&&C.ramp||C.street,edge:{color:C.ink,alpha:C.road?.3:.75,w:z<12?.8:1.2},deck:{color:C.ink,alpha:1,w:z<13?1:z<14.5?1.7:2.2},dash:{color:C.road||C.ink,alpha:C.road?.6:.3}};
   if(labelsOn.streets&&z>=13)yield*drawRoads(g,z,at,W,H,look,true); // before the water, so that pools and rivers lie over them
   yield;
   // water, with engraver's lines echoing the shore
+  if(ownLand(z)){
   g.fillStyle=C.water;g.fill(water,'evenodd');
   if(z>=13){ // creeks and canals, inked on both banks
     const runs=path(GEO.STREAMS),k=z<14?1:z<15?1.5:z<16?2.4:3.8;g.strokeStyle=C.ink;g.lineWidth=k+1.2;g.stroke(runs);g.strokeStyle=C.water;g.lineWidth=k;g.stroke(runs)}
   g.save();g.clip(water,'evenodd');
-  for(let i=z>=12?4:2;i>0;i--){const o=i*(z>=14?5:3.6)+i*i*.5;g.strokeStyle=C.wave;g.globalAlpha=(1.05-i*.2)*T.waves;g.lineWidth=2*o+1;g.stroke(water);g.globalAlpha=1;g.strokeStyle=C.water;g.lineWidth=2*o-1;g.stroke(water)}
+  for(let i=z>=12?4:2;i>0;i--){const o=i*(z>=14?5:3.6)+i*i*.5;g.strokeStyle=C.wave;g.globalAlpha=(1.05-i*.2)*T.waves;g.lineWidth=2*o+1;g.stroke(shore);g.globalAlpha=1;g.strokeStyle=C.water;g.lineWidth=2*o-1;g.stroke(shore)}
   g.restore();
-  g.strokeStyle=C.ink;g.lineWidth=1.3;g.stroke(water);
+  g.strokeStyle=C.ink;g.lineWidth=1.3;g.stroke(shore);
+  }
   yield;
   if(z>=12){ // woods: little round trees, shaded on the right
     const s=z>=15?2.5:z>=14?1.8:z>=13?1:.7;

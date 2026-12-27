@@ -21,6 +21,7 @@ To change the site, edit `src/`, then run `npm install` and `npm run build`.
 
 - Stations and track: WMATA GIS data, by way of [yanjz124/dc-metro-system](https://github.com/yanjz124/dc-metro-system)
 - Parks and city blocks: Open Data DC and MWCOG, by way of [benbalter/dc-maps](https://github.com/benbalter/dc-maps)
+- Parks and water on the zoomed-out map and beyond its edges: `region.js` (parks: `tools/regionparks.py`; water: US Census)
 - Streets, bridges, tunnels and water: [Overture Maps](https://overturemaps.org), from OpenStreetMap data (`tools/network.py`, `tools/water.py`)
 
 Walking routes are worked out in the browser over the paths in `walk/` (`tools/walk.py`: Overture, from OpenStreetMap data; station doors from DC GIS). Place names are searched in the browser too, from `places/` (`tools/places.py`: Overture places, each pin checked against its street address and OpenStreetMap by `tools/placecheck.py`; `tools/known.py` for short names like SEC). Only a typed street address is sent out, to OpenStreetMap's Nominatim, when you press Find. Walks use 3 mph. Train times are WMATA's live ones where listed, otherwise its timetable (`tools/timetable.py`, refreshed by `.github/workflows/timetable.yml`), which also gives each station's doors and the minutes from door to platform.
