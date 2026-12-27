@@ -3,6 +3,8 @@
 name: Measure train times
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '0 11 4 1 *' # Monday January 4, 2027, 6 AM in Washington: the first ordinary rush hour after the track work
   push:
     branches: [main]
     paths: ['tools/measure.run']
@@ -21,6 +23,8 @@ jobs:
       - name: Watch and score
         run: |
           mkdir out
+          # the newest timetable, which is kept on its own branch
+          git fetch -q origin timetable && git show FETCH_HEAD:timetable.json > data/timetable.json || echo 'using the timetable in main'
           node tools/measure.js "$(cat tools/measure.run)" out/measure.json &
           watcher=$!
           save() {
