@@ -4317,8 +4317,8 @@ function proof(r){
   if(r.seenFrom&&r.seenTo)return'Both Ends Seen on This Flight';
   if(!r.from)return'Landing Seen on This Flight';
   if(!r.to)return'Takeoff Seen on This Flight';
-  const often=r.count>1?`Flights ${r.count} Times in the Past Week`:r.count?'One Flight in the Past Week':'A Route List, Not Checked';
-  return r.seenFrom?'Takeoff Seen Today; Arrival From '+often:r.seenTo?'Landing Seen Today; Departure From '+often:'From '+often;
+  const often=r.count?`${r.count} Flight${r.count>1?'s':''} in the Past Week`:'A Route List, Not Checked';
+  return r.seenFrom?'Takeoff Seen Today; Arrival From '+often:r.seenTo?'Landing Seen Today; Departure From '+often:often;
 }
 function setRoute(p){
   if(p.stops===undefined)return;
@@ -4484,7 +4484,7 @@ const heightOf=a=>{const f=Math.round(feet(a)/25)*25;return f<100?'Under 100 ft'
 function planeHtml(p){
   const a=p.a,flight=(a.flight||'').trim(),type=a.desc||a.t,named=flight||a.r,kind=type||(isCopter(a)?'Helicopter':KINDS[a.category]);
   const row=(k,v)=>`<div class="popup-row"><span>${k}</span><span>${esc(String(v))}</span></div>`,climb=a.baro_rate>200?', Climbing':a.baro_rate<-200?', Descending':'';
-  return`<div class="popup-title">${esc(named||kind||'Unidentified Aircraft')}</div>`+(named?'':`<div class="popup-note">No flight or tail number is being sent.${/^tisb/.test(a.type||'')?' Its position comes from FAA ground stations.':''}</div>`)+(p.route?.either?row('Route',`${p.route.either[0].name} and ${p.route.either[1].name}, Direction Unknown`):p.route?row('From',p.route.from?.name||'Not Known')+row('To',p.route.to?.name||'Not Known')+row('Known From',proof(p.route)):p.route===null&&flight?row('Route','Not Known'):'')+(type&&named?row('Aircraft',type):'')+(a.r?row('Tail Number',a.r):'')+
+  return`<div class="popup-title">${esc(named||kind||'Unidentified Aircraft')}</div>`+(named?'':`<div class="popup-note">No flight or tail number is being sent.${/^tisb/.test(a.type||'')?' Its position comes from FAA ground stations.':''}</div>`)+(p.route?.either?row('Route',`${p.route.either[0].name} and ${p.route.either[1].name}, Direction Unknown`):p.route?row('From',p.route.from?.name||'Not Known')+row('To',p.route.to?.name||'Not Known')+row('Based On',proof(p.route)):p.route===null&&flight?row('Route','Not Known'):'')+(type&&named?row('Aircraft',type):'')+(a.r?row('Tail Number',a.r):'')+
     (grounded(a)?row('Altitude','On the Ground'):'')+(Number.isFinite(a.alt_baro)?row('Altitude',heightOf(a)+climb):'')+(a.gs?row('Speed',Math.round(a.gs*1.15078)+' mph'):'')+(!p.traced?row('Path','Loading'):pathOf(p).length>1?row('Path',p.track?.length&&(p.heard??Date.now())/1000-p.track.at(-1)[0]<=1200?'This Flight So Far':'Since You Opened the Site'):'')+
     // private and charter flights file plans that only the trackers publish
     (p.route===null&&(a.flight||a.r)?`<a class="popup-link" href="https://www.flightaware.com/live/flight/${encodeURIComponent((a.flight||a.r).trim())}" target="_blank" rel="noopener">Look It Up on FlightAware ›</a>`:'');
