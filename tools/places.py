@@ -48,6 +48,7 @@ WRONG={tuple(r) for r in json.load(open('data/badplaces.json'))}
 FIX=json.load(open('data/placefix.json'))
 MOVE={tuple(r[:3]):r[3:] for r in FIX['move']}
 WRONG|={tuple(r) for r in FIX['hide']}
+UNSURE={tuple(r) for r in FIX['unsure']} # shown as Location not confirmed
 out=collections.defaultdict(list);n=0;at=set()
 rows=pq.read_table(PQ).to_pylist()
 for x in published(rows,WRONG):
@@ -58,6 +59,7 @@ for x in published(rows,WRONG):
     at.add(k);n+=1
     a=(r['addresses'] or [{}])[0];addr=', '.join(x for x in((a.get('freeform') or '')[:40],a.get('locality')) if x)
     rec=[name,la,lo,addr,round((r['confidence'] or 0)*100)+(1000 if big else 0)]
+    if (name,x['la'],x['lo']) in UNSURE:rec.append(1)
     heads={x[:2] for x in key if len(x)>1}
     # short names for public bodies, schools and hospitals: U.S. Securities and Exchange Commission is also SEC
     if big or top=='health_care':

@@ -96,13 +96,14 @@ for o in rows:
     if o['operating_status']=='permanently_closed':
         p=shapely.from_wkb(o['geometry']);closed[norm((o['names'] or {}).get('primary') or '')].append(((p.y,p.x),parse((o['addresses'] or [{}])[0].get('freeform'))))
 
-move={};hide={};stat=collections.Counter()
+move={};hide={};unsure=set();stat=collections.Counter()
 for k,o in P.items():
     pin=k[1:];A=address(k);S=outline(k)
     stat['places']+=1;stat['address checked']+=bool(A);stat['outline checked']+=bool(S)
     if any(dist(pin,c)<100 and p and p==want.get(k) for c,p in closed.get(norm(k[0]),())):hide[k]='listed as closed';continue
     if A and A[0]>600:stat['pin over 600 m from its address']+=1
     if S and S[0](pin)<150:stat['backed by OpenStreetMap']+=1;continue
+    if A and A[0]>600:unsure.add(k) # disagrees with its address: stays marked unless OpenStreetMap settles it
     if A and A[0]<=600:continue
     if outdoors(k,o):continue
     if A:
@@ -116,7 +117,11 @@ for k,o in P.items():
     elif S and S[0](pin)>500:
         if S[2] in SCHOOL and cat(o)[0] in('education','health_care'):move[k]=(S[1],'moved to OpenStreetMap outline')
         elif S[0](pin)>1500 and public(o):hide[k]='far from OpenStreetMap, no address'
+unsure-=set(hide)
+unsure-={k for k,v in move.items() if v[1]!='moved to its address'} # OpenStreetMap agrees with these
+unsure|={k for k,v in move.items() if v[1]=='moved to its address'} # one source only
+stat['marked Location not confirmed']=len(unsure)
 for k,v in hide.items():stat['hidden: '+v]+=1
 for k,v in move.items():stat[v[1]]+=1
 for s,n in sorted(stat.items()):print(n,s)
-json.dump({'move':[[*k,round(v[0][0],5),round(v[0][1],5)] for k,v in sorted(move.items())],'hide':[list(k) for k in sorted(hide)]},open('data/placefix.json','w'),separators=(',',':'),ensure_ascii=False)
+json.dump({'move':[[*k,round(v[0][0],5),round(v[0][1],5)] for k,v in sorted(move.items())],'hide':[list(k) for k in sorted(hide)],'unsure':[list(k) for k in sorted(unsure)]},open('data/placefix.json','w'),separators=(',',':'),ensure_ascii=False)

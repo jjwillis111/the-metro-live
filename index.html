@@ -2505,7 +2505,7 @@ async function findPlaces(text,max=5,near=[38.897,-77.026],again){
     if(score===null||score<=0)continue;
     // surer records, public bodies and nearer branches first
     score+=(big?2.5:0)+(c.r[4]%1000-80)/8-Math.min(30,metres(near,[c.r[1],c.r[2]])/1000)*.06;
-    hits.push({score,name:c.r[0],ll:[c.r[1],c.r[2]],addr:c.r[3]});
+    hits.push({score,name:c.r[0],ll:[c.r[1],c.r[2]],addr:c.r[5]?['Location not confirmed',c.r[3]].filter(Boolean).join(' · '):c.r[3]});
   }
   hits.sort((a,b)=>b.score-a.score||a.name.length-b.name.length);
   // a second listing under a main building's own name, somewhere else, is usually out of date
