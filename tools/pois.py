@@ -4,6 +4,7 @@
 # In DC: the city's own lists (maps2.dcgis.dc.gov). Outside it: OpenStreetMap by way of Overture (schools), and short
 # lists picked by hand and located in the Overture places file. Embassies: tools/embassies.txt (Wikipedia's list,
 # read 2026-12-21), each put on the city's address point. Anything not found is reported and left out.
+# Then run tools/verify.py, which hides whatever a second source does not agree with (tools/unconfirmed.json).
 import json,re,os,time,urllib.request,urllib.parse,shapely,pyarrow.parquet as pq
 import pyarrow.dataset as ds,pyarrow.compute as pc,pyarrow.fs as fs
 W,S,E,N=-77.55,38.70,-76.72,39.15
@@ -76,9 +77,9 @@ Georgetown Law | 600 NEW JERSEY AVENUE NW | lawbooks
 AU Law School | 4300 NEBRASKA AVENUE NW | gavel
 Howard Law School | 2900 VAN NESS STREET NW | quill
 GW Mount Vernon Campus | 2100 FOXHALL ROAD NW | cupola
-Johns Hopkins (Penn Ave) | 555 PENNSYLVANIA AVENUE NW | globe
-George Mason Arlington | university life mason square ~ 3351 | skyline
-Virginia Tech Alexandria | ^virginia tech ~ 3625 | gem
+Johns Hopkins (Penn Ave) | 555 PENNSYLVANIA AVENUE NW | bluejay
+George Mason Arlington | university life mason square ~ 3351 | scroll
+Virginia Tech Alexandria | ^virginia tech ~ 3625 | laptop
 ''')
 # ── big theatres: each its own drawing (the Kennedy Center and Ford's are landmarks already) ──
 out['t']=picked(r'''
@@ -88,7 +89,7 @@ Warner Theatre | ^warner theatre$ ~ 513 | marquee
 Harman Hall | harman hall ~ 610 | curtain
 Lincoln Theatre | 1215 U STREET NW | tophat
 Howard Theatre | howard theatre$ ~ 620 T | mic
-Studio Theatre | ^studio theatre$ ~ 1501 | spot
+Studio Theatre | ^studio theatre$ ~ 1501 | ticket
 Signature Theatre | ^signature theatre$ ~ 4200 | reel
 Strathmore | strathmore ~ 5301 Tuckerman | violin
 ''')
