@@ -1,8 +1,7 @@
 // ── Weather, off until switched on ────────────────────────────────
 // What the weather station at Reagan National measured last, from the National Weather Service (free to use, no key).
 // Rain, snow, fog and cloud are drawn only when it reports them, over the ground and under every line, train,
-// station and name. Each sheet is one small tile, painted once and then slid by the graphics card, so it costs no
-// drawing while it moves.
+// station and name. Clouds use composited tiles. Precipitation moves independently.
 const WX='https://api.weather.gov/stations/KDCA/observations?limit=16',WX_OLD=90*60000;
 let wxOn=store.get('weather',false),wxTimer=0,wxBusy=false,wxNow=null,wxSig='',wxLayer=null,wxCredit=false,wxAt=0;
 map.createPane('weather').style.cssText+='z-index:370;pointer-events:none';
@@ -57,20 +56,43 @@ function wxTile(W,H,paint){
 }
 const wxDice=seed=>()=>(seed=(seed*16807)%2147483647)/2147483647; // the same sky each time, not a new one at every report
 const wrap=(W,H,x,y,r,draw)=>{for(const dx of[-W,0,W])for(const dy of[-H,0,H])if(x+dx>-r&&x+dx<W+r&&y+dy>-r&&y+dy<H+r)draw(x+dx,y+dy)}; // tiles meet without a seam
-function wxPuff(g,x,y,r){ // one cloud: a flat base and four round heads
-  const bumps=[[-.95,.02,.42],[-.42,-.3,.6],[.28,-.4,.72],[.9,-.02,.48]],p=new Path2D();
-  for(const[a,b,s]of bumps){p.moveTo(x+a*r+s*r,y+b*r);p.arc(x+a*r,y+b*r,s*r,0,7)}
-  p.rect(x-r*.95,y-r*.1,r*1.85,r*.54);
-  if(wxLook.edge){g.strokeStyle=wxLook.edge;g.lineWidth=LOOK==='fifties'?4:2.4;g.stroke(p)}
-  g.fillStyle=wxLook.cloud;g.fill(p);
-  if(wxLook.edge&&LOOK!=='fifties'){g.save();g.clip(p);g.strokeStyle=wxLook.edge;g.lineWidth=.8;g.beginPath();for(let v=y+r*.05;v<y+r*.45;v+=4){g.moveTo(x-r*1.3,v);g.lineTo(x+r*1.3,v)}g.stroke();g.restore()} // engraver's shading
+function wxPuff(g,x,y,r,seed){
+  const R=wxDice(seed),p=new Path2D(),paper=wxLook.edge;
+  g.save();g.translate(x,y);g.scale(1,.55+R()*.48);
+  // A continuous skyline with an off-centre crown and trailing banks.
+  const crown=R()*.9-.45;
+  p.moveTo(-1.8*r,.24*r);
+  for(let i=0;i<6;i++){
+    const a=-1.8+i*.6,h=(.25+R()*.35+.8*Math.exp(-3*(a+.3-crown)**2));
+    p.bezierCurveTo(a*r,-h*r,(a+.54)*r,-h*r,(a+.6)*r,(i===5?.24:-.12-R()*.2)*r);
+  }
+  p.bezierCurveTo(r,.44*r,-r,.51*r,-1.8*r,.24*r);p.closePath();
+  if(!paper)g.filter='blur(6px)';
+  const wash=g.createLinearGradient(0,-r,0,.5*r);
+  wash.addColorStop(0,pick('#fffdf4','#bbcce6'));wash.addColorStop(.65,wxLook.cloud);
+  wash.addColorStop(1,pick('#58697d','#31394b'));
+  g.fillStyle=paper?C.cream:wash;g.fill(p);
+  if(LOOK==='fifties'){
+    g.strokeStyle=wxLook.rain;g.lineWidth=2.4;g.stroke(p);
+    g.clip(p);g.fillStyle=pick('#93d0cf','#14535a');g.fillRect(-2*r,.14*r,4*r,r);
+  }else if(paper){
+    g.strokeStyle=paper;g.lineWidth=LOOK==='survey'?.95:1.65;g.stroke(p);
+    g.clip(p);const engraved=LOOK==='survey';
+    g.globalAlpha=engraved?.67:.48;g.lineWidth=engraved?.75:1.8;
+    if(!engraved)g.strokeStyle=pick('#55779a','#c9ae86');
+    for(let j=0;j<6;j++){
+      const v=.38*r-j*(engraved?2.8:4.3);
+      g.beginPath();g.moveTo(-2*r,v);g.quadraticCurveTo(0,v+(engraved?2:12),(1.8-j*.32)*r,v-3);g.stroke();
+    }
+  }
+  g.restore();
 }
 const WX_W=640,WX_H=520;
-const wxClouds=n=>wxTile(WX_W,WX_H,g=>{
-  const R=wxDice(7919),cols=Math.ceil(Math.sqrt(n*1.3)),rows=Math.ceil(n/cols);
+const wxClouds=(n,seed)=>wxTile(WX_W,WX_H,g=>{
+  const R=wxDice(seed),cols=Math.ceil(Math.sqrt(n*1.3)),rows=Math.ceil(n/cols);
   for(let i=0;i<n;i++){
-    const x=(i%cols+.2+R()*.6)*WX_W/cols,y=(Math.floor(i/cols)+.2+R()*.6)*WX_H/rows,r=30+R()*30;
-    wrap(WX_W,WX_H,x,y,r*2,(u,v)=>wxPuff(g,u,v,r));
+    const x=(i%cols+.2+R()*.6)*WX_W/cols,y=(Math.floor(i/cols)+.2+R()*.6)*WX_H/rows,r=29+R()*35;
+    wrap(WX_W,WX_H,x,y,r*2+30,(u,v)=>wxPuff(g,u,v,r,seed+i*6791));
   }
 });
 const wxWisps=n=>wxTile(WX_W,WX_H,g=>{ // cirrus: a few combed strokes
@@ -90,24 +112,66 @@ const wxFog=()=>wxTile(WX_W,WX_H,g=>{
     });
   }
 });
-const WX_T=240;
-const wxDrops=(n,len,wide,seed)=>wxTile(WX_T,WX_T,g=>{
-  const R=wxDice(seed);g.strokeStyle=wxLook.rain;g.lineWidth=wide;g.lineCap='round';g.beginPath();
-  for(let i=0;i<n;i++)wrap(WX_T,WX_T,R()*WX_T,R()*WX_T,len,(u,v)=>{g.moveTo(u,v);g.lineTo(u,v+len)});
-  g.stroke();
-});
-const wxFlakes=(n,r,seed)=>wxTile(WX_T,WX_T,g=>{
-  const R=wxDice(seed);g.lineCap='round';
-  for(let i=0;i<n;i++){
-    const s=r*(.7+R()*.6);
-    wrap(WX_T,WX_T,R()*WX_T,R()*WX_T,s*2,(u,v)=>{
-      g.beginPath();
-      if(wxLook.flake==='star'){for(let k=0;k<3;k++){const a=k*Math.PI/3;g.moveTo(u-Math.cos(a)*s*1.6,v-Math.sin(a)*s*1.6);g.lineTo(u+Math.cos(a)*s*1.6,v+Math.sin(a)*s*1.6)}g.strokeStyle=pick('#2b7f86',wxLook.snow);g.lineWidth=2.6;g.stroke();if(!NIGHT){g.strokeStyle='#fff';g.lineWidth=1;g.stroke()}}
-      else{g.arc(u,v,s,0,7);g.fillStyle=wxLook.snow;g.fill();if(wxLook.flake==='ring'){g.strokeStyle=NIGHT?'#00000080':'#33241acc';g.lineWidth=.9;g.stroke()}}
-    });
+// One transparent surface for precipitation. Integrate wind so gusts never jump.
+function wxFall(set,w,wind){
+  const {x:W,y:H}=map.getSize(),c=document.createElement('canvas'),g=c.getContext('2d');
+  const scale=Math.min(devicePixelRatio||1,2,Math.sqrt(3500000/(W*H)));
+  c.width=Math.ceil(W*scale);c.height=Math.ceil(H*scale);
+  c.style.cssText='position:absolute;inset:0;width:100%;height:100%';set.append(c);
+  g.scale(scale,scale);g.lineCap='round';
+  const R=wxDice(743),particles=[];
+  function populate(kind,density){
+    const count=Math.min(1500,Math.round(density*W*H/57600));
+    for(let i=0;i<count;i++){
+      const z=.35+.65*R(),snow=kind==='snow',ice=kind==='ice',fine=kind==='mist';
+      particles.push({x:R()*(W+80)-40,y:R()*(H+80)-40,z,phase:R()*6.28,
+        v:(snow?56:ice?540:fine?245:780)*z,kind});
+    }
   }
-});
-
+  if(w.rain)populate('rain',[0,36,65,110][w.rain]);
+  else if(w.drizzle)populate('mist',30*w.drizzle);
+  if(w.snow)populate('snow',[0,31,56,98][w.snow]);
+  if(w.ice)populate('ice',26);
+  let last=0,t=0;
+  function frame(now){
+    if(!set.isConnected)return;
+    const dt=last?Math.min(.05,(now-last)/1000):0;last=now;t+=dt;
+    g.clearRect(0,0,W,H);
+    const breeze=wind*(1+.23*Math.sin(t*1.27)+.12*Math.sin(t*2.3));
+    for(const p of particles){
+      const {kind,z,phase,v}=p,snow=kind==='snow',fine=kind==='mist';
+      const flutter=Math.sin(t*(.9+z)+phase);
+      const vx=snow?breeze*z*3+flutter*17:breeze*z*(fine?8:15);
+      p.x=(p.x+vx*dt+W+120)%(W+80)-40;
+      p.y=(p.y+v*dt*(snow?1+.17*flutter:1)+H+120)%(H+80)-40;
+      const {x,y}=p;
+      g.globalAlpha=(.33+.62*z)*(snow?1:wxLook.edge?.78:.66);
+      g.beginPath();
+      if(snow||kind==='ice'){
+        const r=z*(snow?2.8:1.7);
+        if(snow&&wxLook.flake==='star'&&z>.68){
+          for(let i=0;i<3;i++){
+            const a=i*Math.PI/3+phase+flutter*.55,u=Math.cos(a)*r*1.55,b=Math.sin(a)*r*1.55;
+            g.moveTo(x-u,y-b);g.lineTo(x+u,y+b);
+          }
+          g.lineWidth=2.5;g.strokeStyle=wxLook.rain;g.stroke();g.lineWidth=1;g.strokeStyle=wxLook.snow;g.stroke();
+        }else{
+          if(LOOK==='survey'){
+            g.moveTo(x,y-r*1.3);g.lineTo(x+r,y);g.lineTo(x,y+r*1.3);g.lineTo(x-r,y);g.closePath();
+          }else g.arc(x,y,r,0,Math.PI*2);
+          g.fillStyle=wxLook.snow;g.fill();
+          if(wxLook.edge||!NIGHT){g.lineWidth=.8;g.strokeStyle=wxLook.edge||'#54708b99';g.stroke()}
+        }
+      }else{
+        const exposure=fine?.018:.017+.003*w.rain;
+        g.moveTo(x-vx*exposure,y-v*exposure);g.lineTo(x,y);
+        g.strokeStyle=wxLook.rain;g.lineWidth=(fine?1:LOOK==='survey'?1.2:LOOK==='fifties'?2.1:1.55)*z;g.stroke();
+      }
+    }
+    if(!still)requestAnimationFrame(frame);
+  }
+  frame(performance.now());
+}
 // ── Hanging the sheets ──
 function wxSheet(set,url,W,H,alpha,dx,dy,speed,tilt){ // a tiled sheet that slides by exactly one tile, so it never visibly restarts
   const s=map.getSize(),el=document.createElement('div');el.className='wx-sheet';
@@ -122,8 +186,8 @@ function wxDraw(force){
   const w=wxOn?wxNow:null;
   // which of eight ways the clouds travel: the wind's own, as measured at the ground
   const to=w?(w.from+180)*Math.PI/180:0,dx=w?Math.round(Math.sin(to)*1.3):0,dy=w?Math.round(-Math.cos(to)*1.3):0;
-  const slant=w?Math.max(-22,Math.min(22,Math.round(Math.sin(to)*w.mph*1.4/4)*4)):0,drift=Math.sign(Math.round(slant/8));
-  const sig=w?[w.low,w.high,w.rain,w.snow,w.drizzle,w.ice,w.fog,w.haze,Math.sign(dx),Math.sign(dy),slant,w.mph>12].join():'';
+  const wind=w?Math.sin(to)*Math.min(30,w.mph):0;
+  const sig=w?[w.low,w.high,w.rain,w.snow,w.drizzle,w.ice,w.fog,w.haze,Math.sign(dx),Math.sign(dy),Math.round(wind),Math.round(w.mph)].join():'';
   if(sig===wxSig&&!force)return;wxSig=sig;
   const old=wxLayer;wxLayer=null;
   if(old){old.style.opacity=0;setTimeout(()=>old.remove(),still?0:1300)}
@@ -131,24 +195,18 @@ function wxDraw(force){
   wxSize();
   const set=wxLayer=document.createElement('div');set.className='wx-set';
   const cx=Math.sign(dx)||(dy?0:1),cy=Math.sign(dy),sail=8+Math.min(w.mph,30); // px a second
-  if(w.low)wxSheet(set,wxClouds(Math.round(w.low*10)),WX_W,WX_H,wxLook.cloudA*(.7+.3*w.low),cx,cy,sail);
+  if(w.low){
+    const alpha=wxLook.cloudA*(.7+.3*w.low);
+    wxSheet(set,wxClouds(Math.ceil(w.low*5),7919),WX_W,WX_H,alpha*.72,cx,cy,sail*.56);
+    wxSheet(set,wxClouds(Math.ceil(w.low*4),48247),811,659,alpha,cx,cy,sail);
+  }
   if(w.low>=.75){const v=document.createElement('div');v.className='wx-veil';v.style.cssText=`background:${pick('#46505f','#8f8a84')};opacity:${(w.low-.5)*(LOOK==='modern'?.16:.22)}`;set.append(v)} // an overcast day is dimmer
   if(w.high>=.5&&w.low<.75)wxSheet(set,wxWisps(Math.round(w.high*8)),WX_W,WX_H,wxLook.edge?.34:.2,cx,cy,sail*.6);
   if(w.haze){const v=document.createElement('div');v.className='wx-veil';v.style.cssText=`background:${wxLook.haze};opacity:.13`;set.append(v)}
   if(w.fog){const url=wxFog();wxSheet(set,url,WX_W,WX_H,w.fog>1?.55:.28,cx||1,0,7);if(w.fog>1){const v=document.createElement('div');v.className='wx-veil';v.style.cssText=`background:${wxLook.fog};opacity:.14`;set.append(v)}}
-  const wet=w.rain||w.drizzle;
-  if(wet){
-    const fine=!w.rain,n=fine?70:[0,26,46,80][w.rain],len=fine?4:9+w.rain*3,bold=wxLook.edge?1.25:1; // paper needs a firmer line than the dark map
-    wxSheet(set,wxDrops(n,len,(fine?.9:1.1)*bold,11),WX_T,WX_T,.42*bold,0,1,fine?170:520,slant);
-    wxSheet(set,wxDrops(Math.round(n*.45),len*1.5,(fine?1.2:1.7)*bold,29),WX_T,WX_T,.6*bold,0,1,fine?230:720,slant);
-  }
-  if(w.snow){
-    const n=[0,22,40,70][w.snow],big=wxLook.flake==='ring'?1.3:1;
-    wxSheet(set,wxFlakes(n,1.5*big,53),WX_T,WX_T,.75,drift,1,32+w.mph);
-    wxSheet(set,wxFlakes(Math.round(n*.4),2.7*big,97),WX_T,WX_T,.92,drift,1,52+w.mph*1.5);
-  }
-  if(w.ice)wxSheet(set,wxFlakes(20,1.4,71),WX_T,WX_T,.85,0,1,420,slant);
-  wxBox.append(set);set.offsetWidth;set.style.opacity=1;
+  wxBox.append(set);
+  if(w.rain||w.drizzle||w.snow||w.ice)wxFall(set,w,wind);
+  set.offsetWidth;set.style.opacity=1;
 }
 
 // ── The switch, the button and the line that says how old the reading is ──
