@@ -121,7 +121,7 @@ function decide(from,place,was){
   let all=due===null?look(now-1,now+50,6):look(Math.max(now-1,due-110),Math.max(due,now+50),99);
   if(!all.some(w=>w.leave>=now+GAP+1&&w.st===starts[0].s))all=all.concat(look(now+50,now+540,2)); // late at night: on to the morning's first
   const first=Math.min(...all.filter(w=>w.leave>=now&&w.st===starts[0].s).map(w=>w.leave));
-  if(due===null&&first<1e9&&first>now+25)all=look(now-1,first+50,4); // nothing soon close by: weigh everything around that train, or a hike to a farther station would win
+  if((due===null||due<=now+50)&&first<1e9&&first>now+25)all=look(now-1,first+50,4); // nothing soon close by: weigh everything around that train, or a hike to a farther station would win
   let pick=null;
   const can=all.filter(w=>w.leave>=now),onTime=due===null?[]:can.filter(w=>w.arrive<=due);
   if(onTime.length)pick=onTime.sort((a,b)=>b.leave-a.leave||soonest(a,b))[0]; // the latest you can leave

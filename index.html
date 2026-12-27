@@ -2305,7 +2305,7 @@ function ttLive(st){
   const out=[],used=new Set(),last={};if(!official())return{out,used,last};
   const list=ttDay().from.get(st)||[],listed=ttNow()+Date.now()%60000/60000-(Date.now()-predAt)/60000; // when WMATA's list was made, with the seconds
   for(const r of arrivals(st)){
-    const exact=listed+r.min+(r.min?.5:0);let at=Math.floor(exact),best=null,gap=1e9; // its whole minutes drop the seconds
+    const exact=listed+r.min;let at=Math.floor(exact),best=null,gap=1e9; // trains tend to come a little before WMATA says (tools/measure.js), so never rounded up
     for(let k=ttAfter(list,at-20);k<list.length&&list[k].dep<=at+20;k++){
       const h=list[k];if(used.has(h.trip)||h.trip.line!==r.line)continue;
       const g=Math.abs(h.dep-at)+(h.trip.dest?.name===r.dest?0:30);if(g<gap){gap=g;best=h}
@@ -2632,17 +2632,17 @@ function decide(from,place,was){
   if([on,...starts,...ends].some(w=>w.pending))return{...base,kind:'wait'}; // walks being worked out: a guess now would only change in a moment
   const worth=w=>w.walk+w.walkOn<=foot-3; // a ride that saves no walking is no help
   const look=(a,b,each)=>ways(starts,ends,a,b,each).filter(worth);
-  const kept=was?.kind==='train'?was.leave+1:0; // the last answer's train is always weighed again
-  let all=due===null?look(now-1,Math.max(now+50,kept),4):look(Math.max(now-1,due-110),Math.max(due,now+50),99);
-  if(!all.some(w=>w.leave>=now+GAP+1))all=all.concat(look(now+50,now+540,2)); // late at night: on to the morning's first
+  let all=due===null?look(now-1,now+50,6):look(Math.max(now-1,due-110),Math.max(due,now+50),99);
+  if(!all.some(w=>w.leave>=now+GAP+1&&w.st===starts[0].s))all=all.concat(look(now+50,now+540,2)); // late at night: on to the morning's first
   const first=Math.min(...all.filter(w=>w.leave>=now&&w.st===starts[0].s).map(w=>w.leave));
-  if(due===null&&first<1e9&&first>now+25)all=look(now-1,Math.max(first+50,kept),6); // nothing soon close by: weigh everything around that train, or a hike to a farther station would win
+  if((due===null||due<=now+50)&&first<1e9&&first>now+25)all=look(now-1,first+50,4); // nothing soon close by: weigh everything around that train, or a hike to a farther station would win
   let pick=null;
   const can=all.filter(w=>w.leave>=now),onTime=due===null?[]:can.filter(w=>w.arrive<=due);
   if(onTime.length)pick=onTime.sort((a,b)=>b.leave-a.leave||soonest(a,b))[0]; // the latest you can leave
   else pick=can.sort(soonest)[0]||null;
   // keep to the train already named, unless it has gone or another is clearly better
   if(was?.kind==='train'){
+    if(was.leave>=now)all=all.concat(look(Math.max(now-1,was.leave-2),was.leave+2,4)); // the last answer's train is always weighed again
     const old=was.legs[0],off=w=>Math.abs(w.legs[0].dep-old.dep);
     const same=all.filter(w=>w.st===was.st&&w.legs[0].line===old.line&&w.legs[0].dest===old.dest&&off(w)<=2).sort((a,b)=>off(a)-off(b)||soonest(a,b))[0];
     if(same&&(!pick||(onTime.length?same.arrive<=due&&pick.leave<same.leave+SOONER:cost(pick)>cost(same)-SOONER)))pick=same;
