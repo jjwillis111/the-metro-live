@@ -1425,7 +1425,7 @@ body.finding .leave{opacity:0;visibility:hidden;}
     <p>So a route can be wrong, for example after a diversion or a schedule change. In a test in December 2026 on 183 real takeoffs and landings, the site named the airport correctly 169 times, wrongly once, and showed nothing 13 times. Only one end of each flight could be checked.</p>
 
     <h3>Amtrak, MARC and VRE</h3>
-    <p>Amtrak positions come from <a href="https://amtraker.com" target="_blank" rel="noopener">Amtraker</a>, an unofficial service, about every three minutes. MARC and VRE positions come from their own live feeds, about every minute. These trains are never moved past their latest report. MARC and VRE stop times are the timetable plus the current delay. The VRE feed has not yet been checked against a real train.</p>
+    <p>Amtrak positions come from <a href="https://amtraker.com" target="_blank" rel="noopener">Amtraker</a>, an unofficial service, about every three minutes. MARC and VRE positions come from their own live feeds, about every minute. A report is a little old by the time it arrives, so a moving train is carried on along the track at its reported speed, no further than its next stop and for no more than five minutes. Its card says when it was last reported and whether the spot on the map is an estimate. MARC and VRE stop times are the timetable plus the current delay. The VRE feed has not yet been checked against a real train.</p>
 
     <h3>Buses</h3>
     <p>Positions come from Metro and are typically 15 to 45 seconds old. A bus's route comes from today's schedule, with some gaps filled from OpenStreetMap. Detours are not known.</p>
@@ -5564,8 +5564,9 @@ function setTrains(on){
 countLive();
 // ── Amtrak, MARC and VRE, off until switched on ───────────────────
 // Real reports only: Amtrak's trains from Amtraker (an unofficial copy of Amtrak's own tracker, a new position every few
-// minutes), MARC's and VRE's from their own feeds by way of relay/worker.js. A train runs along real track
-// (data/rail.json, tools/rail.py) from its last report to its newest and waits there; nothing is guessed ahead.
+// minutes), MARC's and VRE's from their own feeds by way of relay/worker.js. A report is already old when it arrives, so
+// a moving train runs on along real track (data/rail.json, tools/rail.py) from its last report at the speed that report
+// gave: never past its next stop, never for more than RUN_ON seconds, and its card says which part is worked out.
 let railOn=store.get('rail',false),railTimer=0,railBusy=false,railNote='',railCredit=false,railOpen=null,railTick=0,railDrawn=0;
 const TRIPS=GEO.TRIPS,trackLines={};
 // The track's own line, not the buses': theirs is eased onto the drawn streets, which a railroad must not be.
@@ -5687,23 +5688,66 @@ function setRider(r){ // a new report
   if(!key)for(const k of mine){const s=snap(trackLines[k],q.x,q.y);if(s.off<250&&(!at||s.off<at.off)){key=k;at=s}}
   if(r.set)riderSpot(r);
   const far=r.set?Math.hypot(q.x-r.x,q.y-r.y)*WORLD:0,since=r.set?Math.max(0,(r.heard-r.was)/1000):0;
-  const jump=far>Math.max(1500,since*70); // faster than any train here: somewhere else altogether
-  r.takes=r.set&&!jump?Math.max(8000,Math.min(240000,since*1000)):0;r.left=now;if(jump)r.show=0;
+  const jump=far>Math.max(5000,since*70); // faster than any train here: somewhere else altogether
+  if(jump)fadeAcross(r);
   if(key){
-    const t=trackLines[key];let from=r.takes?r.d:at.d;
-    if(r.takes&&key!==r.key){const s=snap(t,r.x,r.y);if(s.off<250)from=s.d;else{r.takes=0;r.show=0;from=at.d}} // on to another line
-    if(r.takes&&Math.abs(at.d-from)<60)at.d=from; // a few metres either way is the noise in its position
-    if(r.takes&&at.d!==from)r.way=Math.sign(at.d-from);
-    else if(r.bearing!==null&&!r.still){const p=along(t,Math.max(0,at.d-30)),n=along(t,at.d+30),a=Math.atan2(n[0]-p[0],p[1]-n[1]);r.way=Math.cos(a-r.bearing*Math.PI/180)>=0?1:-1}
-    r.way??=r.inbound?-1:1;r.d0=from;r.d1=at.d;r.d=from;
-  }else{r.x0=r.takes?r.x:q.x;r.y0=r.takes?r.y:q.y;r.x1=q.x;r.y1=q.y}
-  r.key=key;if(!r.set){r.set=true;r.show=0}
+    const t=trackLines[key];let from=null;
+    if(r.set&&!jump&&r.key){if(key===r.key)from=r.d;else{const s=snap(t,r.x,r.y);if(s.off<250)from=s.d}}
+    const moved=r.set&&!jump&&key===r.key?at.d-r.at:0;
+    if(Math.abs(moved)>60){r.way=Math.sign(moved);r.sure=true}
+    else if(key!==r.key||r.way===undefined){ // first seen on this line: its compass heading against the track's
+      let c=0;if(r.bearing!==null){const p=along(t,Math.max(0,at.d-200)),n=along(t,at.d+200);c=Math.cos(Math.atan2(n[0]-p[0],p[1]-n[1])-r.bearing*Math.PI/180)}
+      r.sure=Math.abs(c)>.5;r.way=r.sure?Math.sign(c):r.inbound?-1:1;
+    }
+    r.pace=r.mph!==null?r.mph/2.23694:since>0?Math.abs(moved)/since:0; // metres a second, as last reported
+    r.key=key;r.at=at.d;r.stop=stopAhead(r,t);
+    const goal=runOn(r,Date.now());
+    // carry on from where it is drawn; only one drawn a long way from the truth is faded across to it
+    if(from===null||Math.abs(goal-from)>2500){fadeAcross(r);r.d=goal}else r.d=from;
+  }else{ // off the track we have: from its last report to its newest, and no further
+    r.takes=r.set&&!jump?Math.max(8000,Math.min(240000,since*1000)):0;r.left=now;
+    r.x0=r.takes?r.x:q.x;r.y0=r.takes?r.y:q.y;r.x1=q.x;r.y1=q.y;r.key=null;
+  }
+  r.drawn=now;if(!r.set){r.set=true;r.show=0}
   riderSpot(r);
 }
+// moved a long way at once: the drawing where it was fades out as the train fades in where it is, so nothing blinks
+function fadeAcross(r){if(r.set&&r.show>0)ridersGone.add({...r,tag:null});r.show=0}
+const RUN_ON=300; // seconds a train is run on past a report; after that it waits, and its card says the report is old
+// the first station it calls at beyond its last report, as metres along its line: it is never run past that
+function stopAhead(r,t){
+  const places=r.sys==='amtrak'?r.calls.filter(c=>c.state!=='Departed').map(c=>TRIPS.amtrak[c.code]?.[1]):r.calls.map(c=>TRIPS.places[c[0]]);
+  let best=null;
+  for(const ll of places){
+    if(!ll)continue;const q=map.project(ll,0),s=snap(t,q.x,q.y),gap=(s.d-r.at)*r.way;
+    if(s.off<600&&gap>-30&&(best===null||gap<(best-r.at)*r.way))best=s.d;
+  }
+  return best;
+}
+// where it should be by now, going by its last report
+function runOn(r,now){
+  if(r.still||!r.sure)return r.at;
+  let ahead=r.pace*Math.max(0,Math.min(RUN_ON,(now-r.heard)/1000));
+  if(r.stop!==null)ahead=Math.min(ahead,Math.max(0,(r.stop-r.at)*r.way));
+  return Math.max(0,Math.min(trackLines[r.key].d[trackLines[r.key].n-1],r.at+r.way*ahead));
+}
 function riderSpot(r){ // where its engine is, in pixels of the whole world at zoom 0
-  const u=r.takes?Math.min(1,(performance.now()-r.left)/r.takes):1,f=.7*u+.3*soft(u);r.going=u<1&&(r.key?Math.abs(r.d1-r.d0)>5:Math.hypot(r.x1-r.x0,r.y1-r.y0)*WORLD>5);
-  if(r.key){r.d=r.d0+(r.d1-r.d0)*f;[r.x,r.y]=along(trackLines[r.key],r.d)}
-  else{r.x=r.x0+(r.x1-r.x0)*f;r.y=r.y0+(r.y1-r.y0)*f}
+  const now=performance.now();
+  if(r.key){
+    const dt=Math.max(0,Math.min(1,(now-r.drawn)/1000)),wall=Date.now(),goal=runOn(r,wall),gap=(goal-r.d)*r.way;r.drawn=now;
+    const running=Math.abs(goal-runOn(r,wall-1000))>.5; // false once it is stopped, at its next stop, or too long unheard
+    // It keeps the reported speed, a little over or under to close on where it should be, and never rolls backwards.
+    // Coming to a standstill it slows into it.
+    const pace=running?Math.max(0,Math.min(r.pace*1.6+10,r.pace+gap/20)):gap>0?Math.min(Math.max(r.pace,15),Math.max(3,gap/5)):0;
+    const step=running?pace*dt:Math.min(Math.max(0,gap),pace*dt);
+    if(gap>2500){fadeAcross(r);r.d=goal;[r.x,r.y]=along(trackLines[r.key],goal)}else r.d+=r.way*step; // back after a long while unseen: fade in where it is now
+    r.d=Math.max(0,Math.min(trackLines[r.key].d[trackLines[r.key].n-1],r.d));
+    if(dt)r.going=step/dt>1;
+    [r.x,r.y]=along(trackLines[r.key],r.d);
+  }else{
+    const u=r.takes?Math.min(1,(now-r.left)/r.takes):1,f=.7*u+.3*soft(u);r.going=u<1&&Math.hypot(r.x1-r.x0,r.y1-r.y0)*WORLD>5;
+    r.x=r.x0+(r.x1-r.x0)*f;r.y=r.y0+(r.y1-r.y0)*f;
+  }
 }
 const railLists={amtrak:[],marc:[],vre:[]},railGot={};
 const inBox=(a,o)=>a>38.47&&a<39.33&&o>-77.66&&o<-76.42;
@@ -5730,9 +5774,9 @@ function takeRail(){
   if(railOn)for(const sys in railLists)for(const n of railLists[sys]){
     if(now-n.heard>720000)continue; // silent for 12 minutes: not shown as though it were there
     seen.add(n.id);let r=riders.get(n.id);if(!r)riders.set(n.id,r={show:0,set:false});
-    const moved=!r.ll||r.ll[0]!==n.ll[0]||r.ll[1]!==n.ll[1],was=r.heard;
+    const fresh=!r.ll||r.ll[0]!==n.ll[0]||r.ll[1]!==n.ll[1]||r.heard!==n.heard,was=r.heard;
     Object.assign(r,n);
-    if(moved){r.was=was;setRider(r)}
+    if(fresh){r.was=was;setRider(r)}
   }
   for(const[id,r]of riders)if(!seen.has(id)){riders.delete(id);if(r.show>0)ridersGone.add(r)}
   countRail();
@@ -5868,8 +5912,17 @@ function journey(r){ // [label, place, when]
 function railHtml(r){
   const row=(k,v,sub)=>`<div class="popup-row"><span>${k}</span><span>${esc(String(v))}${sub?`<br><small>${esc(sub)}</small>`:''}</span></div>`;
   return`<div class="popup-title">${RAIL_NAME[r.sys]} ${esc(r.number)}</div>`+(r.name?row(r.sys==='amtrak'?'Route':'Line',r.name):'')+journey(r).map(x=>row(...x)).join('')
-    +(r.late===null?'':row('Schedule',Math.abs(r.late)<2?'On Time':`${Math.abs(r.late)} min ${r.late>0?'Late':'Early'}`))+(r.mph===null?'':row('Speed',`${r.mph} mph`))
-    +row('Position',`As of ${eastern12(r.heard)}`,r.sys==='amtrak'?'From Amtraker':'');
+    +(r.late===null?'':row('Schedule',Math.abs(r.late)<2?'On Time':`${Math.abs(r.late)} min ${r.late>0?'Late':'Early'}`))+(r.mph===null?'':row('Speed',`${r.mph} mph`,`When last reported`))
+    +row('Last Report',`${eastern12(r.heard)}, ${agoWord(r.heard)}`,r.sys==='amtrak'?'From Amtraker':'')+row('On The Map',...placeWord(r));
+}
+const agoWord=t=>{const s=Math.max(0,Math.round((Date.now()-t)/1000));return s<90?'under 2 min ago':`${Math.round(s/60)} min ago`};
+// what the drawn position rests on, so a worked-out one is never taken for a report
+function placeWord(r){
+  if(!r.key||r.still||!r.sure)return['At Last Report',''];
+  if(r.stop!==null&&Math.abs(r.d-r.stop)<30&&Math.abs(r.at-r.stop)>30)return['Waiting at Next Stop','No report from there yet'];
+  if(Date.now()-r.heard>RUN_ON*1000)return['Not Moving It Further','No new report, so it may be elsewhere'];
+  if((r.d<1||r.d>trackLines[r.key].d[trackLines[r.key].n-1]-1)&&Math.abs(r.d-r.at)>30)return['At the End of Our Track',''];
+  return['Estimated','Moved along the track at that speed'];
 }
 // wide enough that a long station name keeps to two lines
 const railCard=L.popup({sheet:true,autoPan:false,offset:[0,-6],minWidth:Math.min(270,innerWidth-64)});
