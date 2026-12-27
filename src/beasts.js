@@ -25,7 +25,11 @@ fence();map.on('resize',fence);map.on('zoomend',()=>setTimeout(centre));
 
 // Regional survey. Project once onto a local Mercator plane, then scale and
 // translate the cached paths with the map. The live Metro layers stay above it.
-let region,loadingRegion=false;
+let region,woods,loadingRegion=false;
+// The map's own parks and water stop at the edge of its box, and its water is finer and darker than the region's,
+// so a square showed. Zoomed out past 12 the region's parks and water serve everywhere, inside the box and out:
+// no edge, and no dust of tiny ponds and parks.
+const ownLand=z=>z>=12||!region;
 const towns=[
  ['Leesburg',39.1157,-77.5636],['Poolesville',39.1459,-77.4169],['Great Falls',38.998,-77.288],
  ['Manassas',38.751,-77.475],['Fairfax',38.846,-77.306],['Clifton',38.78,-77.387],
@@ -39,33 +43,35 @@ const towns=[
 ];
 window.drawRegionData=data=>{
  const origin=map.project([39,-77],11);
- region={};
+ region={};woods=[];
  for(const [key,lines] of Object.entries(data)){
   const path=new Trace();
   for(const line of lines){
-   let lat=0,lng=0,first;
+   let lat=0,lng=0,first;const ring=[];
    for(let i=0;i<line.length;i+=2){
     lat+=line[i];lng+=line[i+1];
     const p=map.project([39+lat/10000,-77+lng/10000],11).subtract(origin);
+    ring.push([p.x,p.y]);
     if(i)path.lineTo(p.x,p.y);else path.moveTo((first=p).x,p.y);
    }
-   if(key==='water'&&first)path.lineTo(first.x,first.y); // not closePath: see paperBase
+   if((key==='water'||key.startsWith('park'))&&first)path.lineTo(first.x,first.y); // not closePath: see paperBase
+   if(key==='parksBig'){const xs=ring.map(p=>p[0]),ys=ring.map(p=>p[1]);woods.push({ring,a:Math.min(...xs),b:Math.min(...ys),c:Math.max(...xs),d:Math.max(...ys)})}
   }
   region[key]=path;
  }
  drawLabels();
 };
-// Real shapes, simplified from OpenStreetMap: the Virginia state line and the large wooded parks.
-// Pairs are thousandths of a degree north of 39 and east of -77.
+// The Virginia state line. Pairs are thousandths of a degree north of 39 and east of -77.
 const pts=t=>t.split(' ').map(p=>{const[a,b]=p.split(',');return[39+a/1000,-77+b/1000]});
-const WOODS='-374,-438 -385,-434 -382,-429 -394,-423 -425,-424 -451,-423 -452,-397 -463,-391 -447,-390 -436,-393 -435,-381 -440,-371 -448,-349 -443,-347 -431,-335 -421,-347 -410,-337 -402,-341 -399,-339 -398,-351 -389,-368 -387,-384 -380,-404 -372,-416 -366,-430 -374,-438;6,-265 1,-258 -11,-255 -21,-254 -28,-242 -25,-235 -17,-245 -5,-253 9,-254 6,-265;142,-340 128,-338 126,-318 117,-311 122,-303 123,-295 135,-295 132,-308 145,-308 151,-330 142,-340;278,-323 272,-315 278,-314 273,-309 245,-288 247,-277 260,-270 273,-249 271,-265 286,-267 280,-275 286,-285 281,-293 288,-311 278,-323;41,168 28,173 25,185 8,195 24,209 28,225 38,243 50,260 73,279 88,247 83,240 90,229 85,214 92,194 69,169 45,176 41,168;-28,85 -22,104 -6,111 -8,102 -11,93 -28,85;-198,-574 -201,-569 -200,-550 -187,-550 -200,-549 -188,-511 -196,-508 -189,-488 -179,-504 -169,-509 -157,-507 -159,-534 -174,-555 -179,-572 -198,-574;131,-148 125,-140 117,-133 106,-131 99,-125 94,-120 101,-115 100,-109 111,-102 118,-102 113,-111 116,-125 127,-121 134,-127 134,-147 131,-148;-372,153 -386,165 -377,186 -384,196 -375,200 -375,211 -366,201 -344,203 -338,192 -346,175 -357,163 -372,153;256,-415 258,-404 246,-393 256,-381 265,-369 284,-367 297,-380 289,-396 285,-399 271,-411 256,-415;-233,-313 -249,-298 -236,-286 -227,-304 -233,-313;-259,-133 -264,-123 -253,-94 -238,-112 -233,-121 -251,-130 -259,-133;-362,-216 -371,-210 -362,-187 -332,-171 -345,-193 -362,-216;220,-320 214,-327 206,-313 186,-316 198,-309 188,-303 180,-287 192,-282 214,-278 214,-287 200,-300 212,-314 220,-320;333,-188 324,-177 308,-175 299,-152 282,-146 266,-138 249,-100 244,-74 236,-68 240,-56 262,-78 273,-98 286,-95 281,-129 299,-146 313,-161 325,-167 333,-188'.split(';').map(pts);
 // Beside the District the state line is the District's own line along the Potomac (the last three points
 // of dcLine close it across the land side)
 const STATELINE=[...pts('-987,535 -982,508 -955,484 -925,464 -904,418 -887,400 -851,390 -839,310 -831,200 -836,161 -827,123 -798,63 -770,38 -743,38 -720,-1 -695,-28 -667,-15 -630,-16 -599,-42 -622,-71 -632,-139 -659,-179 -669,-241 -648,-288 -625,-305 -568,-323 -526,-319 -482,-290 -454,-277 -440,-256 -407,-246 -381,-200 -365,-130 -349,-136 -315,-123 -291,-80 -274,-41'),...dcLine().slice(0,-3).reverse(),...pts('-46,-136 -32,-166 -33,-200 -17,-245 2,-256 27,-248 52,-306 62,-386 76,-462 108,-484 128,-525 149,-524 182,-506 196,-475 225,-458 281,-554 306,-566 303,-616 324,-675 318,-693 322,-708 316,-731 283,-753 256,-770 228,-782 172,-806 132,-828 343,-1158')];
 // Called three times: 'land' goes under the streets, 'roads' and then the state 'line' over them. The region is
-// coarser than the map's own data, so its water and roads are kept to the ground outside that.
+// coarser than the map's own data, so from zoom 12 its water, parks and roads are kept to the ground outside that.
+// Close up it is drawn only when the view reaches past the map's own box, so that no blank half ever shows.
 function chart(W,H,at,z,part){
- if(z>=13)return;
+ const[l0,t0]=at(39.15,-77.55),[r0,b0]=at(38.70,-76.72),within=l0<=0&&t0<=0&&r0>=W&&b0>=H;
+ if(z>=13&&(part==='line'||within))return;
  if(!region){
   if(!loadingRegion){
    loadingRegion=true;
@@ -76,10 +82,10 @@ function chart(W,H,at,z,part){
   return;
  }
  const g=baseInk,modern=LOOK==='modern',survey=LOOK==='survey',road=LOOK==='fifties';
- const k=2**(z-11),fade=Math.min(1,13-z),[x,y]=at(39,-77);
- const ink=modern?'#80cdc9':C.ink,blue=modern?MOD.water:NIGHT?'#204559':survey?'#89aaa1':C.water;
+ const k=2**(z-11),fade=z<13?Math.min(1,13-z):1,[x,y]=at(39,-77);
+ const ink=modern?'#80cdc9':C.ink,blue=modern?MOD.water:z>=12?C.water:NIGHT?'#204559':survey?'#89aaa1':C.water;
  const outside=()=>{const[a,b]=at(39.15,-77.55),[c,d]=at(38.70,-76.72),t=new Trace();
-  for(const[l,u,r,v]of[[-9999,-9999,9999+W,9999+H],[a,b,c,d]]){t.moveTo((l-x)/k,(u-y)/k);t.lineTo((r-x)/k,(u-y)/k);t.lineTo((r-x)/k,(v-y)/k);t.lineTo((l-x)/k,(v-y)/k);t.lineTo((l-x)/k,(u-y)/k)}g.clip(t,'evenodd')};
+  for(const[l,u,r,v]of[[-9999,-9999,9999+W,9999+H],[a+1,b+1,c-1,d-1]]){t.moveTo((l-x)/k,(u-y)/k);t.lineTo((r-x)/k,(u-y)/k);t.lineTo((r-x)/k,(v-y)/k);t.lineTo((l-x)/k,(v-y)/k);t.lineTo((l-x)/k,(u-y)/k)}g.clip(t,'evenodd')};
  if(part!=='line'){
  g.save();g.setLineDash([]);g.lineJoin=g.lineCap='round';
  g.translate(x,y);g.scale(k,k);
@@ -87,6 +93,8 @@ function chart(W,H,at,z,part){
   g.strokeStyle=color;g.globalAlpha=a*fade;g.lineWidth=width/k;g.stroke(p);
  }
  if(part==='land'){
+ regionParks(g,z,W,H,x,y,k,outside);
+ if(z<13){
  // Elevation contours, in alternating 25 metre bands.
  stroke(region.relief0,modern?'#447572':road?C.tree:ink,.75,modern?0:road?.32:.27);
  stroke(region.relief1,modern?'#457a79':road?C.tree:ink,.55,modern?0:.2);
@@ -99,31 +107,14 @@ function chart(W,H,at,z,part){
   }
   g.stroke();
  }
- // Woodland, drawn only inside the real outlines of large parks.
- if(!modern&&z<=12){
-  let seed=319;const rand=()=>((seed=seed*16807%2147483647)/2147483647);
-  const inside=(x,y,r)=>r.reduce((c,[a,b],i)=>{const[d,e]=r[(i+r.length-1)%r.length];return(b>y)!==(e>y)&&x<(d-a)*(y-b)/(e-b)+a?!c:c},false);
-  const tint=survey?(NIGHT?'#514d31':'#a89d67'):C.park,step=8/k;
-  for(const ring of WOODS){
-   const r=ring.map(p=>{const[a,b]=at(...p);return[(a-x)/k,(b-y)/k]});
-   const xs=r.map(p=>p[0]),ys=r.map(p=>p[1]);
-   g.beginPath();r.forEach(([a,b])=>g.lineTo(a,b));g.closePath();
-   g.globalAlpha=(road?.55:.28)*fade;g.fillStyle=tint;g.fill();
-   if(road)continue;
-   g.globalAlpha=.78*fade;g.strokeStyle=survey?ink:C.tree;g.lineWidth=.65/k;
-   for(let v=Math.min(...ys);v<Math.max(...ys);v+=step)for(let u=Math.min(...xs);u<Math.max(...xs);u+=step){
-    const a=u+(rand()-.5)*step*.8,b=v+(rand()-.5)*step*.8,size=(2+rand()*1.6)/k;
-    if(!inside(a,b,r))continue;
-    g.beginPath();g.arc(a,b,size,0,7);g.fill();g.moveTo(a,b);g.lineTo(a,b+size*1.7);g.stroke();
-   }
-  }
  }
- outside();
- g.fillStyle=blue;g.globalAlpha=fade*(modern?1:.84);g.fill(region.water,'evenodd');
- stroke(region.water,modern?MOD.water:ink,1,.78);
+ if(z>=12)outside();
+ g.fillStyle=blue;g.globalAlpha=fade*(modern||z>=12?1:.84);g.fill(region.water,'evenodd');
+ stroke(region.water,modern?MOD.water:ink,z>=12?1.3:1,z>=12?1:.78);
  if(!modern){
   g.save();g.clip(region.water,'evenodd');
-  for(const w of [5,10,16])stroke(region.water,C.cream,w,.14);
+  if(z<12)for(const w of [5,10,16])stroke(region.water,C.cream,w,.14);
+  else for(let i=4;i>0;i--){const o=i*(z>=14?5:3.6)+i*i*.5;g.globalAlpha=(1.05-i*.2)*T.waves*fade;g.strokeStyle=C.wave;g.lineWidth=(2*o+1)/k;g.stroke(region.water);g.globalAlpha=1;g.strokeStyle=blue;g.lineWidth=(2*o-1)/k;g.stroke(region.water)} // as on the map's own water
   g.restore();
  }
  }else if(labelsOn.streets){
@@ -136,6 +127,34 @@ function chart(W,H,at,z,part){
  g.restore();return}
  g.save();g.beginPath();STATELINE.forEach(p=>g.lineTo(...at(...p)));
  g.strokeStyle=modern?MOD.dc:NIGHT?C.soft:C.ink;g.globalAlpha=(modern?.75:.7)*fade;g.lineWidth=1.6;g.setLineDash([10,4,2,4]);g.stroke();g.restore();
+}
+// Under zoom 12: every park big enough to read (from 11, smaller ones too). From 12 the map's own outlines serve
+// inside its box, and these fill in only outside it. The paper maps letter little trees on the really large ones.
+function regionParks(g,z,W,H,x,y,k,outside){
+ g.save();
+ if(z>=12)outside();
+ const modern=LOOK==='modern';
+ for(const p of z>=11?[region.parksBig,region.parks]:[region.parksBig]){
+  g.globalAlpha=1;g.fillStyle=modern?MOD.park:C.park;g.fill(p,'evenodd');
+  if(!modern){g.strokeStyle=C.faint;g.lineWidth=.8/k;g.stroke(p)}
+ }
+ if(!modern&&LOOK!=='fifties'&&z<=14){
+  let seed=319;const rand=()=>((seed=seed*16807%2147483647)/2147483647);
+  const inside=(x,y,r)=>r.reduce((c,[a,b],i)=>{const[d,e]=r[(i+r.length-1)%r.length];return(b>y)!==(e>y)&&x<(d-a)*(y-b)/(e-b)+a?!c:c},false);
+  const step=8/k,big=4e6/(map.unproject(map.project([39,-77],11).add([1,0]),11).distanceTo([39,-77])**2); // 4 km², in the paths' units
+  g.strokeStyle=LOOK==='survey'?C.ink:C.tree;g.fillStyle=LOOK==='survey'?(NIGHT?'#514d31':'#a89d67'):C.park;g.lineWidth=.65/k;
+  for(const{ring,a,b,c,d}of woods){
+   if((c-a)*(d-b)<big*2||(c*k+x)<0||(a*k+x)>W||(d*k+y)<0||(b*k+y)>H)continue;
+   let area=0;ring.forEach(([u,v],i)=>{const[s,t]=ring[(i+1)%ring.length];area+=u*t-s*v});
+   if(Math.abs(area)/2<big)continue;
+   for(let v=b;v<d;v+=step)for(let u=a;u<c;u+=step){
+    const p=u+(rand()-.5)*step*.8,q=v+(rand()-.5)*step*.8,size=(2+rand()*1.6)/k;
+    if(!inside(p,q,ring))continue;
+    g.globalAlpha=.3;g.beginPath();g.arc(p,q,size,0,7);g.fill();g.globalAlpha=.78;g.moveTo(p,q);g.lineTo(p,q+size*1.7);g.stroke();
+   }
+  }
+ }
+ g.restore();
 }
 // Which state a point is in: Virginia is the far side of the state line; the District is neither.
 const inRing=(ring,y,x)=>{let c=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++)if(ring[i][0]>y!==ring[j][0]>y&&x<(ring[j][1]-ring[i][1])*(y-ring[i][0])/(ring[j][0]-ring[i][0])+ring[i][1])c=!c;return c};

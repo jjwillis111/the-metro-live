@@ -192,6 +192,7 @@ function drawRail(){
   const g=railInk,o=map.getPixelOrigin().add(railAt),z=map.getZoom(),s=2**z,l=railLong(z),gap=(l+1.2)/s,n=z<12?2:3,mpx=WORLD/s,tags=[];
   g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
   const was=tx;tx=g; // the puffs are art.js's, inked on whatever sheet it is handed
+  const box=unionOn(railAt),inside=[];
   for(const r of[...ridersGone,...riders.values()]){
     if(!r.set||!r.show)continue;
     const x=r.x*s-o.x,y=r.y*s-o.y;if(x<-120||y<-120||x>W+120||y>H+120)continue;
@@ -204,7 +205,9 @@ function drawRail(){
       }else{const g0=(r.bearing??90)*Math.PI/180,k=((n-1)/2-i)*gap;at=[r.x+Math.sin(g0)*k,r.y-Math.cos(g0)*k];a=[at[0]+Math.sin(g0),at[1]-Math.cos(g0)];b=at}
       cars.push({x:at[0]*s-o.x,y:at[1]*s-o.y,g:Math.atan2(a[1]-b[1],a[0]-b[0])});
     }
-    const seen=soft(r.show);g.globalAlpha=seen;
+    const clear=unionShow(r,box,cars,l,l*.45);if(clear<1&&!ridersGone.has(r))inside.push([r,soft(r.show)*(1-clear)]);
+    r.cars=cars.map(c=>[(c.x+o.x)/s,(c.y+o.y)/s,c.g]);r.tag=null; // where they are on the whole world, for taps
+    const seen=soft(r.show)*clear;if(seen<.01)continue;g.globalAlpha=seen;
     const up=rollOf(r,cars[0].g);
     for(let i=n-1;i>=0;i--){
       const c=cars[i],pic=railPic(r.sys,i?'coach':'engine',l,dpr),pw=pic.width/dpr/1.5,ph=pic.height/dpr/1.5;
@@ -218,7 +221,6 @@ function drawRail(){
       for(let i=0;i<4;i++){const[f,a]=puffOf(r,'fume',i,4,.6,plumes);puff(stack[0]-(r.going?Math.cos(e.g)*f*l*.7:0),stack[1]-f*l*.6-(r.going?Math.sin(e.g)*f*l*.7:0),k*(3+f*6),a*thin(f)*seen,NIGHT?'#b9b2a8':'#fffaf0',NIGHT?null:'rgba(60,45,35,.45)')}
       g.globalAlpha=seen;
     }
-    r.cars=cars.map(c=>[(c.x+o.x)/s,(c.y+o.y)/s,c.g]);r.tag=null; // where they are on the whole world, for taps
     const top=cars.reduce((a,c)=>c.y<a.y?c:a);tags.push([r,top.x,top.y]); // the name sits over the highest car, clear of the rest
   }
   tx=was;
@@ -226,13 +228,23 @@ function drawRail(){
   g.font=`700 ${fs}px ${F}`;g.textAlign='center';g.textBaseline='middle';g.lineWidth=1;
   tags.sort((p,q)=>(q[0]===railOpen)-(p[0]===railOpen));
   for(const[r,x,y]of tags){
-    const on=r===railOpen?1:t;if(!on)continue;
+    const on=r===railOpen?1:t;if(!on||r.clear<.5)continue;
     const word=`${RAIL_NAME[r.sys]} ${r.number}`,bw=g.measureText(word).width+9,bh=fs+4,cy=y-l*.45-bh/2-2;
     if(taken.some(q=>Math.abs(q[0]-x)<(q[2]+bw)/2+1&&Math.abs(q[1]-cy)<bh+1))continue;taken.push([x,cy,bw]);r.tag=[(x+o.x)/s,(cy+o.y)/s,bw,bh];
-    g.globalAlpha=soft(r.show)*on;g.beginPath();g.roundRect(x-bw/2,cy-bh/2,bw,bh,3);g.fillStyle=RAIL_HUE[r.sys];g.fill();g.strokeStyle=RAIL_COLOR.line;g.stroke();g.fillStyle=r.sys==='marc'?'#1a0f05':'#fff';g.fillText(word,x,cy+.5);
+    g.globalAlpha=soft(r.show)*soft(r.clear??1)*on;g.beginPath();g.roundRect(x-bw/2,cy-bh/2,bw,bh,3);g.fillStyle=RAIL_HUE[r.sys];g.fill();g.strokeStyle=RAIL_COLOR.line;g.stroke();g.fillStyle=r.sys==='marc'?'#1a0f05':'#fff';g.fillText(word,x,cy+.5);
+  }
+  railTags=[];railTags.hidden=inside.slice(3).map(a=>a[0]);
+  if(box){let y=unionFoot(box); // one above the other, to the left of the doors
+    inside.sort((p,q)=>p[0].id>q[0].id?1:-1);
+    const list=inside.length>4?[...inside.slice(0,3),[null,1]]:inside; // a busy platform names three, and counts the rest
+    for(const[r,a]of list){
+      const word=r?`${RAIL_NAME[r.sys]} ${r.number}`:`+${inside.length-3} More`;g.font=`700 11px Arial,Helvetica,sans-serif`;const bw=Math.max(22,g.measureText(word).width+10),x=box.x-12-bw;
+      unionTag(g,x,y,word,r?RAIL_HUE[r.sys]:'#333',r?.sys==='marc'?'#1a0f05':'#fff',a);if(a>.5)railTags.push([x+railAt.x,y+railAt.y,bw,r]);y+=19;
+    }
   }
   g.globalAlpha=1;
 }
+let railTags=[];
 let railCardAt='',railLast=0;
 function runRail(now){
   if(railOn||ridersGone.size||riders.size||trackShow)requestAnimationFrame(runRail);else{railTick=0;return}
@@ -313,7 +325,7 @@ const fine=e=>e.pointerType==='mouse'||matchMedia('(hover:hover)').matches;
 function ridersAt(x,y,slack){
   const hits=[],l=railLong(map.getZoom()),px=(wx,wy)=>map.latLngToContainerPoint(map.unproject([wx,wy],0));
   for(const r of riders.values()){
-    if(!r.set||!r.show||!r.cars)continue;let best=1e9;
+    if(!r.set||!r.show||!r.cars||r.clear<.5)continue;let best=1e9;
     for(const[wx,wy,g]of r.cars){
       const p=px(wx,wy),dx=x-p.x,dy=y-p.y,u=dx*Math.cos(g)+dy*Math.sin(g),v=dy*Math.cos(g)-dx*Math.sin(g);
       best=Math.min(best,Math.hypot(Math.max(0,Math.abs(u)-l/2),Math.max(0,Math.abs(v)-l*.22)));
@@ -328,7 +340,7 @@ function choose(list,station,at,first){ // several things under one finger: ask 
   const box=document.createElement('div');box.innerHTML='<div class="popup-title">Which One?</div>';
   const add=(text,go)=>{const b=document.createElement('button');b.className='small-btn';b.style.cssText='display:block;width:100%;margin-top:6px';b.textContent=text;b.onclick=ev=>{ev.stopPropagation();map.closePopup(pickCard);go()};box.append(b)};
   const there=()=>{if(station)add(station.name,()=>station.marker.fire('click'))};if(first)there();
-  for(const r of list.slice(0,6))add(`${RAIL_NAME[r.sys]} ${r.number}${r.to?` to ${r.sys==='amtrak'?r.to:fullStop(r.sys,r.to).split(',')[0]}`:''}`,()=>openRider(r));
+  for(const r of list.slice(0,8))add(`${RAIL_NAME[r.sys]} ${r.number}${r.to?` to ${r.sys==='amtrak'?r.to:fullStop(r.sys,r.to).split(',')[0]}`:''}`,()=>openRider(r));
   if(!first)there();
   L.DomEvent.disableClickPropagation(box);pickCard.setLatLng(at).setContent(box).openOn(map);
 }
@@ -338,6 +350,9 @@ map.getContainer().addEventListener('click',e=>{
   if(!railOn||e.target.closest?.('.leaflet-control,.leaflet-popup')||$('leave').classList.contains('picking'))return;
   if(railDown&&Math.hypot(e.clientX-railDown[0],e.clientY-railDown[1])>8)return; // the end of a drag
   const box=map.getContainer().getBoundingClientRect(),x=e.clientX-box.left,y=e.clientY-box.top,list=ridersAt(x,y,fine(e)?5:13);
+  const lp=map.containerPointToLayerPoint([x,y]),tag=railTags.find(([a,b,w])=>lp.x>=a-2&&lp.x<=a+w+2&&Math.abs(lp.y-b)<=10); // a train inside Union Station
+  if(tag?.[3]){e.stopPropagation();e.preventDefault();openRider(tag[3]);return}
+  if(tag){e.stopPropagation();e.preventDefault();choose(railTags.hidden,stations.find(s=>s.name==='Union Station'),map.containerPointToLatLng([x,y]),true);return}
   // on the Union Station building, which hides whatever stands behind it, those trains are offered along with the station
   const union=stations.find(s=>s.name==='Union Station'),icon=union.marker._icon,art=icon?.querySelector('.under-landmark')&&icon.getBoundingClientRect();
   if(art&&e.clientX>=art.left&&e.clientX<=art.right&&e.clientY>=art.top&&e.clientY<=art.bottom){

@@ -1,14 +1,16 @@
 // ── Live Metrobuses, off until switched on ────────────────────────
 // Every bus WMATA can see, by way of relay/worker.js. There are hundreds, so they show only from zoom 14 in, faded up
-// by 14.5, on a sheet of their own over the names, icons and stations but under the trains. WMATA hears from each bus
+// by 14.5, on a sheet of their own under the names and landmarks, but for the one that was tapped. WMATA hears from each bus
 // every 20 to 30 seconds, long enough to turn a corner, so a bus runs along its route's own line from one report to
 // the next instead of cutting across blocks. That line is laid onto the streets as this map draws them (layLine), so
 // a bus always sits on its street and points along it.
 let busesOn=!!RELAY&&store.get('buses',false),busTimer=0,busBusy=false,busAt=0,busGot=0,busList=[],busNote='',busCredit=false;
 const buses=new Map(),busGone=new Set(),busRoutes=new Map(),busQueue=[];
 const busZoom=()=>Math.max(0,Math.min(1,(map.getZoom()-14)*2));
-map.createPane('buses').style.cssText+='z-index:625;pointer-events:none';
+map.createPane('buses').style.cssText+='z-index:440;pointer-events:none'; // under the names and landmarks
+map.createPane('buspicked').style.cssText+='z-index:625;pointer-events:none'; // the tapped one is never lost under a name
 const busCv=map.getPane('buses').appendChild(document.createElement('canvas')),busInk=busCv.getContext('2d');
+const pickCv=map.getPane('buspicked').appendChild(document.createElement('canvas')),pickInk=pickCv.getContext('2d');
 const WORLD=156543.03*Math.cos(38.9*Math.PI/180); // metres in one pixel of the whole world at zoom 0
 
 // ── Their pictures: side on, driving toward +x, in a box 40 long ──
@@ -244,30 +246,30 @@ function countBuses(){
 let busOrigin=null,busDrawn=0,busFaded=false,busOpen=null;
 function drawBuses(){
   const z=map.getZoom(),a=soft(busZoom()),size=map.getSize();busDrawn=performance.now();
-  if(!a&&!busOpen||!size.x||!buses.size&&!busGone.size){if(!busFaded){busFaded=true;busInk.setTransform(1,0,0,1,0,0);busInk.clearRect(0,0,busCv.width,busCv.height)}return}
+  if(!a&&!busOpen||!size.x||!buses.size&&!busGone.size){if(!busFaded){busFaded=true;for(const[k,c]of[[busInk,busCv],[pickInk,pickCv]]){k.setTransform(1,0,0,1,0,0);k.clearRect(0,0,c.width,c.height)}}return}
   busFaded=false;
   const room=lineRoom(),W=size.x+2*room.x,H=size.y+2*room.y,dpr=Math.min(devicePixelRatio||1,2),w=Math.round(W*dpr),h=Math.round(H*dpr);
-  if(busCv.width!==w||busCv.height!==h){busCv.width=w;busCv.height=h;busCv.style.width=W+'px';busCv.style.height=H+'px'}
-  busOrigin=map.containerPointToLayerPoint([-room.x,-room.y]);L.DomUtil.setPosition(busCv,busOrigin);
-  const g=busInk,o=map.getPixelOrigin().add(busOrigin),s=2**z,l=Math.round(z<=14.5?17:z<=17?17+(z-14.5)*6:32),pic=busPic(l,dpr),pw=pic.width/dpr/1.5,ph=pic.height/dpr/1.5,tags=[];
-  g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+  busOrigin=map.containerPointToLayerPoint([-room.x,-room.y]);
+  for(const c of[busCv,pickCv]){if(c.width!==w||c.height!==h){c.width=w;c.height=h;c.style.width=W+'px';c.style.height=H+'px'}L.DomUtil.setPosition(c,busOrigin)}
+  let g=busInk;const o=map.getPixelOrigin().add(busOrigin),s=2**z,l=Math.round(z<=14.5?17:z<=17?17+(z-14.5)*6:32),pic=busPic(l,dpr),pw=pic.width/dpr/1.5,ph=pic.height/dpr/1.5,tags=[];
+  for(const k of[busInk,pickInk]){k.setTransform(dpr,0,0,dpr,0,0);k.clearRect(0,0,W,H)}
   for(const b of[...busGone,...buses.values()]){
     if(!b.set||!b.show||!a&&b!==busOpen)continue;
     const x=b.x*s-o.x,y=b.y*s-o.y;if(x<-40||y<-40||x>W+40||y>H+40)continue;
-    g.save();g.globalAlpha=(b===busOpen?1:a)*soft(b.show);g.translate(x,y);g.rotate(b.g);g.scale(1,rollOf(b,b.g));g.drawImage(pic,-pw/2,-ph/2,pw,ph);g.restore();
+    g=b===busOpen?pickInk:busInk;g.save();g.globalAlpha=(b===busOpen?1:a)*soft(b.show);g.translate(x,y);g.rotate(b.g);g.scale(1,rollOf(b,b.g));g.drawImage(pic,-pw/2,-ph/2,pw,ph);g.restore();
     tags.push([b,x,y]);
   }
   const t=Math.max(0,Math.min(1,(z-15.5)*2)),fs=z>=16.5?11.5:10.5,taken=[]; // route numbers, once there is room for them
-  g.font=`700 ${fs}px ${F}`;g.textAlign='center';g.textBaseline='middle';g.lineWidth=1;
+  for(const k of[busInk,pickInk]){k.font=`700 ${fs}px ${F}`;k.textAlign='center';k.textBaseline='middle';k.lineWidth=1}
   tags.sort((p,q)=>(q[0]===busOpen)-(p[0]===busOpen));
   for(const[b,x,y]of tags){
-    const on=b===busOpen?1:t;if(!on)continue;
+    const on=b===busOpen?1:t;if(!on)continue;g=b===busOpen?pickInk:busInk;
     const bw=g.measureText(b.route).width+8,bh=fs+4,cx=x,cy=y-l*(.3+.2*Math.abs(Math.sin(b.g)))-bh/2-1;
     if(taken.some(q=>Math.abs(q[0]-cx)<(q[2]+bw)/2+1&&Math.abs(q[1]-cy)<bh+1))continue;taken.push([cx,cy,bw]);
     g.globalAlpha=(b===busOpen?1:a)*soft(b.show)*on;g.beginPath();g.roundRect(cx-bw/2,cy-bh/2,bw,bh,3);g.fillStyle=BUS_COLOR.line==='#000'?'#16100c':BUS_COLOR.line;g.fill();g.strokeStyle=BUS_COLOR.trim;g.stroke();g.fillStyle='#fff6e0';g.fillText(b.route,cx,cy+.5);
   }
-  if(busWay&&z>=16)nameStops(g,s,o,W,H,taken);
-  g.globalAlpha=1;
+  if(busWay&&z>=16)nameStops(busInk,s,o,W,H,taken);
+  busInk.globalAlpha=pickInk.globalAlpha=1;
 }
 let busTick=0,busCardAt='';
 function runBuses(now){

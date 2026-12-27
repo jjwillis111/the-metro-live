@@ -327,8 +327,8 @@ body.sheet-open :is(.title-block,.notice,.leaflet-bottom){opacity:0;}
 .tog{transition:background .2s,border-color .2s;}
 .hdr-btn,.lock-btn,.small-btn,.dir-btn,.line-lbl{transition:background-color .2s,border-color .2s,color .2s;}
 /* trains, drawn boats and names lift off for a zoom and settle back in */
-:is(.leaflet-trains-pane,.leaflet-underunion-pane,.leaflet-boats-pane,.leaflet-labels-pane)>canvas{transition:opacity .3s ease;}
-:is(.leaflet-trains-pane,.leaflet-underunion-pane,.leaflet-boats-pane,.leaflet-labels-pane)>canvas[style*="opacity: 0"]{transition-duration:.1s;}
+:is(.leaflet-trains-pane,.leaflet-boats-pane,.leaflet-labels-pane)>canvas{transition:opacity .3s ease;}
+:is(.leaflet-trains-pane,.leaflet-boats-pane,.leaflet-labels-pane)>canvas[style*="opacity: 0"]{transition-duration:.1s;}
 .stop-dot{transition:width .25s ease,height .25s ease,border-width .25s ease,transform .25s ease;}
 .plane,.ship{will-change:transform;}
 }
