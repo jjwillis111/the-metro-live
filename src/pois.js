@@ -72,7 +72,7 @@ function* closeUps({kinds,g,z,at,W,H,px,py,test,mark}){
         g.fillStyle='rgba(20,12,30,.6)';g.fillRect(x-w/2-1,y-h/2-1,w+2,h+2);g.drawImage(flags,i%16*64,(i/16|0)*48,64,48,x-w/2,y-h/2,w,h)}
       else paint(g,SIGN_OF[k]||art,x,y,s);
       placed.places++;hits.push({ll:map.containerPointToLatLng([x-px,y-py]),r:Math.max(14,w/2+3),name});
-      if(z>=named)names.push([name,x,y,h/2,!flag]);
+      if(z>=named)names.push([name,x,y,h/2,!flag,'hct'.includes(k)]);
       if(!(++n&15))yield;
     }
   }

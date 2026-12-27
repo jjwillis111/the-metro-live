@@ -3976,6 +3976,8 @@ function* labelling(){
   }
   lx.letterSpacing='0px';
   const poiNames=yield*closeUps({kinds:'hctjplse',g:lx,z,at,W,H,px,py,test,mark});
+  const nameThem=function*(major){for(const[name,x,y,r,over,m]of poiNames)if(m===major){const fs=T.sight.size(z)*big$*.9;lx.font=T.sight.font(fs);underSign(lx,name,x,y,r,fs,T.sight.color,test,mark,over);yield}};
+  yield*nameThem(true); // a hospital's, campus's or theatre's name is written before the streets'
   // a closed street's event is named once, clear of the station names around it
   lx.font=T.sight.font(12*big$);
   for(const c of closures)if(c.name)beside(c.name,...c.p,c.size/2+3,12*big$,T.sight.color,26,T.ribbon);
@@ -4012,7 +4014,7 @@ function* labelling(){
       yield;
     }
   }
-  for(const[name,x,y,r,over]of poiNames){const fs=T.sight.size(z)*big$*.9;lx.font=T.sight.font(fs);underSign(lx,name,x,y,r,fs,T.sight.color,test,mark,over);yield}
+  yield*nameThem(false);
   fitUnion();
   lc.width=spare.width;lc.height=spare.height;lc.style.width=W+'px';lc.style.height=H+'px';
   L.DomUtil.setPosition(lc,o);screenLx.drawImage(spare,0,0);lc.style.opacity=1;
@@ -4108,7 +4110,7 @@ function* closeUps({kinds,g,z,at,W,H,px,py,test,mark}){
         g.fillStyle='rgba(20,12,30,.6)';g.fillRect(x-w/2-1,y-h/2-1,w+2,h+2);g.drawImage(flags,i%16*64,(i/16|0)*48,64,48,x-w/2,y-h/2,w,h)}
       else paint(g,SIGN_OF[k]||art,x,y,s);
       placed.places++;hits.push({ll:map.containerPointToLatLng([x-px,y-py]),r:Math.max(14,w/2+3),name});
-      if(z>=named)names.push([name,x,y,h/2,!flag]);
+      if(z>=named)names.push([name,x,y,h/2,!flag,'hct'.includes(k)]);
       if(!(++n&15))yield;
     }
   }
