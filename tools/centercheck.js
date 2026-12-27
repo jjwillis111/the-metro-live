@@ -42,8 +42,9 @@ const ink=async(tab,png,[l,t,w,h],S)=>tab.evaluate(async([src,l,t,w,h,S])=>{cons
     await pg.goto(`http://localhost:${srv.address().port}/?sample=1&map=${m}`);await pg.waitForTimeout(4000);await pg.evaluate(()=>document.fonts.ready.then(()=>0));await pg.evaluate(inPage);
     const out=[],done=new Set(); // each is measured once, the first time it is seen
     for(const[k,f]of Object.entries(STATES)){
+      await pg.evaluate(()=>{if(window.raf)requestAnimationFrame=raf});
       try{await pg.evaluate(f)}catch(e){if(!/is not a|not defined|Cannot read/.test(e.message))throw e}
-      await pg.waitForTimeout(500);await pg.evaluate(()=>{for(let i=setTimeout(()=>{});i>0;i--)clearTimeout(i)}); // hold the page still, so no button is redrawn while it is measured
+      await pg.waitForTimeout(500);await pg.evaluate(()=>{for(let i=setTimeout(()=>{});i>0;i--)clearTimeout(i);window.raf??=requestAnimationFrame;requestAnimationFrame=()=>0}); // hold the page still, so no button is redrawn while it is measured
       await pg.screenshot(); // the first picture after a change can still show what was there before
       for(const b of await pg.evaluate(l=>cc.list(l),LEFT)){
         if(done.has(b.name))continue;done.add(b.name);const got={};
