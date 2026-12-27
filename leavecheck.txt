@@ -1,0 +1,7 @@
+32 readings, 0 failed
+Left when told: 0 caught the train named, 0 missed it, 0 not seen by WMATA's list
+768 answers checked {"train/live":312,"train":181,"train/change/live":120,"walk/near":64,"train/change":59,"train/last/change":3,"train/last":29}
+retimed by WMATA: {"Quincy Pl to SEC":2,"Quincy Pl to Senate":2,"Change: Anacostia to Bethesda":6,"Yellow: Huntington to Gallery Place":1,"Change: Takoma to Eastern Market":4,"Silver: Reston to McPherson":3,"Yellow: King St to Mt Vernon Sq":4,"SEC to Quincy Pl":3,"Red: Glenmont to Shady Grove":2,"Silver: Dulles to Union Station":2,"Blue: Van Dorn to Arlington Cemetery":11,"Green: Branch Ave to U Street":2,"Shared track: Rosslyn to L'Enfant":1}
+FAIL 1 jumped from # to # 
+    8:17 PM Blue, there by 5:15 AM: jumped from 9:35 PM to 9:53 PM
+1 broke a rule
