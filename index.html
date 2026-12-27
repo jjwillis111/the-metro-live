@@ -4147,7 +4147,10 @@ function hear(p,a,t){
   if(now>L.t&&grounded(a)){ // already past the last report: go on from where it is drawn (in the air, steer() makes up the difference)
     const[at,w0]=poseOf(p,now),w=grounded(L.a)?w0:p.way??w0,spot=p.marker?.getLatLng(),here=spot?[spot.lat,spot.lng]:at,was=carried(L.a,(now-L.t)/1000)-carried(L.a,(now-L.t)/1000-.5);
     // it has slowed more than expected and hasn't come this far yet: wait for it
-    if(onward(L.real,ll,way)>0&&onward(here,ll,way)<0)B.ll=here;
+    if(onward(L.real,ll,way)>0&&onward(here,ll,way)<0){
+      if((a.gs||0)*KT>20&&gap<15)return false; // still rolling fast: let it go on slowing, rather than stop dead on the runway
+      B.ll=here;
+    }
     p.log[p.log.length-1]={...L,t:now,ll:here,way:w,a:{...L.a,gs:was/.5/KT}};p.off=[0,0];
     B.t=Math.max(t,now+1000+metres(here,B.ll)/Math.max(5,fast)*800);
   }else if(grounded(a))B.t=Math.max(t,L.t+1000+far/Math.max(5,fast)*800); // still catching up: no dash to make up the time
@@ -4200,7 +4203,8 @@ function fly(p,dt){
   }
   if(current(p)){dress(p);if(p.marker.isPopupOpen())p.marker.getPopup().update()}
   const[to,way]=poseOf(p);
-  if(grounded(p.a)){p.at=to;move(p,to,dt,0,0);turnPlane(p,way,dt)}else steer(p,to,way,dt);
+  if(grounded(p.a)||grounded(p.log.at(-1).a)){p.at=to; // on the ground, or on the curve that leads there
+    move(p,to,dt,0,0);turnPlane(p,way,dt)}else steer(p,to,way,dt);
   trace(p);
 }
 let stepped=0;
