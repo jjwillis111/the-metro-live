@@ -1,11 +1,11 @@
-# The walking network the trip planner routes on (walk/*.json) and where each station's doors are (data/entrances.json).
+# The walking network the trip planner routes on (walk/*.json).
 # Paths, pavements, steps and streets come from Overture transportation/segment (release 2026-12-16.0; OpenStreetMap
-# data), within 3 km of a station. Doors come from DC GIS "Metro Station Entrances (Regional)".
+# data), within 3 km of a station.
 #   pip install pyarrow shapely && python3 tools/walk.py get && python3 tools/walk.py
 import sys,os,json,math,collections,glob,urllib.request,shutil
 import pyarrow.parquet as pq,shapely
 from shapely.geometry import LineString
-SEG='/tmp/walk/seg.parquet';ENT='/tmp/walk/ent.json'
+SEG='/tmp/walk/seg.parquet'
 W,S,E,N=-77.55,38.70,-76.72,39.15
 def get():
     import pyarrow.dataset as ds,pyarrow.compute as pc,pyarrow.fs as fs
@@ -14,21 +14,12 @@ def get():
     f=(pc.field('bbox','xmin')<E)&(pc.field('bbox','xmax')>W)&(pc.field('bbox','ymin')<N)&(pc.field('bbox','ymax')>S)&(pc.field('subtype')=='road')
     d=ds.dataset('overturemaps-us-west-2/release/2026-12-16.0/theme=transportation/type=segment/',filesystem=s3,format='parquet')
     pq.write_table(d.to_table(columns=['geometry','class','subclass','access_restrictions','connectors'],filter=f),SEG)
-    urllib.request.urlretrieve('https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Transportation_Rail_Bus_WebMercator/MapServer/111/query?where=1%3D1&outFields=NAME&outSR=4326&f=geojson',ENT)
 if sys.argv[1:]==['get']:get();sys.exit()
 Q=1e-5;DS,DW=.01,.013
 KY=111000;KX=86640
 stations=json.load(open('data/geo.json'))['ST']
 P=[s['p'] for s in stations]
 def dist(a,b):return math.hypot((a[1]-b[1])*KX,(a[0]-b[0])*KY)
-# doors, by the nearest station
-doors=collections.defaultdict(list)
-for f in json.load(open(ENT))['features']:
-    lo,la=f['geometry']['coordinates'][:2]
-    d,i=min((dist((la,lo),p),i) for i,p in enumerate(P))
-    if d<600:doors[i].append([round(la,5),round(lo,5)])
-json.dump({stations[i]['n']:v for i,v in sorted(doors.items())},open('data/entrances.json','w'),separators=(',',':'))
-print('stations with doors',len(doors),'of',len(stations),'; without:',[s['n'] for i,s in enumerate(stations) if i not in doors])
 def enc(pts):
     o='';py=px=0
     for y,x in pts:

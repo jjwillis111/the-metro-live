@@ -23,7 +23,7 @@ To change the site, edit `src/`, then run `npm install` and `npm run build`.
 - Parks and city blocks: Open Data DC and MWCOG, by way of [benbalter/dc-maps](https://github.com/benbalter/dc-maps)
 - Streets, bridges, tunnels and water: [Overture Maps](https://overturemaps.org), from OpenStreetMap data (`tools/network.py`, `tools/water.py`)
 
-Walking routes are worked out in the browser over the paths in `walk/` (`tools/walk.py`: Overture, from OpenStreetMap data; station doors from DC GIS). Place names are searched in the browser too, from `places/` (`tools/places.py`: Overture places; `tools/known.py` for short names like SEC). Only a typed street address is sent out, to OpenStreetMap's Nominatim, when you press Find. Walks use 3 mph, plus 2 minutes from the station door to the platform and 1 to get out.
+Walking routes are worked out in the browser over the paths in `walk/` (`tools/walk.py`: Overture, from OpenStreetMap data; station doors from DC GIS). Place names are searched in the browser too, from `places/` (`tools/places.py`: Overture places; `tools/known.py` for short names like SEC). Only a typed street address is sent out, to OpenStreetMap's Nominatim, when you press Find. Walks use 3 mph. Train times are WMATA's live ones where listed, otherwise its timetable (`tools/timetable.py`, refreshed by `.github/workflows/timetable.yml`), which also gives each station's doors and the minutes from door to platform.
 
 Side streets (every map, close up) are not in the page: `streets/` holds them in squares that are fetched only when needed.
 - Map library: [Leaflet](https://leafletjs.com) 1.9.4, BSD 2-Clause

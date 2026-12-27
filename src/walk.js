@@ -3,7 +3,7 @@
 // is worked out here in the browser, so where you are is never sent to a routing service.
 const wkBase=new URL('walk/',location.protocol==='file:'?'https://jjwillis111.github.io/the-metro-live/':location.href);
 const wkGot=new Map(),wkAdj=new Map(),wkAt=new Map(),wkEdges=new Map(); // squares; node -> [edge]; node -> [lat,lng]; square -> [edge]
-const WK_PACE=80,WK_IN=2,WK_OUT=1; // metres a minute (3 mph); minutes from a station door to the platform, and back out
+const WK_PACE=80; // metres a minute (3 mph)
 const wkKey=p=>Math.round((p[0]-39)*1e5)*1e6+Math.round((p[1]+77)*1e5);
 function wkAdd(k,parts){
   const list=[];wkEdges.set(k,list);
@@ -52,19 +52,19 @@ function wkRoute(from,places){
   // off the path, to and from it, costs a little more than a straight line
   const part=(h,toB)=>(toB?h.e.len-h.from:h.from)*h.e.cost/(h.e.len||1);
   for(const h of starts){push(h.e.a,h.d*1.2+part(h),{h});push(h.e.b,h.d*1.2+part(h,true),{h})}
-  const goals=places.map(doors=>doors.flatMap(d=>wkSnap(d).map(h=>({h,door:d}))));
+  const goals=places.map(doors=>doors.flatMap(d=>wkSnap(d).map(h=>({h,door:d,extra:(d[2]||0)*WK_PACE})))); // a door deeper from the platform counts as farther
   const ends=new Set(goals.flat().flatMap(g=>[g.h.e.a,g.h.e.b]));
   while(heap.length&&ends.size){
     const[d,n]=pop();if(d>dist.get(n))continue;if(d>9000)break;ends.delete(n);
     for(const e of wkAdj.get(n)||[])push(e.a===n?e.b:e.a,d+e.cost,{e,n});
   }
   const lead=(h,end)=>end===h.e.b?[h.at,...h.e.pts.slice(h.n)]:[h.at,...h.e.pts.slice(0,h.n).reverse()]; // from the snapped spot to that end of its edge
-  const long=p=>p.reduce((s,q,i)=>i?s+metres(p[i-1],q):0,0),out=(path)=>({m:long(path),path});
+  const long=p=>p.reduce((s,q,i)=>i?s+metres(p[i-1],q):0,0),out=(path)=>({m:long(path),path,door:path.at(-1)});
   return places.map((doors,i)=>{
     let best=null;
     for(const g of goals[i]){
-      for(const[n,toB]of[[g.h.e.a,false],[g.h.e.b,true]]){const d=dist.get(n);if(d===undefined)continue;const m=d+part(g.h,toB)+g.h.d*1.2;if(!best||m<best.m)best={m,g,n}}
-      for(const s of starts)if(s.e===g.h.e){const m=(s.d+g.h.d)*1.2+Math.abs(s.from-g.h.from);if(!best||m<best.m)best={m,g,same:s}}
+      for(const[n,toB]of[[g.h.e.a,false],[g.h.e.b,true]]){const d=dist.get(n);if(d===undefined)continue;const m=d+part(g.h,toB)+g.h.d*1.2+g.extra;if(!best||m<best.m)best={m,g,n}}
+      for(const s of starts)if(s.e===g.h.e){const m=(s.d+g.h.d)*1.2+Math.abs(s.from-g.h.from)+g.extra;if(!best||m<best.m)best={m,g,same:s}}
     }
     if(!best)return null;
     if(best.same)return out([from,best.same.at,best.g.h.at,best.g.door]);
@@ -76,8 +76,7 @@ function wkRoute(from,places){
 // Walks from a point: to the nearer stations' doors, and to another point. Answers at once with what is known;
 // an estimate from the straight line stands in until the paths arrive, or where none are mapped.
 const wkDone=new Map();
-const wkGuess=(a,b)=>({min:Math.ceil(metres(a,b)*1.3/WK_PACE),path:[a,b],guess:true});
-const doorsOf=s=>GEO.DOORS[s.name]||[s.pos];
+const wkGuess=(a,b)=>({min:Math.ceil(metres(a,b)*1.3/WK_PACE),path:[a,b],door:b,guess:true});
 function walks(a,list){ // list: [{id, doors:[[lat,lng],…]}]
   const key=p=>p[0].toFixed(4)+','+p[1].toFixed(4),out={},ask=[];
   for(const t of list){
@@ -90,7 +89,7 @@ function walks(a,list){ // list: [{id, doors:[[lat,lng],…]}]
   if(ask.length){
     for(const x of ask)wkDone.set(x.k,null);
     wkLoad([a,...ask.flatMap(x=>x.t.doors)]).then(()=>{
-      wkRoute(a,ask.map(x=>x.t.doors)).forEach((r,i)=>{const x=ask[i],g=wkGuess(a,x.near);wkDone.set(x.k,r&&r.m<metres(a,x.near)*5+400?{min:Math.ceil(r.m/WK_PACE),path:r.path}:g)});
+      wkRoute(a,ask.map(x=>x.t.doors)).forEach((r,i)=>{const x=ask[i],g=wkGuess(a,x.near);wkDone.set(x.k,r&&r.m<metres(a,x.near)*5+400?{min:Math.ceil(r.m/WK_PACE),path:r.path,door:r.door}:g)});
       renderLeave();
     }).catch(()=>{for(const x of ask)wkDone.delete(x.k)}); // asked again at the next drawing
   }

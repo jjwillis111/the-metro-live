@@ -57,103 +57,111 @@ function findMe(){
 }
 
 // ── Getting there by Metro ──
-const HOP=(a,b)=>(b-a)/21.5/60+1.1,CHANGE=7; // minutes: a ride between stops (fitted to WMATA's timetable), and changing trains with the wait
-const LEGS=new Map(); // station -> the stations next to it, by line and direction
-for(const p of PATHS)p.stops.forEach((s,i)=>{for(const j of[i-1,i+1]){const n=p.stops[j];if(!n)continue;const list=LEGS.get(s.st)||LEGS.set(s.st,[]).get(s.st);
-  list.push({to:n.st,line:p.line,dir:j>i?1:0,min:HOP(Math.min(s.d,n.d),Math.max(s.d,n.d))})}});
-const rides=new Map();
-function ride(a){ // from station a: the quickest way to every other, keyed by the first train's line and direction
-  if(rides.has(a))return rides.get(a);
-  const out=new Map();
-  for(const first of LEGS.get(a)){
-    const key=first.line+first.dir,best=new Map(),todo=[{st:first.to,line:first.line,t:first.min,changes:0,off:first.to}];
-    while(todo.length){
-      todo.sort((x,y)=>y.t-x.t);const c=todo.pop(),id=c.st.name+c.line;if(best.has(id))continue;best.set(id,c);
-      for(const l of LEGS.get(c.st))if(l.to!==a)todo.push({st:l.to,line:l.line,t:c.t+l.min+(l.line===c.line?0:CHANGE),changes:c.changes+(l.line===c.line?0:1),off:!c.changes&&l.line===c.line?l.to:c.off}); // off: where to leave the first train
-    }
-    for(const c of best.values()){const m=out.get(c.st)||out.set(c.st,new Map()).get(c.st),o=m.get(key);if(!o||c.t<o.t)m.set(key,{line:first.line,dir:first.dir,t:c.t,changes:c.changes,off:c.off})}
-  }
-  rides.set(a,out);return out;
-}
+// Each station's street doors and the minutes from each to each platform come with the timetable.
+const median=a=>a.sort((x,y)=>x-y)[a.length>>1];
+const doorsOf=s=>{const list=s.codes.flatMap(c=>TT.doors[c]||[]);return list.length?list.map(([la,lo,name,mins])=>Object.assign([la,lo,median(Object.values(mins))],{mins,name})):[Object.assign([...s.pos,2],{mins:{},name:''})]};
 // the nearest stations on foot: the five closest as the crow flies, then ranked by the real walk to a door
 function closest(ll,n){
-  const near=stations.filter(s=>s.lines.some(l=>visible[l])).map(s=>({s,d:Math.min(...doorsOf(s).map(d=>metres(ll,d)))})).sort((a,b)=>a.d-b.d).slice(0,5);
-  const w=walks(ll,near.map(x=>({id:x.s.name,doors:doorsOf(x.s)})));
-  return near.map(x=>({s:x.s,...w[x.s.name]})).sort((a,b)=>a.min-b.min).slice(0,n);
+  const near=stations.filter(s=>s.lines.some(l=>visible[l])).map(s=>{const doors=doorsOf(s);return{s,doors,d:Math.min(...doors.map(d=>metres(ll,d)))}}).sort((a,b)=>a.d-b.d).slice(0,5);
+  const w=walks(ll,near.map(x=>({id:x.s.name,doors:x.doors})));
+  return near.map(x=>{const r=w[x.s.name],door=x.doors.reduce((a,b)=>metres(r.door,b)<metres(r.door,a)?b:a);return{...r,s:x.s,door}}).sort((a,b)=>a.min+a.door[2]-b.min-b.door[2]).slice(0,n);
 }
-// Does a train bound for dest get as far as the stop where you leave it? Some turn back early.
-const reaches=(line,dir,from,off,dest)=>{
-  const end=stations.find(s=>s.name===dest);if(!end)return true;
-  return PATHS.some(p=>{if(p.line!==line)return false;const a=stopOn(p,from),b=stopOn(p,off),c=stopOn(p,end);return a&&b&&c&&(c.d-b.d)*(dir?1:-1)>=0});
-};
-
-// Every way to get there: walk to a station, take a train, walk on. Times are minutes from now.
-function ways(from,place){
-  const out=[],ends=closest(place.ll,3);
-  for(const a of closest(from,3)){
-    const door=Math.max(0,a.min+trip.nudge),walk=door+WK_IN,table=ride(a.s),trains0=mode&&mode!=='down'?arrivals(a.s):[];
-    for(const b of ends){
-      if(a.s===b.s)continue;const opts=table.get(b.s);if(!opts)continue;
-      const fastest=Math.min(...[...opts.values()].map(o=>o.t));
-      for(const o of opts.values()){
-        if(o.t>fastest+8)continue;
-        const base={st:a.s,end:b.s,walk,line:o.line,dir:o.dir,ride:o.t,off:b.min+WK_OUT,changes:o.changes,door,doorOff:b.min,pathA:a.path,pathB:b.path,guess1:a.guess||b.guess};
-        const seen=trains0.filter(r=>r.line===o.line&&r.dir===o.dir&&reaches(o.line,o.dir,a.s,o.off,r.dest));
-        for(const r of seen)out.push({...base,train:r.min,leave:r.min-walk,arrive:r.min+o.t+base.off,dest:r.dest});
-        out.push({...base,train:null,leave:null,total:walk+5+o.t+base.off}); // a typical five minute wait
+const minsAt=(door,plat)=>door.mins[plat]??door[2];
+// Every way to get there: walk to a station, take a train (changing if need be), walk on.
+// Times are minutes since midnight. With a time to be there by, trains around that time are looked at.
+function ways(from,place,now,due){
+  const out=[],ends=closest(place.ll,3),starts=closest(from,3);
+  for(const a of starts){
+    const walk=Math.max(0,a.min+trip.nudge),least=now+walk+1,begin=due===null?least:Math.max(least,due-100);
+    const trains0=ttTrains(a.s,begin,due===null?least+45:Math.max(due,least+45)),seen={};
+    for(const tr of trains0){
+      const down=minsAt(a.door,tr.hop.trip.stops[tr.hop.i]),leave=tr.dep-walk-down;if(leave<now)continue;
+      const key=tr.hop.trip.line+tr.hop.trip.dest?.name;if(due===null&&(seen[key]=(seen[key]||0)+1)>3)continue;
+      const got=ttReach(tr);
+      for(const b of ends){
+        const x=b.s!==a.s&&got.get(b.s);if(!x)continue;
+        const up=minsAt(b.door,x.plat),walkOn=Math.max(0,b.min),end=x.t+up+walkOn;
+        out.push({st:a.s,end:b.s,walk,down,up,walkOn,leave,arrive:end,total:end-leave,legs:x.legs,pathA:a.path,pathB:b.path,doorA:a.door,doorB:b.door,guess1:a.guess||b.guess});
       }
     }
   }
   return out;
 }
-const clock=m=>new Date(Date.now()+m*60000).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/New_York'});
+const clock=m=>new Date(Date.now()+(m-ttNow())*60000).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/New_York'});
 function minutesUntil(hhmm){ // minutes from now to the next time the clock in Washington reads hh:mm
-  const p=new Intl.DateTimeFormat('en-US',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:'America/New_York'}).format(new Date()).split(':'),[h,m]=hhmm.split(':').map(Number);
-  let d=h*60+m-(+p[0]*60+ +p[1]);if(d<-30)d+=1440;return d;
+  const[h,m]=hhmm.split(':').map(Number);let d=h*60+m-ttNow();if(d<-30)d+=1440;return d;
 }
 function plan(from,place){
-  const on=walks(from,[{id:'@'+place.ll,doors:[place.ll]}])['@'+place.ll],foot=Math.max(0,on.min+trip.nudge),all=ways(from,place),typical=all.filter(w=>w.train===null).sort((a,b)=>a.total-b.total)[0];
-  const due=place.by?minutesUntil(place.by):null;
-  if(!typical||foot<=typical.total)return{foot,leave:due===null?null:due-foot,total:foot,pathA:on.path,guess1:on.guess};
-  const live=all.filter(w=>w.train!==null&&w.leave>=0);
-  if(due!==null){ // the latest train that still gets there in time
-    const ok=live.filter(w=>w.arrive<=due).sort((a,b)=>b.leave-a.leave)[0],paper=due-typical.total;
-    if(ok&&ok.leave>=paper-6)return{...ok,total:ok.arrive-ok.leave,due};
-    if(paper>0)return{...typical,leave:Math.floor(paper),total:typical.total,due,guess:true};
-    const next=live.sort((a,b)=>a.arrive-b.arrive)[0];
-    return next?{...next,total:next.arrive-next.leave,due,late:Math.ceil(next.arrive-due)}:{...typical,leave:0,due,late:Math.ceil(typical.total-due),guess:true};
+  const on=walks(from,[{id:'@'+place.ll,doors:[place.ll]}])['@'+place.ll],foot=Math.max(0,on.min+trip.nudge),now=ttNow(),due=place.by?now+minutesUntil(place.by):null;
+  const onFoot=extra=>({foot,walkOnly:true,leave:due===null?null:due-foot,total:foot,arrive:(due===null?now+foot:due),pathA:on.path,guess1:on.guess,late:due!==null&&now+foot>due?now+foot-due:0,...extra});
+  if(!TT){ttLoad();return onFoot({wait:true})}
+  const all=ways(from,place,now,due);
+  // soonest there, then the latest you can leave; a change has to save more than a minute to be worth it
+  const soonest=(a,b)=>a.arrive+a.legs.length-b.arrive-b.legs.length||b.leave-a.leave;
+  let best,late=0;
+  if(due===null)best=all.sort(soonest)[0];
+  else{
+    best=all.filter(w=>w.arrive<=due).sort((a,b)=>b.leave-a.leave||soonest(a,b))[0];
+    if(!best){best=all.sort(soonest)[0];if(best)late=best.arrive-due}
   }
-  let best=live.sort((a,b)=>a.arrive-b.arrive||b.leave-a.leave)[0];
-  if(best&&best.arrive>typical.total+4)best=null; // a quicker way has its train still out of sight
-  return best?{...best,total:best.arrive-best.leave,after:live.filter(w=>w.st===best.st&&w.line===best.line&&w.leave>best.leave).sort((a,b)=>a.leave-b.leave)[0]}:{...typical,total:typical.total,waiting:true};
+  if(!best||(due===null?now+foot<=best.arrive:foot<=best.total))return onFoot({noTrain:!best,train:best&&foot<=best.total+10?best:null}); // the train is still named when it is nearly as quick
+  const after=due===null?all.filter(w=>w.st===best.st&&w.end===best.end&&w.legs[0].dep>best.legs[0].dep&&w.arrive>best.arrive).sort((a,b)=>a.legs[0].dep-b.legs[0].dep)[0]:null;
+  return{...best,foot,late,after};
 }
 
 // each map draws this card its own way: crest and scrolls, bare lettering, or a roadside sign
 const CREST={pictorial:'<svg class="lv-crest" viewBox="0 0 150 52" aria-hidden="true"><g stroke="var(--ink)" stroke-width="1.3" stroke-linejoin="round"><path fill="#a8371f" d="M56 22L8 12L20 26L4 38L56 42ZM94 22L142 12L130 26L146 38L94 42Z"/><path fill="var(--cream)" d="M58 18L30 14L36 26L28 36L58 36ZM92 18L120 14L114 26L122 36L92 36Z"/><path fill="var(--cream)" d="M55 2H95V27Q95 43 75 50Q55 43 55 27Z"/><path fill="#a8371f" stroke="none" d="M56 19H94V25H56ZM56.500 31H93.500Q92 35 89 38H61Q58 35 56.500 31Z"/><path fill="#a8371f" stroke="none" d="M63 6l1.300 3h3.200l-2.600 2 1 3.200-2.900-1.900-2.900 1.900 1-3.200-2.600-2h3.200ZM75 6l1.300 3h3.200l-2.600 2 1 3.200-2.900-1.900-2.900 1.900 1-3.200-2.600-2h3.200ZM87 6l1.300 3h3.200l-2.600 2 1 3.200-2.900-1.900-2.900 1.900 1-3.200-2.600-2h3.200Z"/></g></svg>',
   survey:'<div class="lv-crest">Table of Departures</div>',
   fifties:'<svg class="lv-crest" viewBox="0 0 60 60" aria-hidden="true"><path fill="#f4bf3a" stroke="#262d35" stroke-width="1.300" stroke-linejoin="round" d="M30 1L32.7 23.6L42.7 17.3L36.4 27.3L59 30L36.4 32.7L42.7 42.7L32.7 36.4L30 59L27.3 36.4L17.3 42.7L23.6 32.7L1 30L23.6 27.3L17.3 17.3L27.3 23.6Z"/><circle cx="30" cy="30" r="4" fill="#fff6df" stroke="#262d35" stroke-width="1.100"/></svg>'}[LOOK]||'';
-$('leave').innerHTML=CREST+`<div class="lv-top"><span class="lv-name">When to Leave</span><button class="lv-edit"></button></div><div class="lv-out" aria-live="off"></div><div class="lv-form" hidden></div>`;
+$('leave').innerHTML=CREST+`<div class="lv-top"><span class="lv-name">When to Leave</span><span class="lv-acts"><button class="lv-min" hidden></button><button class="lv-edit"></button></span></div><div class="lv-out" aria-live="off"></div><div class="lv-form" hidden></div>`;
 const lvq=s=>$('leave').querySelector(s);
 let managing=false;
+lvq('.lv-min').onclick=()=>setMini(!trip.mini);
 lvq('.lv-edit').onclick=()=>{if(tripForm){tripForm=null;tripPick=null}else managing=!managing;renderForm();renderLeave()};
 
 const hhmm=t=>new Date('2000-01-01T'+t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+// whether a time is WMATA's live one or only the timetable's
+const ttTag=live=>live?'<i class="live">Live</i>':'<i class="sched">Scheduled</i>';
+const delayed=legs=>[...new Set(legs.map(l=>l.line))].filter(c=>incidents.some(i=>/delay/i.test(i.IncidentType+' '+i.Description)&&String(i.LinesAffected).split(/[;\s,]+/).includes(c)));
+// everything shrunk to two lines a place: when to leave, when you get there, and the next chance
+function mini(pl,i){
+  const r=plan(origin0(),pl),now=ttNow(),go=r.leave===null?null:r.leave-now,lead=r.legs?.[0];
+  const big=r.late?'Leave Now':go===null?`${r.foot} min Walk`:go<=0?'Leave Now':go<60?`Leave in ${go} min`:`Leave at ${clock(r.leave)}`;
+  const arrive=r.wait?'Getting train times…':`Arrive ${clock(r.arrive+(r.walkOnly?r.late:0))}${r.late?' (late)':''}`;
+  const next=r.after?`Next ${r.after.leave-now<60?`in ${r.after.leave-now} min`:clock(r.after.leave)}`:r.walkOnly&&!r.wait?'On foot':'';
+  return`<button class="pl mini" data-open="${i}"><span class="m1"><b>${esc(pl.name)}</b><em class="lv-go${go!==null&&go<=1?' now':go!==null&&go<=4?' soon':''}">${big}</em></span><span class="m2"><span>${arrive}</span>${next?`<span>${next}</span>`:''}${lead?ttTag(lead.live):''}${delayed(r.legs||[]).length?'<i class="warn">⚠</i>':''}</span></button>`;
+}
+// the change of size is eased
+function setMini(on){
+  const box=lvq('.lv-out'),was=box.offsetHeight;trip.mini=on;if(on){drawnTrip=false;managing=false}keepTrip();renderLeave();
+  box.animate([{height:was+'px',opacity:.35,overflow:'hidden'},{height:box.offsetHeight+'px',opacity:1,overflow:'hidden'}],{duration:320,easing:'cubic-bezier(.4,0,.2,1)'});
+}
 function card(pl,i){ // i is its place in the list, or 'q' for one that is only being looked up
-  const r=plan(origin0(),pl),open=openTrip===i,go=r.leave===null?null:Math.floor(r.leave);
-  const big=r.late?`Leave Now, ${r.late} min Late`:go===null?(!r.st?`${r.foot} min Walk`:`About ${Math.round(r.total)} min`):go<=0?'Leave Now':go<90?`Leave in ${go} min`:`Leave at ${clock(go)}`;
+  const r=plan(origin0(),pl),open=openTrip===i,now=ttNow(),go=r.leave===null?null:r.leave-now;
+  const big=r.late?`Leave Now, ${r.late} min Late`:go===null?`${r.foot} min Walk`:go<=0?'Leave Now':go<60?`Leave in ${go} min`:`Leave at ${clock(r.leave)}`;
   const state=go!==null&&go<=1?' now':go!==null&&go<=4?' soon':'';
-  const head=`<button class="pl-head" data-open="${i}" aria-expanded="${open}"><b>${esc(pl.name)}</b>${open?(pl.by?`<span>By ${hhmm(pl.by)}</span>`:''):`<em class="lv-go${state}">${big}</em>`}</button>`;
+  const lead=r.legs?.[0],sub=r.wait?'':lead?`${clock(lead.dep)} ${LINES[lead.line].name.split(' ')[0]} Line, ${esc(niceName(r.st.name))} ${ttTag(lead.live)}${delayed(r.legs).length?' <i class="warn">⚠ Delays</i>':''}`:r.leave===null?'':'Walk the whole way';
+  const head=`<button class="pl-head" data-open="${i}" aria-expanded="${open}"><b>${esc(pl.name)}</b>${open?(pl.by?`<span>By ${hhmm(pl.by)}</span>`:''):`<em class="lv-go${state}">${big}</em>${sub?`<small>${sub}</small>`:''}`}</button>`;
   if(!open)return`<div class="pl shut">${head}</div>`;
-  let how;
   const step=t=>`<span class="step">${t}</span>`; // one step of the trip to a line
-  if(!r.st)how=step(`Walk the whole way, ${r.foot} min`)+step(`Arrive ${clock((go&&go>0?go:0)+r.foot)}`);
-  else how=step(`Walk ${r.door} min to ${esc(niceName(r.st.name))}, ${WK_IN} to the platform`)+
-    step(`${dirBadge(r.line,r.dir)} ${r.train===null?'Train':`${clock(r.train).replace(/ ?[AP]M/,'')} train`}, ${Math.round(r.ride)} min${r.changes?`, ${r.changes} change${r.changes>1?'s':''}`:''}`)+
-    step(`Off at ${esc(niceName(r.end.name))}, walk ${r.doorOff} min`)+
-    step(`${Math.round(r.total)} min in all${go===null?'':`, arrive ${clock((go>0?go:0)+r.total)}`}`);
-  const note=(r.waiting?'Its train is not in sight yet, so this is the usual time.':r.guess?'That train is too far off to see, so this uses the usual wait.':r.after?`Next chance: leave in ${Math.floor(r.after.leave)} min.`:'')+(r.guess1?' Walk estimated from distance.':'');
+  let how;
+  if(r.wait)how=step(ttState==='down'?"Train times aren't loading. Trying again.":'Getting train times…')+step(`Walking takes ${r.foot} min`);
+  else if(r.walkOnly){const t=r.train,l=t?.legs[0];how=step(`${r.noTrain?'No train is running for this. ':''}Walk the whole way, ${r.foot} min`)+step(`Arrive ${clock(r.arrive+r.late)}`)+(t?step(`By train: leave ${clock(t.leave)} for the ${clock(l.dep)} ${LINES[l.line].name.split(' ')[0]} Line at ${esc(niceName(t.st.name))}, arrive ${clock(t.arrive)}`):'')}
+  else{
+    how=step(`${go>0?`Leave ${clock(r.leave)}, walk`:'Walk'} ${r.walk} min to ${esc(niceName(r.st.name))}, ${r.down} down to the train`);
+    r.legs.forEach((l,n)=>{
+      if(n)how+=step(`Change at ${esc(niceName(l.from.name))}, wait ${l.dep-r.legs[n-1].arr} min`);
+      how+=step(`${dirBadge(l.line,headingTo(l.line,l.from,l.dest)??0)} ${clock(l.dep)} to ${esc(niceName(l.dest.name))}, ${l.arr-l.dep} min ${ttTag(l.live)}`);
+    });
+    how+=step(`Off at ${esc(niceName(r.end.name))}, walk ${r.up+r.walkOn} min`)+`<span class="step pl-arrive">Arrive ${clock(r.arrive)} <small>${r.total} min</small></span>`;
+  }
+  const notes=[];
+  for(const code of delayed(r.legs||r.train?.legs||[]))notes.push(`<b class="warn">⚠ ${LINES[code].name} has a service alert, so times may slip.</b>`);
+    if(!r.walkOnly&&!r.wait&&r.foot<=r.total+10)notes.push(`Walking all the way takes ${r.foot} min.`);
+  if(r.guess1)notes.push('Walk estimated from distance.');
   const tools=i==='q'?`<div class="pl-tools"><button data-keep>Save</button><button data-clear>Clear</button></div>`:managing?`<div class="pl-tools"><button data-edit="${i}">Edit</button><button data-del="${i}">Remove</button></div>`:'';
-  return`<div class="pl">${head}<div class="lv-go${state}">${big}</div><p>${how}</p>${note?`<p class="pl-note">${note}</p>`:''}${tools}</div>`;
+  const next=r.after?`<div class="pl-next">Next chance: ${r.after.leave-now<60?`leave in ${r.after.leave-now} min`:`leave at ${clock(r.after.leave)}`}</div>`:'';
+  return`<div class="pl">${head}<div class="lv-go${state}">${big}</div><p>${how}</p>${next}${notes.length?`<p class="pl-note">${notes.join(' ')}</p>`:''}${tools}</div>`;
 }
 // ── The walks of the open trip, drawn on the map ──
 map.createPane('walk').style.zIndex=600;
@@ -167,6 +175,7 @@ function drawTrip(){
   const line=(p,cls,w)=>L.polyline(p,{renderer:walkInk,className:cls,weight:w,interactive:false,pane:'walk'}).addTo(walkLayer);
   for(const p of legs){line(p,'walk-edge',7);line(p,'walk-line',3.5)}
   const pin=(ll,cls,html,size,anchor)=>L.marker(ll,{icon:L.divIcon({className:cls,html,iconSize:size,iconAnchor:anchor}),interactive:false,keyboard:false,zIndexOffset:900}).addTo(walkLayer);
+  if(r.st)for(const[d,st]of[[r.doorA,r.st],[r.doorB,r.end]])L.marker(d,{icon:L.divIcon({className:'walk-door',html:`<b>${esc(niceName(st.name))} Entrance</b>`,iconSize:[0,0]}),interactive:false,keyboard:false,zIndexOffset:850}).addTo(walkLayer);
   pin(from,'walk-start','<i></i>',[14,14],[7,7]);
   pin(pl.ll,'walk-end','<svg viewBox="0 0 24 32" width="24" height="32"><path d="M12 31C5 21 2 17 2 11.500a10 10 0 0 1 20 0C22 17 19 21 12 31Z"/><circle cx="12" cy="11.500" r="3.800"/></svg>',[24,32],[12,31]);
 }
@@ -184,11 +193,14 @@ function renderLeave(){
   edit.textContent=tripForm?'Cancel':managing?'Done':'Edit';edit.hidden=!tripForm&&!trip.places.length;
   lvq('.lv-name').textContent=tripPick?'Tap the Map':!tripForm?'When to Leave':tripForm.start?'Start From':tripForm.quick?'Where To?':'Your Place';
   $('leave').classList.toggle('empty',none);
+  const small=!!trip.mini&&!tripForm&&!none,min=lvq('.lv-min');min.hidden=!!tripForm||none;min.textContent=small?'Show All':'Minimize';min.setAttribute('aria-expanded',!small);
+  $('leave').classList.toggle('minied',small);if(small)edit.hidden=true;
   if(tripForm){out.innerHTML='';drawTrip();return}
   if(openTrip===null||!openPlace())openTrip=quick?'q':0;
   if(none){out.innerHTML='<p>Look up anywhere, or save work and a few other places. This shows when to walk out the door.</p><div class="pl-tools"><button class="lv-add" data-quick>Where To?</button><button class="lv-add">Save a Place</button></div>';out.dataset.was='';drawTrip();return}
   const from=origin0();let html;
   if(!from)html=`<p>${gpsState==='denied'?'Location is turned off for this site.':'Finding where you are…'} You can also type where you start.</p><div class="pl-tools"><button data-start>Set Starting Point</button></div>`;
+  else if(small)html=(quick?mini(quick,'q'):'')+trip.places.map(mini).join('');
   else html=(quick?card(quick,'q'):'')+trip.places.map(card).join('')+
     `<div class="pl-foot"><button class="lv-from" data-start>From <u>${esc(startName())}</u></button>${managing?`<div class="pl-tools"><button data-nudge="-1">Walk −1</button><b>${trip.nudge>=0?'+':''}${trip.nudge} min</b><button data-nudge="1">Walk +1</button></div>`:''}<div class="pl-tools"><button data-quick>Where To?</button>${trip.places.length<4?'<button class="lv-add">Save a Place</button>':''}</div></div>`;
   if(out.dataset.was!==html||!out.innerHTML){out.innerHTML=html;out.dataset.was=html} // leave buttons alone while nothing changes
@@ -196,7 +208,7 @@ function renderLeave(){
 }
 lvq('.lv-out').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
-  if('open'in d){const i=d.open==='q'?'q':+d.open;if(openTrip===i&&drawnTrip){drawnTrip=false;renderLeave()}else showWalks(i);return}
+  if('open'in d){const i=d.open==='q'?'q':+d.open;if(trip.mini){openTrip=null;setMini(false);showWalks(i);return}if(openTrip===i&&drawnTrip){drawnTrip=false;renderLeave()}else showWalks(i);return}
   if('nudge'in d){trip.nudge=Math.max(-10,Math.min(15,trip.nudge+ +d.nudge));keepTrip()}
   else if('del'in d){trip.places.splice(+d.del,1);if(!trip.places.length)managing=false;openTrip=null;drawnTrip=false;keepTrip()}
   else if('clear'in d){quick=null;openTrip=null;drawnTrip=false}
@@ -205,7 +217,7 @@ lvq('.lv-out').onclick=e=>{
 };
 // ── Saying where: a name, a station, an address, or a tap on the map ──
 function setStart(ll,label){trip.from={ll,label};trip.useGps=false;keepTrip()}
-function lookUp(ll,label){quick={name:label,ll,label};findMe();tripForm=tripPick=null;renderForm();showWalks('q')}
+function lookUp(ll,label){trip.mini=false;keepTrip();quick={name:label,ll,label};findMe();tripForm=tripPick=null;renderForm();showWalks('q')}
 function renderForm(){
   const el=lvq('.lv-form'),f=tripForm;el.hidden=!f;if(!f){el.innerHTML='';return}
   const save=!f.start&&!f.quick;

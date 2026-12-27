@@ -701,6 +701,7 @@ $('sy').oninput=()=>{const y=+$('sy').value;timing={y,r:Math.min(timing.r,y-1)};
 $('sr').oninput=()=>{const r=+$('sr').value;timing={r,y:Math.max(timing.y,r+1)};retime()};
 function retime(){store.set('timing',timing);showTiming();refreshView()}
 
+/*SCHED*/
 /*WALK*/
 /*FIND*/
 /*LEAVE*/

@@ -1,0 +1,26 @@
+# Fetches WMATA's current rail timetable every day and leaves it on the "timetable" branch, where the trip
+# planner picks it up. Runs twice a day, so a new timetable is taken up within hours. If the download or its checks fail, the run fails and the last good copy stays.
+name: Rail timetable
+on:
+  schedule:
+    - cron: '23 8 * * *'
+    - cron: '23 20 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/timetable.py', '.github/workflows/timetable.yml']
+permissions:
+  contents: write
+concurrency: timetable
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir out && python3 tools/timetable.py out/timetable.json
+      - name: Save to the timetable branch
+        run: |
+          cd out && git init -q -b timetable && git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Rail timetable'
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" timetable
