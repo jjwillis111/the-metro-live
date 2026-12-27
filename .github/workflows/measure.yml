@@ -3,8 +3,6 @@
 name: Measure train times
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '0 11 4 1 *' # Monday January 4, 2027, 6 AM in Washington: the first ordinary rush hour after the track work
   push:
     branches: [main]
     paths: ['tools/measure.run']
