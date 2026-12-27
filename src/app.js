@@ -643,8 +643,8 @@ $('noticeBtn').onclick=()=>{wantSample=!wantSample;predictions=null;fails=0;if(!
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){poll();pollPredictions()}});
 
 // ── Panel ─────────────────────────────────────────────────────────
-// One panel with four parts. A computer shows Layers, Style and Go To together under Map, and Menu by itself; a phone
-// shows one at a time, picked from the bar along the bottom (page.html .tab and .bar decide which is seen).
+// One panel with four parts, one shown at a time. A phone picks from the bar along the bottom. A computer has the layers,
+// Style and Go To as buttons down the right side (see dock, at the end) and Menu in the top bar.
 const onPhone=()=>matchMedia('(max-width:600px)').matches,panelIsOpen=()=>!$('panel').classList.contains('hidden'),panelView=()=>panelIsOpen()&&$('panel').dataset.view;
 function openPanel(view){
   const p=$('panel'),was=panelIsOpen()&&onPhone()&&view?p.offsetHeight:0;
@@ -656,11 +656,10 @@ function openPanel(view){
 }
 function showView(){
   const v=panelView();
-  for(const[b,on]of[[$('panelBtn'),v==='menu'],[$('mapsBtn'),v&&v!=='menu']]){b.classList.toggle('active',!!on);b.setAttribute('aria-expanded',!!on)}
+  for(const b of [$('panelBtn'),...document.querySelectorAll('.side-only')]){const on=v===(b.dataset.view||'menu');b.classList.toggle('active',on);b.setAttribute('aria-expanded',on)}
   for(const b of $('bar').children){const on=b.dataset.view===(v||(document.body.classList.contains('finding')?'search':''));b.classList.toggle('active',on);b.setAttribute('aria-expanded',on)}
 }
 $('panelBtn').onclick=()=>openPanel(panelView()==='menu'?'':'menu');
-$('mapsBtn').onclick=()=>openPanel(panelIsOpen()&&panelView()!=='menu'?'':'layers');
 $('closeBtn').onclick=()=>openPanel('');
 function openAbout(on){$('about').hidden=!on;if(on){const s=document.querySelector('.about-scroll');s.scrollTop=0;s.focus({preventScroll:true})}else $('aboutBtn').focus({preventScroll:true})}
 $('aboutBtn').onclick=()=>openAbout(true);
@@ -749,7 +748,7 @@ function retime(){store.set('timing',timing);showTiming();refreshView()}
 const trainBtn=layerTile('Metro',()=>setTrains(!trainsOn));
 let trainSaid='';
 showTrains=n=>{
-  const h=`<svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path d="M6 15Q6 4 16 4T26 15V22Q26 25 23 25H9Q6 25 6 22Z" fill="${trainsOn?'currentColor':'none'}" stroke="currentColor" stroke-width="2.400" stroke-linejoin="round"/><path d="M10.500 12H21.500V17H10.500Z" fill="${trainsOn?'var(--btn)':'none'}" stroke="${trainsOn?'none':'currentColor'}" stroke-width="2"/><path d="M11 21H13M19 21H21" stroke="${trainsOn?'var(--btn)':'currentColor'}" stroke-width="2.600" stroke-linecap="round"/><path d="M11 26L7 30M21 26L25 30M10 28.500H22" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></svg>`+(trainsOn?`<span>${!mode?'…':mode==='down'&&!n?'No Data':n}<em> Train${n===1&&mode?'':'s'}</em></span>`:'');
+  const h=`<svg class="train-i" viewBox="0 .9 32 32" width="18" height="18" aria-hidden="true"><path d="M6 15Q6 4 16 4T26 15V22Q26 25 23 25H9Q6 25 6 22Z" fill="${trainsOn?'currentColor':'none'}" stroke="currentColor" stroke-width="2.400" stroke-linejoin="round"/><path d="M10.500 12H21.500V17H10.500Z" fill="${trainsOn?'var(--btn)':'none'}" stroke="${trainsOn?'none':'currentColor'}" stroke-width="2"/><path d="M11 21H13M19 21H21" stroke="${trainsOn?'var(--btn)':'currentColor'}" stroke-width="2.600" stroke-linecap="round"/><path d="M11 26L7 30M21 26L25 30M10 28.500H22" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></svg>`+(trainsOn?`<span>${!mode?'…':mode==='down'&&!n?'No Data':n}<em> Train${n===1&&mode?'':'s'}</em></span>`:'');
   if(h===trainSaid)return;trainSaid=h;trainBtn.face.innerHTML=h;
   trainBtn.title=trainBtn.ariaLabel=trainsOn?'Hide Metro Trains':'Show Metro Trains';trainBtn.setAttribute('aria-pressed',trainsOn);
 };
@@ -768,3 +767,29 @@ countLive();
 
 // ── Start ─────────────────────────────────────────────────────────
 showTiming();styleRoads();layAll();drawLines();trainStage();drawLabels();(function loop(now){tick(now||performance.now());requestAnimationFrame(loop)})();showStations();refreshView();poll();pollPredictions();
+
+// ── Down the right side, on a computer ───────────────────────────
+// The layer buttons, Style and Go To stand above the other map buttons; a phone has them back in its sheets, and Street
+// Closures with them. A short window gets a second column, and "When to Leave" steps aside only when the two would meet.
+{
+  const wide=matchMedia('(min-width:601px)'),side=L.DomUtil.create('div','side-tools');
+  const Side=L.Control.extend({options:{position:'bottomright'},onAdd(){L.DomEvent.disableClickPropagation(side);L.DomEvent.disableScrollPropagation(side);return side}});map.addControl(new Side());
+  const extra=['style','goto'].map(view=>{
+    const b=document.createElement('button'),name=view==='style'?'Map Style':'Go To';b.className='tile side-only';b.dataset.view=view;b.title=b.ariaLabel=name;b.setAttribute('aria-controls','panel');
+    b.innerHTML=`<span class="face">${document.querySelector(`#bar [data-view=${view}] svg`).outerHTML}</span>`;b.onclick=()=>openPanel(panelView()===view?'':view);return b});
+  const fit=()=>{
+    const root=document.documentElement.style;if(!wide.matches){root.removeProperty('--side');return}
+    const box=side.parentElement,m=map.getContainer().getBoundingClientRect(),low=box.getBoundingClientRect().bottom-side.getBoundingClientRect().bottom-parseFloat(getComputedStyle(side).marginBottom); // what the buttons under these take
+    root.setProperty('--rows',Math.max(1,Math.min(side.children.length,Math.floor((m.height-low-4)/40))));
+    const card=$('leave'),meet=!card.hidden&&card.offsetTop+card.offsetHeight+12>side.getBoundingClientRect().top;
+    root.setProperty('--side',meet?side.offsetWidth+4+'px':'0px');
+  };
+  const dock=()=>{
+    const tiles=[...$('tiles').children,...side.querySelectorAll('.tile:not(.side-only)')].sort((a,b)=>a.n-b.n),roads=$('sec-roads');
+    if(wide.matches){for(const b of tiles)(b.n===LAYERS.indexOf('Closures')?$('tiles'):side).append(b);side.append(...extra);$('menuRows').after(roads)}
+    else{$('tiles').append(...tiles);extra.forEach(b=>b.remove());document.querySelector('.t-layers').append(roads)}
+    if(panelIsOpen())openPanel('');showRoads();showView();fit();
+  };
+  wide.addEventListener('change',dock);dock();
+  const watch=new ResizeObserver(fit);for(const el of[$('leave'),side,map.getContainer()])watch.observe(el);
+}

@@ -1167,7 +1167,7 @@ html.paper{--walk:#8c2414;--walk-edge:#fbf3df;}html.paper.night{--walk:#ffd479;-
 /* weather: tiled sheets the graphics card slides; see src/weather.js */
 .wx{position:absolute;left:0;top:0;overflow:hidden;pointer-events:none;}
 .wx-set{position:absolute;inset:0;opacity:0;transition:opacity 1.2s;}
-.wx-sheet,.wx-veil,.wx-tilt{position:absolute;}.wx-veil,.wx-tilt{inset:0;}.wx-sheet{will-change:transform;}
+.wx-sheet,.wx-veil,.wx-hold{position:absolute;}.wx-veil{inset:0;}.wx-hold{left:0;top:0;transform-origin:0 0;}.wx-sheet{will-change:transform;}
 .wx-chip{position:fixed;z-index:890;left:var(--edge);top:calc(var(--hdr) + var(--edge));max-width:min(240px,calc(100vw - 150px - var(--edge)));padding:5px 10px;background:var(--surf);color:var(--txt);border:1px solid var(--bdr);border-radius:10px;font-family:var(--f-body);font-size:calc(12.5px*var(--fs));line-height:1.3;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .4s,visibility .4s,top .3s;}
 .wx-chip.on{opacity:1;visibility:visible;}.wx-chip b,.wx-chip small{display:block;}.wx-chip small{color:var(--mut);}
 body.finding .wx-chip,body.sheet-open .wx-chip{opacity:0;}
@@ -1221,14 +1221,15 @@ html .leaflet-popup-close-button{display:grid;place-items:center;top:4px;right:4
 
 /* ── The top bar's buttons ── */
 html header .hdr-btn{width:auto;min-width:36px;gap:6px;padding:0 10px;white-space:nowrap;}
-.hdr-btn .lbl{font-size:calc(13.5px*var(--fs));font-weight:700;}.hdr-btn .lbl i{font-style:inherit;}.hdr-btn svg{margin-left:-1.5px;}#mapsBtn svg{margin-left:-.5px;}
+.hdr-btn .lbl{font-size:calc(13.5px*var(--fs));font-weight:700;}.hdr-btn .lbl i{font-style:inherit;}.hdr-btn svg{margin-left:-1.5px;}
 .status-bar{min-width:0;overflow:hidden;}
 @media(max-width:760px){.hdr-btn .lbl i{display:none;}html header .hdr-btn{padding:0 8px;gap:5px;}}
 @media(max-width:600px){html .hdr-btn.wide-only{display:none;}}
 
 /* ── The panel: Layers, Style, Go To and Menu ── */
 .tab{display:none;}
-@media(min-width:601px){.panel[data-view=menu] .t-menu,.panel:not([data-view=menu]) .tab:not(.t-menu){display:block;}.pick b{font-size:calc(11px*var(--fs));}}
+.panel[data-view=layers] .t-layers,.panel[data-view=style] .t-style,.panel[data-view=goto] .t-goto,.panel[data-view=menu] .t-menu{display:block;}
+@media(min-width:601px){.pick b{font-size:calc(11px*var(--fs));}}
 .panel h2{font:700 calc(15px*var(--fs))/1.3 var(--f-body);color:var(--wh);margin:14px 0 8px;}
 .panel-shut{position:absolute;z-index:2;top:6px;right:6px;width:40px;height:40px;display:flex;align-items:center;justify-content:center;background:none;border:0;color:var(--mut);cursor:pointer;}
 .panel-drag{display:none;}
@@ -1255,6 +1256,20 @@ html.paper :is(.tile,.chip-btn){border-radius:3px;}html.fifties :is(.tile,.chip-
 .tile,.chip-btn,.bar button,.panel-shut{transition:background-color .2s,border-color .2s,color .2s;}
 @media(hover:hover){.tile:hover,.chip-btn:hover{border-color:var(--btn-b);}}
 
+/* ── A computer: layers, Style and Go To down the right side ── */
+.side-tools{display:grid;grid-auto-flow:column;grid-template-rows:repeat(var(--rows,9),34px);gap:6px;direction:rtl;justify-items:start;margin:0 10px 8px 0;}
+html.paper .side-tools{margin-right:22px;}
+.side-tools .tile{direction:ltr;flex-direction:row;justify-content:center;gap:0;min-width:34px;height:34px;min-height:34px;padding:0 7px;background:var(--surf);border-color:var(--bdr);border-radius:3px;font-size:calc(13px*var(--fs));white-space:nowrap;}
+.side-tools .tile:is([aria-pressed=true],.active){background:var(--btn);border-color:var(--btn-b);color:var(--accent);}
+.side-tools .tile svg{display:block;flex:none;width:18px;height:18px;}
+.side-tools .tile .lbl{display:none;}
+.side-tools .face{display:flex;align-items:center;gap:5px;}
+.side-tools .face span{position:static;font-size:inherit;overflow:visible;text-box:trim-both cap alphabetic;}
+.side-tools .face .train-i:not(:only-child){margin-left:-2.3px;}
+.side-tools .face em{display:inline;font-style:normal;white-space:pre;}
+@media(min-width:601px){.leave{translate:calc(0px - var(--side,0px)) 0;}}
+@media(max-width:600px){.desk-only{display:none!important;}}
+
 /* ── Phones: the four parts, and Search, on a bar along the bottom ── */
 .bar{display:none;}
 @media(max-width:600px){
@@ -1267,7 +1282,6 @@ html.paper .bar{border-top:2px solid var(--ink);}html.fifties .bar{border-top:3p
 .leaflet-right .find-btn,.lock-btn .lbl{display:none;}
 .panel{top:auto;left:0;width:auto;bottom:var(--bar);max-height:min(76dvh,calc(100dvh - var(--hdr) - var(--bar) - 8px));border-left:0;border-top:1px solid var(--bdr);border-radius:16px 16px 0 0;}
 .panel.hidden{transform:translateY(calc(100% + var(--bar)));}
-.panel[data-view=layers] .t-layers,.panel[data-view=style] .t-style,.panel[data-view=goto] .t-goto,.panel[data-view=menu] .t-menu{display:block;}
 .pick b{font-size:calc(12.5px*var(--fs));}.tiles .tile .lbl{font-size:calc(12px*var(--fs));}
 .panel-drag{display:block;flex:none;height:22px;touch-action:none;cursor:grab;}
 .panel-drag::before{content:'';display:block;width:36px;height:4px;margin:9px auto 0;border-radius:2px;background:var(--bdr);}
@@ -1298,7 +1312,6 @@ body.finding .leave{opacity:0;visibility:hidden;}
   <div class="logo"><svg class="logo-icon li-modern" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="13" fill="var(--lg)"/><path fill="var(--lb)" d="M30 6h4v6h-4zM17 27C17 16 24 11 32 11S47 16 47 27ZM12 30h40v17a8 8 0 0 1-8 8H20a8 8 0 0 1-8-8ZM19 55h7l-4 6h-7zM45 55h-7l4 6h7z"/><path fill="var(--lg)" d="M17.500 34h13v9h-13zM33.500 34h13v9h-13z"/><g fill="var(--lg)"><circle cx="21" cy="49" r="2.800"/><circle cx="43" cy="49" r="2.800"/></g></svg><svg class="logo-icon li-pictorial" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="#3c6491" stroke="#33241a" stroke-width="1.5"/><circle cx="32" cy="32" r="26.5" fill="#f6ecd2" stroke="#33241a" stroke-width="1.2"/><circle cx="32" cy="32" r="28.8" fill="none" stroke="#f6ecd2" stroke-width="1.4" stroke-dasharray="1 3.6"/><g transform="translate(32 33) scale(.78) translate(-32 -33)" stroke="#33241a" stroke-width="2" stroke-linejoin="round"><path fill="#f6ecd2" d="M29 6h6v7h-6z"/><path fill="#d9a441" d="M18 27C18 17 24 12.5 32 12.5S46 17 46 27Z"/><path fill="none" d="M26 14.5C23 18 22.5 22 22.5 27M38 14.5C41 18 41.500 22 41.500 27M32 13V27"/><path fill="#a8371f" d="M13 30h38v17a7 7 0 0 1-7 7H20a7 7 0 0 1-7-7Z"/><path fill="#f6ecd2" d="M18 34h11v8h-11zM35 34h11v8h-11z"/><path fill="#33241a" d="M10 27h44v4H10zM20 54l-5 7h6l4-7zM44 54l5 7h-6l-4-7z"/><g fill="#f2c14e"><circle cx="21" cy="48" r="3"/><circle cx="43" cy="48" r="3"/></g></g></svg><svg class="logo-icon li-survey" viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="var(--ink)" stroke-linejoin="round" stroke-linecap="round"><circle cx="32" cy="32" r="30.5" stroke-width="2"/><circle cx="32" cy="32" r="26.5" stroke-width=".9"/><circle cx="32" cy="32" r="28.5" stroke-width="1.6" stroke-dasharray=".1 4.400"/><g transform="translate(32 33) scale(.76) translate(-32 -33)" stroke-width="2.2"><path d="M32 4v4M29.500 12.500V8h5v4.500M18 27C18 17 24 12.5 32 12.5S46 17 46 27Z"/><path stroke-width="1.1" d="M36 15v11M38.5 16v10M41 18v8M43.5 21v5M24 26C24 19 27 15 30 13M32 14v12"/><path d="M10 29h44M13 30h38v17a7 7 0 0 1-7 7H20a7 7 0 0 1-7-7Z"/><path d="M18 34h11v8h-11zM35 34h11v8h-11z"/><path stroke-width="1.1" d="M36 45h11M36 48h10M36 51h8M20 36v6M23 36v6M37 36v6M40 36v6"/><circle cx="21" cy="48" r="2.6"/><path d="M22 54l-5 7M42 54l5 7M18 59h28"/></g></g></svg><svg class="logo-icon li-fifties" viewBox="0 0 64 64" aria-hidden="true"><path d="M6 9Q19 13 32 4Q45 13 58 9Q63 24 60 37Q55 54 32 63Q9 54 4 37Q1 24 6 9Z" fill="#23828a" stroke="#22303a" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.500 13Q20 15.500 32 8Q44 15.500 54.500 13Q58 25 56 36Q52 50 32 58.500Q12 50 8 36Q6 25 9.500 13Z" fill="none" stroke="#fff6df" stroke-width="1.3"/><g transform="translate(32 34) scale(.72) translate(-32 -33)" stroke="#22303a" stroke-width="2.2" stroke-linejoin="round"><path fill="#fff6df" d="M18 27C18 17 24 12.5 32 12.5S46 17 46 27Z"/><path fill="#e2513d" d="M11 40C11 31 19 30 32 30S53 31 53 40V47a7 7 0 0 1-7 7H18a7 7 0 0 1-7-7Z"/><path fill="#bfe3e0" d="M17 40c0-5 5-6 13.500-6v9H17zM47 40c0-5-5-6-13.500-6v9H47z"/><path fill="#f3d98b" d="M11 46h42v3H11z"/><g fill="#ffe58a"><circle cx="19" cy="51" r="2.600"/><circle cx="45" cy="51" r="2.600"/></g><path fill="#fff6df" d="M22 55l-4 6h6l3-6zM42 55l4 6h-6l-3-6z"/></g><path fill="#ffd34d" stroke="#22303a" stroke-width="1" d="M32 1.500l2.200 6 6 2.200-6 2.200-2.200 6-2.200-6-6-2.200 6-2.200z"/></svg><h1><span class="t">Capital</span> <span class="m">in Motion</span><small>Washington Metro, Live</small></h1></div>
   <div class="status-bar"><div class="pulse-dot off" id="dot"></div><span><span id="trainCount" class="train-count">…</span> <span class="word" id="countWord">trains</span></span></div>
   <button class="hdr-btn" id="leaveBtn" aria-label="Show or hide when to leave" title="When to leave"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7.500"/><path d="M10 5.500V10l3 2"/></svg><span class="lbl"><i>When to </i>Leave</span></button>
-  <button class="hdr-btn wide-only" id="mapsBtn" aria-label="Map: layers, style and places to go" aria-expanded="false" aria-controls="panel"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2l8 4.200-8 4.200-8-4.200zM2 10l8 4.200 8-4.200M2 13.800l8 4.200 8-4.200"/></svg><span class="lbl">Map</span></button>
   <button class="hdr-btn wide-only" id="panelBtn" aria-label="Menu" aria-expanded="false" aria-controls="panel"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg><span class="lbl">Menu</span></button>
 </header>
 
@@ -2229,8 +2242,8 @@ $('noticeBtn').onclick=()=>{wantSample=!wantSample;predictions=null;fails=0;if(!
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){poll();pollPredictions()}});
 
 // ── Panel ─────────────────────────────────────────────────────────
-// One panel with four parts. A computer shows Layers, Style and Go To together under Map, and Menu by itself; a phone
-// shows one at a time, picked from the bar along the bottom (page.html .tab and .bar decide which is seen).
+// One panel with four parts, one shown at a time. A phone picks from the bar along the bottom. A computer has the layers,
+// Style and Go To as buttons down the right side (see dock, at the end) and Menu in the top bar.
 const onPhone=()=>matchMedia('(max-width:600px)').matches,panelIsOpen=()=>!$('panel').classList.contains('hidden'),panelView=()=>panelIsOpen()&&$('panel').dataset.view;
 function openPanel(view){
   const p=$('panel'),was=panelIsOpen()&&onPhone()&&view?p.offsetHeight:0;
@@ -2242,11 +2255,10 @@ function openPanel(view){
 }
 function showView(){
   const v=panelView();
-  for(const[b,on]of[[$('panelBtn'),v==='menu'],[$('mapsBtn'),v&&v!=='menu']]){b.classList.toggle('active',!!on);b.setAttribute('aria-expanded',!!on)}
+  for(const b of [$('panelBtn'),...document.querySelectorAll('.side-only')]){const on=v===(b.dataset.view||'menu');b.classList.toggle('active',on);b.setAttribute('aria-expanded',on)}
   for(const b of $('bar').children){const on=b.dataset.view===(v||(document.body.classList.contains('finding')?'search':''));b.classList.toggle('active',on);b.setAttribute('aria-expanded',on)}
 }
 $('panelBtn').onclick=()=>openPanel(panelView()==='menu'?'':'menu');
-$('mapsBtn').onclick=()=>openPanel(panelIsOpen()&&panelView()!=='menu'?'':'layers');
 $('closeBtn').onclick=()=>openPanel('');
 function openAbout(on){$('about').hidden=!on;if(on){const s=document.querySelector('.about-scroll');s.scrollTop=0;s.focus({preventScroll:true})}else $('aboutBtn').focus({preventScroll:true})}
 $('aboutBtn').onclick=()=>openAbout(true);
@@ -5525,7 +5537,7 @@ if(RELAY)setBuses(busesOn);
 const trainBtn=layerTile('Metro',()=>setTrains(!trainsOn));
 let trainSaid='';
 showTrains=n=>{
-  const h=`<svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path d="M6 15Q6 4 16 4T26 15V22Q26 25 23 25H9Q6 25 6 22Z" fill="${trainsOn?'currentColor':'none'}" stroke="currentColor" stroke-width="2.400" stroke-linejoin="round"/><path d="M10.500 12H21.500V17H10.500Z" fill="${trainsOn?'var(--btn)':'none'}" stroke="${trainsOn?'none':'currentColor'}" stroke-width="2"/><path d="M11 21H13M19 21H21" stroke="${trainsOn?'var(--btn)':'currentColor'}" stroke-width="2.600" stroke-linecap="round"/><path d="M11 26L7 30M21 26L25 30M10 28.500H22" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></svg>`+(trainsOn?`<span>${!mode?'…':mode==='down'&&!n?'No Data':n}<em> Train${n===1&&mode?'':'s'}</em></span>`:'');
+  const h=`<svg class="train-i" viewBox="0 .9 32 32" width="18" height="18" aria-hidden="true"><path d="M6 15Q6 4 16 4T26 15V22Q26 25 23 25H9Q6 25 6 22Z" fill="${trainsOn?'currentColor':'none'}" stroke="currentColor" stroke-width="2.400" stroke-linejoin="round"/><path d="M10.500 12H21.500V17H10.500Z" fill="${trainsOn?'var(--btn)':'none'}" stroke="${trainsOn?'none':'currentColor'}" stroke-width="2"/><path d="M11 21H13M19 21H21" stroke="${trainsOn?'var(--btn)':'currentColor'}" stroke-width="2.600" stroke-linecap="round"/><path d="M11 26L7 30M21 26L25 30M10 28.500H22" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></svg>`+(trainsOn?`<span>${!mode?'…':mode==='down'&&!n?'No Data':n}<em> Train${n===1&&mode?'':'s'}</em></span>`:'');
   if(h===trainSaid)return;trainSaid=h;trainBtn.face.innerHTML=h;
   trainBtn.title=trainBtn.ariaLabel=trainsOn?'Hide Metro Trains':'Show Metro Trains';trainBtn.setAttribute('aria-pressed',trainsOn);
 };
@@ -6517,16 +6529,17 @@ const aheadSw=switchRow('roadRows','Upcoming Closures','Next Two Weeks, With Dat
   document.querySelectorAll('.ahead').forEach(e=>{e.classList.remove('in');e.classList.add('out')}); // fade before going
   setTimeout(()=>{aheadOn=store.get('closuresAhead',false);showRoads();drawLabels()},320);
 });
+const roadSw=switchRow('roadRows','Show Closed Streets','On the Map',roadsOn,()=>roadTile.click());roadSw.classList.add('desk-only');$('roadRows').prepend(roadSw); // the tile's job, in the Menu on a computer
 const roadList=document.createElement('div');$('roadRows').append(roadList);
 const roadChip=document.createElement('button');roadChip.className='alert-chip road-chip';roadChip.hidden=true;document.body.append(roadChip);
-roadChip.onclick=()=>{openPanel('layers');openSec('roads',true);setTimeout(()=>$('sec-roads').scrollIntoView({behavior:'smooth',block:'start'}),200)};
+roadChip.onclick=()=>{openPanel(onPhone()?'layers':'menu');openSec('roads',true);setTimeout(()=>$('sec-roads').scrollIntoView({behavior:'smooth',block:'start'}),200)};
 function pennAve(){ // closed for events more than any other street: its worst closure now, or its next one
   const p=closed.filter(c=>/^pennsylvania ave/i.test(c.street)),rank=c=>(c.src==='permit'?2:0)+(c.soft?1:0);
   const now=p.filter(live).sort((a,b)=>rank(a)-rank(b)||b.t1-a.t1);
   return{now,next:p.filter(c=>c.t0>Date.now()).sort((a,b)=>a.t0-b.t0)};
 }
 function showRoads(){
-  drawClosed();roadTile.setAttribute('aria-pressed',roadsOn);roadTile.title=roadTile.ariaLabel=roadsOn?'Hide Street Closures':'Show Street Closures';$('sec-roads').hidden=!roadsOn;aheadSw.setAttribute('aria-pressed',aheadOn&&roadsOn);
+  drawClosed();roadTile.setAttribute('aria-pressed',roadsOn);roadTile.title=roadTile.ariaLabel=roadsOn?'Hide Street Closures':'Show Street Closures';$('sec-roads').hidden=!roadsOn&&onPhone();roadSw.setAttribute('aria-pressed',roadsOn);aheadSw.setAttribute('aria-pressed',aheadOn&&roadsOn);
   const stale=Date.now()-closedAt>6*36e5,{now,next}=pennAve(),where=c=>stretch(c)+(c.quad==='NW'?'':' '+c.quad);
   const line=c=>`<div class="pa"><b>${esc(stateOfRoad(c))}</b><span>${esc(why(c))}</span><small>${esc(where(c))}</small></div>`;
   const penn=now.length?now.map(line).join(''):next.length?line(next[0]):stale?'<b>Can\'t Check Right Now</b>':'<b>No Closure Listed</b><small>For the Next Two Weeks</small>';
@@ -6729,9 +6742,39 @@ let wxOn=store.get('weather',false),wxTimer=0,wxBusy=false,wxNow=null,wxSig='',w
 map.createPane('weather').style.cssText+='z-index:370;pointer-events:none';
 const wxBox=map.getPane('weather').appendChild(document.createElement('div'));wxBox.className='wx';
 const wxSize=()=>{const s=map.getSize();wxBox.style.width=s.x+'px';wxBox.style.height=s.y+'px';wxHold()};
-const wxHold=()=>L.DomUtil.setPosition(wxBox,map.containerPointToLayerPoint([0,0])); // the sky stays put while the map moves under it
-map.on('move zoom viewreset moveend zoomend',()=>{if(wxOn||wxBox.firstChild)wxHold()});
-map.on('resize',()=>{wxSize();if(wxLayer)wxDraw(true)});
+const wxHold=()=>L.DomUtil.setPosition(wxBox,map.containerPointToLayerPoint([0,0])); // the box covers the screen; the sky inside it goes with the map
+
+// ── The sky goes with the map ──
+// A drag carries it along, and a zoom grows or shrinks it about the same spot. It changes by half as many steps as the
+// map does, and stops at a smallest and largest size: at the map's own rate a cloud would fill the screen or shrink to a speck.
+const wxScale=z=>Math.max(.6,Math.min(2.5,2**((z-13)/2)));
+const wxSky={x:0,y:0,s:1,shift:{x:0,y:0},sheets:[]};
+let wxView=null,wxHeld=null,wxHeldAt=0; // the last view seen, and the spot a finger or the wheel is zooming about
+const wxSpot=(x,y)=>{const r=map.getContainer().getBoundingClientRect();wxHeld=L.point(x-r.left,y-r.top);wxHeldAt=Date.now()};
+for(const type of['wheel','dblclick','touchstart','touchmove'])map.getContainer().addEventListener(type,e=>{
+  if(e.target.closest?.('.leaflet-control-container'))return void(wxHeld=null);
+  const t=e.touches;if(!t)wxSpot(e.clientX,e.clientY);else if(t.length>1)wxSpot((t[0].clientX+t[1].clientX)/2,(t[0].clientY+t[1].clientY)/2);else if(type==='touchstart')wxSpot(t[0].clientX,t[0].clientY);
+},{passive:true,capture:true});
+function wxPlaceSheet(h){ // the pattern repeats, so only the remainder of the sky's place matters, and a sheet never runs out
+  const W=h.W*wxSky.s,H=h.H*wxSky.s;
+  h.el.style.transform=`translate3d(${((wxSky.x%W)+W)%W}px,${((wxSky.y%H)+H)%H}px,0) scale(${wxSky.s})`;
+}
+function wxFollow(){
+  if(!wxView)return;
+  const size=map.getSize(),mid=size.divideBy(2),z=map.getZoom(),ds=map.getZoomScale(z,wxView.z),q=map.latLngToContainerPoint(wxView.c);
+  wxView={c:map.getCenter(),z};
+  if(Math.abs(q.x-mid.x)<.01&&Math.abs(q.y-mid.y)<.01&&ds===1)return;
+  // the spot under the fingers or the pointer (the middle, for buttons and automatic zooms), and where the map took it
+  const a=wxHeld&&Date.now()-wxHeldAt<900?wxHeld:mid,to=ds===1?a.add(q.subtract(mid)):q.add(a.subtract(mid).multiplyBy(ds));
+  const s=wxScale(z),k=s/wxSky.s;
+  wxSky.x=to.x-k*(a.x-wxSky.x);wxSky.y=to.y-k*(a.y-wxSky.y);wxSky.s=s;
+  wxSky.shift.x+=to.x-a.x;wxSky.shift.y+=to.y-a.y;
+  if(wxHeld&&a===wxHeld)wxHeld=to;
+  wxSky.sheets.forEach(wxPlaceSheet);
+}
+const wxLookAt=()=>{wxView={c:map.getCenter(),z:map.getZoom()};wxSky.s=wxScale(map.getZoom())};
+map.on('move zoom viewreset moveend zoomend',()=>{if(wxOn||wxBox.firstChild){wxHold();wxFollow()}});
+map.on('resize',()=>{wxLookAt();wxSize();if(wxLayer)wxDraw(true)});
 
 // ── Reading the report ──
 const WX_COVER={CLR:0,SKC:0,FEW:.25,SCT:.5,BKN:.75,OVC:1,VV:1};
@@ -6772,9 +6815,14 @@ const wxLook=LOOK==='modern'?{
     cloud:pick('#8fa6cc','#7d746c'),edge:null,cloudA:pick(.17,.2),rain:pick('#a9d4f2','#9fc3da'),snow:'#fff',flake:'dot',fog:pick('#9db0cc','#8d847c'),haze:'#a58a5e'}
   :{cloud:pick(LOOK==='fifties'?'#fff':C.cream,'#3a3026'),edge:pick(C.ink,C.ink),cloudA:LOOK==='fifties'?pick(.62,.4):pick(.42,.34),
     rain:pick(LOOK==='fifties'?'#1f737c':LOOK==='survey'?C.ink:'#2f5478',LOOK==='fifties'?'#7fd0d0':'#c9ae86'),snow:pick('#fff','#f4ead8'),flake:LOOK==='fifties'?'star':'ring',fog:pick('#fffaf0','#8a7a62'),haze:pick('#8a6a3a','#6a5230')};
-function wxTile(W,H,paint){
-  const d=Math.min(devicePixelRatio||1,2),c=document.createElement('canvas');c.width=W*d;c.height=H*d;const g=c.getContext('2d');g.scale(d,d);
-  paint(g);return c.toDataURL();
+const WX_DPR=Math.min(devicePixelRatio||1,2),WX_FINE=Math.min(WX_DPR*2,3.5); // tiles are drawn finer than the screen, for zooming in
+const wxTiles=new Map();
+function wxTile(key,W,H,paint){
+  if(!wxTiles.has(key))wxTiles.set(key,new Promise(done=>{
+    const c=document.createElement('canvas');c.width=Math.round(W*WX_FINE);c.height=Math.round(H*WX_FINE);const g=c.getContext('2d');g.scale(WX_FINE,WX_FINE);
+    paint(g);c.toBlob(b=>done(URL.createObjectURL(b)));
+  }));
+  return wxTiles.get(key);
 }
 const wxDice=seed=>()=>(seed=(seed*16807)%2147483647)/2147483647; // the same sky each time, not a new one at every report
 const wrap=(W,H,x,y,r,draw)=>{for(const dx of[-W,0,W])for(const dy of[-H,0,H])if(x+dx>-r&&x+dx<W+r&&y+dy>-r&&y+dy<H+r)draw(x+dx,y+dy)}; // tiles meet without a seam
@@ -6789,7 +6837,7 @@ function wxPuff(g,x,y,r,seed){
     p.bezierCurveTo(a*r,-h*r,(a+.54)*r,-h*r,(a+.6)*r,(i===5?.24:-.12-R()*.2)*r);
   }
   p.bezierCurveTo(r,.44*r,-r,.51*r,-1.8*r,.24*r);p.closePath();
-  if(!paper)g.filter='blur(6px)';
+  if(!paper)g.filter=`blur(${6*WX_FINE/WX_DPR}px)`;
   const wash=g.createLinearGradient(0,-r,0,.5*r);
   wash.addColorStop(0,pick('#fffdf4','#bbcce6'));wash.addColorStop(.65,wxLook.cloud);
   wash.addColorStop(1,pick('#58697d','#31394b'));
@@ -6810,21 +6858,21 @@ function wxPuff(g,x,y,r,seed){
   g.restore();
 }
 const WX_W=640,WX_H=520;
-const wxClouds=(n,seed)=>wxTile(WX_W,WX_H,g=>{
+const wxClouds=(n,seed)=>wxTile(`cloud ${n} ${seed}`,WX_W,WX_H,g=>{
   const R=wxDice(seed),cols=Math.ceil(Math.sqrt(n*1.3)),rows=Math.ceil(n/cols);
   for(let i=0;i<n;i++){
     const x=(i%cols+.2+R()*.6)*WX_W/cols,y=(Math.floor(i/cols)+.2+R()*.6)*WX_H/rows,r=29+R()*35;
     wrap(WX_W,WX_H,x,y,r*2+30,(u,v)=>wxPuff(g,u,v,r,seed+i*6791));
   }
 });
-const wxWisps=n=>wxTile(WX_W,WX_H,g=>{ // cirrus: a few combed strokes
+const wxWisps=n=>wxTile(`wisp ${n}`,WX_W,WX_H,g=>{ // cirrus: a few combed strokes
   const R=wxDice(104729);g.lineCap='round';g.strokeStyle=wxLook.edge||wxLook.cloud;
   for(let i=0;i<n;i++){
     const x=R()*WX_W,y=R()*WX_H,l=90+R()*90;
     wrap(WX_W,WX_H,x,y,l*1.3,(u,v)=>{for(let k=0;k<3;k++){g.lineWidth=(wxLook.edge?1.3:3.5)-k*(wxLook.edge?.2:.8);g.beginPath();g.moveTo(u-l/2+k*22,v+k*9);g.quadraticCurveTo(u+k*14,v+k*9-8,u+l/2+k*16,v+k*7-22);g.stroke()}});
   }
 });
-const wxFog=()=>wxTile(WX_W,WX_H,g=>{
+const wxFog=()=>wxTile('fog',WX_W,WX_H,g=>{
   const R=wxDice(31);
   for(let i=0;i<9;i++){
     const x=R()*WX_W,y=(i+.3+R()*.4)*WX_H/9,rx=140+R()*130,ry=18+R()*26;
@@ -6859,18 +6907,21 @@ function wxFall(set,w,wind){
     if(!set.isConnected)return;
     const dt=last?Math.min(.05,(now-last)/1000):0;last=now;t+=dt;
     g.clearRect(0,0,W,H);
+    // carried along with the map, and nearer or farther with the zoom
+    const size=Math.max(.7,Math.min(1.7,wxSky.s)),mx=wxSky.shift.x,my=wxSky.shift.y;wxSky.shift.x=wxSky.shift.y=0;
+    const around=(v,n)=>((v+40)%n+n)%n-40;
     const breeze=wind*(1+.23*Math.sin(t*1.27)+.12*Math.sin(t*2.3));
     for(const p of particles){
       const {kind,z,phase,v}=p,snow=kind==='snow',fine=kind==='mist';
       const flutter=Math.sin(t*(.9+z)+phase);
       const vx=snow?breeze*z*3+flutter*17:breeze*z*(fine?8:15);
-      p.x=(p.x+vx*dt+W+120)%(W+80)-40;
-      p.y=(p.y+v*dt*(snow?1+.17*flutter:1)+H+120)%(H+80)-40;
+      p.x=around(p.x+vx*size*dt+mx,W+80);
+      p.y=around(p.y+v*size*dt*(snow?1+.17*flutter:1)+my,H+80);
       const {x,y}=p;
       g.globalAlpha=(.33+.62*z)*(snow?1:wxLook.edge?.78:.66);
       g.beginPath();
       if(snow||kind==='ice'){
-        const r=z*(snow?2.8:1.7);
+        const r=z*size*(snow?2.8:1.7);
         if(snow&&wxLook.flake==='star'&&z>.68){
           for(let i=0;i<3;i++){
             const a=i*Math.PI/3+phase+flutter*.55,u=Math.cos(a)*r*1.55,b=Math.sin(a)*r*1.55;
@@ -6885,9 +6936,9 @@ function wxFall(set,w,wind){
           if(wxLook.edge||!NIGHT){g.lineWidth=.8;g.strokeStyle=wxLook.edge||'#54708b99';g.stroke()}
         }
       }else{
-        const exposure=fine?.018:.017+.003*w.rain;
+        const exposure=(fine?.018:.017+.003*w.rain)*size;
         g.moveTo(x-vx*exposure,y-v*exposure);g.lineTo(x,y);
-        g.strokeStyle=wxLook.rain;g.lineWidth=(fine?1:LOOK==='survey'?1.2:LOOK==='fifties'?2.1:1.55)*z;g.stroke();
+        g.strokeStyle=wxLook.rain;g.lineWidth=(fine?1:LOOK==='survey'?1.2:LOOK==='fifties'?2.1:1.55)*z*size;g.stroke();
       }
     }
     if(!still)requestAnimationFrame(frame);
@@ -6895,14 +6946,15 @@ function wxFall(set,w,wind){
   frame(performance.now());
 }
 // ── Hanging the sheets ──
-function wxSheet(set,url,W,H,alpha,dx,dy,speed,tilt){ // a tiled sheet that slides by exactly one tile, so it never visibly restarts
-  const s=map.getSize(),el=document.createElement('div');el.className='wx-sheet';
-  const d=tilt?Math.ceil(Math.hypot(s.x,s.y)):0,w=d||s.x,h=d||s.y;
-  el.style.cssText=`left:${(s.x-w)/2-(dx>0?W:0)}px;top:${(s.y-h)/2-(dy>0?H:0)}px;width:${w+(dx?W:0)}px;height:${h+(dy?H:0)}px;opacity:${alpha};background-image:url(${url});background-size:${W}px ${H}px`;
-  let box=el;
-  if(tilt){box=document.createElement('div');box.className='wx-tilt';box.style.transform=`rotate(${-tilt}deg)`;box.append(el)}
-  set.append(box);
+function wxSheet(set,tile,W,H,alpha,dx,dy,speed){ // a tiled sheet that slides by exactly one tile, so it never visibly restarts
+  const s=map.getSize(),min=wxScale(0),hold=document.createElement('div'),el=document.createElement('div');
+  hold.className='wx-hold';el.className='wx-sheet';
+  const w=Math.ceil(s.x/min),h=Math.ceil(s.y/min); // enough to cover the screen with the sky at its smallest
+  el.style.cssText=`left:${-W-(dx>0?W:0)}px;top:${-H-(dy>0?H:0)}px;width:${w+W+(dx?W:0)}px;height:${h+H+(dy?H:0)}px;opacity:${alpha};background-size:${W}px ${H}px`;
+  hold.append(el);set.append(hold);
+  const sheet={el:hold,W,H};wxSky.sheets.push(sheet);wxPlaceSheet(sheet);
   if(!still&&(dx||dy))el.animate({transform:['translate3d(0,0,0)',`translate3d(${dx*W}px,${dy*H}px,0)`]},{duration:Math.hypot(dx*W,dy*H)/speed*1000,iterations:Infinity});
+  return tile.then(url=>{el.style.backgroundImage=`url(${url})`});
 }
 function wxDraw(force){
   const w=wxOn?wxNow:null;
@@ -6913,22 +6965,23 @@ function wxDraw(force){
   if(sig===wxSig&&!force)return;wxSig=sig;
   const old=wxLayer;wxLayer=null;
   if(old){old.style.opacity=0;setTimeout(()=>old.remove(),still?0:1300)}
-  if(!w)return;
-  wxSize();
+  if(!w){wxView=null;wxSky.sheets=[];return}
+  wxLookAt();wxSky.sheets=[];wxSize();
+  const hung=[];
   const set=wxLayer=document.createElement('div');set.className='wx-set';
   const cx=Math.sign(dx)||(dy?0:1),cy=Math.sign(dy),sail=8+Math.min(w.mph,30); // px a second
   if(w.low){
     const alpha=wxLook.cloudA*(.7+.3*w.low);
-    wxSheet(set,wxClouds(Math.ceil(w.low*5),7919),WX_W,WX_H,alpha*.72,cx,cy,sail*.56);
-    wxSheet(set,wxClouds(Math.ceil(w.low*4),48247),811,659,alpha,cx,cy,sail);
+    hung.push(wxSheet(set,wxClouds(Math.ceil(w.low*5),7919),WX_W,WX_H,alpha*.72,cx,cy,sail*.56));
+    hung.push(wxSheet(set,wxClouds(Math.ceil(w.low*4),48247),811,659,alpha,cx,cy,sail));
   }
   if(w.low>=.75){const v=document.createElement('div');v.className='wx-veil';v.style.cssText=`background:${pick('#46505f','#8f8a84')};opacity:${(w.low-.5)*(LOOK==='modern'?.16:.22)}`;set.append(v)} // an overcast day is dimmer
-  if(w.high>=.5&&w.low<.75)wxSheet(set,wxWisps(Math.round(w.high*8)),WX_W,WX_H,wxLook.edge?.34:.2,cx,cy,sail*.6);
+  if(w.high>=.5&&w.low<.75)hung.push(wxSheet(set,wxWisps(Math.round(w.high*8)),WX_W,WX_H,wxLook.edge?.34:.2,cx,cy,sail*.6));
   if(w.haze){const v=document.createElement('div');v.className='wx-veil';v.style.cssText=`background:${wxLook.haze};opacity:.13`;set.append(v)}
-  if(w.fog){const url=wxFog();wxSheet(set,url,WX_W,WX_H,w.fog>1?.55:.28,cx||1,0,7);if(w.fog>1){const v=document.createElement('div');v.className='wx-veil';v.style.cssText=`background:${wxLook.fog};opacity:.14`;set.append(v)}}
+  if(w.fog){hung.push(wxSheet(set,wxFog(),WX_W,WX_H,w.fog>1?.55:.28,cx||1,0,7));if(w.fog>1){const v=document.createElement('div');v.className='wx-veil';v.style.cssText=`background:${wxLook.fog};opacity:.14`;set.append(v)}}
   wxBox.append(set);
   if(w.rain||w.drizzle||w.snow||w.ice)wxFall(set,w,wind);
-  set.offsetWidth;set.style.opacity=1;
+  Promise.all(hung).then(()=>{set.offsetWidth;if(wxLayer===set)set.style.opacity=1});
 }
 
 // ── The switch, the button and the line that says how old the reading is ──
@@ -6977,6 +7030,32 @@ setWeather(wxOn);
 
 // ── Start ─────────────────────────────────────────────────────────
 showTiming();styleRoads();layAll();drawLines();trainStage();drawLabels();(function loop(now){tick(now||performance.now());requestAnimationFrame(loop)})();showStations();refreshView();poll();pollPredictions();
+
+// ── Down the right side, on a computer ───────────────────────────
+// The layer buttons, Style and Go To stand above the other map buttons; a phone has them back in its sheets, and Street
+// Closures with them. A short window gets a second column, and "When to Leave" steps aside only when the two would meet.
+{
+  const wide=matchMedia('(min-width:601px)'),side=L.DomUtil.create('div','side-tools');
+  const Side=L.Control.extend({options:{position:'bottomright'},onAdd(){L.DomEvent.disableClickPropagation(side);L.DomEvent.disableScrollPropagation(side);return side}});map.addControl(new Side());
+  const extra=['style','goto'].map(view=>{
+    const b=document.createElement('button'),name=view==='style'?'Map Style':'Go To';b.className='tile side-only';b.dataset.view=view;b.title=b.ariaLabel=name;b.setAttribute('aria-controls','panel');
+    b.innerHTML=`<span class="face">${document.querySelector(`#bar [data-view=${view}] svg`).outerHTML}</span>`;b.onclick=()=>openPanel(panelView()===view?'':view);return b});
+  const fit=()=>{
+    const root=document.documentElement.style;if(!wide.matches){root.removeProperty('--side');return}
+    const box=side.parentElement,m=map.getContainer().getBoundingClientRect(),low=box.getBoundingClientRect().bottom-side.getBoundingClientRect().bottom-parseFloat(getComputedStyle(side).marginBottom); // what the buttons under these take
+    root.setProperty('--rows',Math.max(1,Math.min(side.children.length,Math.floor((m.height-low-4)/40))));
+    const card=$('leave'),meet=!card.hidden&&card.offsetTop+card.offsetHeight+12>side.getBoundingClientRect().top;
+    root.setProperty('--side',meet?side.offsetWidth+4+'px':'0px');
+  };
+  const dock=()=>{
+    const tiles=[...$('tiles').children,...side.querySelectorAll('.tile:not(.side-only)')].sort((a,b)=>a.n-b.n),roads=$('sec-roads');
+    if(wide.matches){for(const b of tiles)(b.n===LAYERS.indexOf('Closures')?$('tiles'):side).append(b);side.append(...extra);$('menuRows').after(roads)}
+    else{$('tiles').append(...tiles);extra.forEach(b=>b.remove());document.querySelector('.t-layers').append(roads)}
+    if(panelIsOpen())openPanel('');showRoads();showView();fit();
+  };
+  wide.addEventListener('change',dock);dock();
+  const watch=new ResizeObserver(fit);for(const el of[$('leave'),side,map.getContainer()])watch.observe(el);
+}
 </script>
 </body>
 </html>
