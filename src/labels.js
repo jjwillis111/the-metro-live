@@ -6,7 +6,7 @@ const AREAS=[['Georgetown',38.9052,-77.0628,12],['Dupont Circle',38.9128,-77.043
 const SIGHTS=[['White House','house',38.8977,-77.0365,12],['US Capitol','dome',38.8899,-77.0091,12],['Washington Monument','obelisk',38.8895,-77.0353,12],['Lincoln Memorial','temple',38.8893,-77.0502,12],['Jefferson Memorial','rotunda',38.8814,-77.0365,13],['National Zoo','panda',38.9296,-77.0498,12],['National Cathedral','church',38.9306,-77.0708,12],['Chinatown','gate',38.8999,-77.0218,12],['The Wharf','boat',38.8785,-77.0235,13],['Union Market','umarket',38.9086,-76.9972,14],['Nationals Park','baseball',38.8730,-77.0074,13],['Arlington Cemetery','grave',38.8783,-77.0687,12],['The Pentagon','pentagon',38.8719,-77.0563,12],['Kennedy Center','kennedy',38.8957,-77.0559,13],['National Arboretum','columns',38.9123,-76.9660,12],['Rock Creek Park','tree',38.9520,-77.0460,12],['Capital One Arena','basketball',38.8981,-77.0209,14],['Audi Field','soccer',38.8684,-77.0129,13],
  ['Air and Space Museum','rocket',38.8882,-77.0199,13],['Natural History Museum','natural',38.8913,-77.0261,14],['African American History Museum','african',38.8911,-77.0326,14],['National Gallery of Art','frame',38.8913,-77.0200,14],['American History Museum','american',38.8912,-77.0300,15],['Holocaust Museum','holocaust',38.8867,-77.0326,14],['Spy Museum','hat',38.8840,-77.0254,14],['MLK Memorial','mlk',38.8862,-77.0442,14],['WWII Memorial','wwii',38.8894,-77.0405,14],['Vietnam Veterans Memorial','wall',38.8911,-77.0477,14],['Library of Congress','library',38.8887,-77.0047,14],['Supreme Court','court',38.8906,-77.0044,14],['Botanic Garden','conservatory',38.8881,-77.0129,15],["Ford's Theatre",'fords',38.8967,-77.0257,15],['Convention Center','star',38.9049,-77.0230,14],['Georgetown University','healy',38.9073,-77.0727,13],['Howard University','founders',38.9223,-77.0193,14],['George Washington University','hippo',38.8995,-77.0468,14],['American University','flame',38.9380,-77.0872,13],['University of Maryland','testudo',38.9860,-76.9445,13],['Catholic University','cardinal',38.9360,-76.9985,14],['George Mason University','clock',38.8314,-77.3066,12],['Gallaudet University','chapelhall',38.9057,-76.9950,14],['Basilica','basilica',38.9333,-77.0007,14],['Iwo Jima Memorial','flag',38.8904,-77.0697,14],['Roosevelt Island','roosevelt',38.8965,-77.0640,14],['Hains Point','cycle',38.8580,-77.0228,13],['Frederick Douglass House','home',38.8633,-76.9852,14],['Kenilworth Aquatic Gardens','lily',38.9126,-76.9419,13],['Capital Wheel','wheel',38.7856,-77.0191,12],['Union Station','station',38.8973,-77.0064,12],['Smithsonian Castle','castle',38.8888,-77.0260,15],['Tidal Basin Blossoms','blossom',38.8862,-77.0395,14],['Northwest Stadium','football',38.9077,-76.8645,12],['Tysons Corner Center','bag',38.9175,-77.2225,13],['Wolf Trap','note',38.9378,-77.2650,12],['Udvar-Hazy Air Museum','plane',38.9109,-77.4441,11]];
 // ── Base map: parks, water and large streets, drawn from data in this file ──
-const labelsOn=Object.assign({stations:true,streets:true,areas:true,sights:true,letters:true,bars:true,large:false},store.get('labels',{}));
+const labelsOn=Object.assign({stations:true,streets:true,areas:true,sights:true,letters:true,bars:true,places:true,large:false},store.get('labels',{}));
 /*SIDES*/
 /*BASE*/
 
@@ -212,7 +212,7 @@ function* labelling(){
     return true;
   };
   yield;marginalia(lx,at,z,mark,test);yield;
-  placed={stations:0,sights:0,areas:0,streets:0,bars:0,rivers:0,missed:[]};
+  placed={places:0,stations:0,sights:0,areas:0,streets:0,bars:0,rivers:0,missed:[]};
   const inside=(x,y)=>x>0&&y>0&&x<W&&y<H;
   const stops=stations.filter(s=>s.lines.some(l=>visible[l])).map(s=>({s,p:at(...s.pos)})).filter(o=>inside(...o.p));
   stops.forEach(({p})=>{const q=z>=14?8:4;mark(p[0]-q,p[1]-q,p[0]+q,p[1]+q,2)});
@@ -290,6 +290,7 @@ function* labelling(){
     }
   }
   lx.letterSpacing='0px';
+  const poiNames=yield*closeUps({kinds:'hctjplse',g:lx,z,at,W,H,px,py,test,mark});
   // a closed street's event is named once, clear of the station names around it
   lx.font=T.sight.font(12*big$);
   for(const c of closures)if(c.name)beside(c.name,...c.p,c.size/2+3,12*big$,T.sight.color,26,T.ribbon);
@@ -326,6 +327,7 @@ function* labelling(){
       yield;
     }
   }
+  for(const[name,x,y,r,over]of poiNames){const fs=T.sight.size(z)*big$*.9;lx.font=T.sight.font(fs);underSign(lx,name,x,y,r,fs,T.sight.color,test,mark,over);yield}
   fitUnion();
   lc.width=spare.width;lc.height=spare.height;lc.style.width=W+'px';lc.style.height=H+'px';
   L.DomUtil.setPosition(lc,o);screenLx.drawImage(spare,0,0);lc.style.opacity=1;
@@ -340,7 +342,7 @@ map.on('moveend resize',e=>{if(!edgesReady||e.type==='moveend'&&nudged())return;
   due=requestAnimationFrame(()=>due=requestAnimationFrame(()=>{drawLabels();dc.style.opacity=1;due=requestAnimationFrame(trainStage)}))});
 // the canvas can't ask for a web font until its style sheet is in, so fetch them once the page has loaded, then redraw
 addEventListener('load',()=>Promise.allSettled([T.station.font(14,true),T.station.font(14,false),T.sight.font(13),T.area.font(14),T.water.at(16),T.street.font(12)].map(f=>document.fonts.load(f))).then(()=>drawLabels()));
-for(const[k,name]of[['stations','Stations'],['areas','Neighborhoods'],['sights','Attractions'],['streets','Streets'],['bars','Bar Districts'],['letters','Train Letters'],['large','Larger Text']]){
+for(const[k,name]of[['stations','Stations'],['areas','Neighborhoods'],['sights','Attractions'],['streets','Streets'],['bars','Bar Districts'],['places','Places'],['letters','Train Letters'],['large','Larger Text']]){
   const b=document.createElement('button');b.className='chip-btn';b.setAttribute('aria-pressed',labelsOn[k]);
   b.innerHTML=`<span class="lbl">${name}</span>`;
   b.onclick=()=>{labelsOn[k]=!labelsOn[k];b.setAttribute('aria-pressed',labelsOn[k]);store.set('labels',labelsOn);styleRoads();drawLabels()};

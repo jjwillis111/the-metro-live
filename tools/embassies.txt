@@ -1,0 +1,175 @@
+# Embassies in Washington: country | flag code | address. From https://en.wikipedia.org/wiki/List_of_diplomatic_missions_in_Washington,_D.C. (read 2026-12-21)
+Albania | al | 2100 S Street NW
+Algeria | dz | 2118 Kalorama Road NW
+Angola | ao | 2108 16th Street NW
+Antigua and Barbuda | ag | 3234 Prospect Street NW
+Argentina | ar | 1600 New Hampshire Avenue NW
+Armenia | am | 2225 R Street NW
+Australia | au | 1601 Massachusetts Avenue NW
+Austria | at | 3524 International Court NW
+Azerbaijan | az | 2741 34th Street NW
+Bahamas | bs | 2220 Massachusetts Avenue NW
+Bahrain | bh | 3502 International Drive NW
+Bangladesh | bd | 3510 International Drive NW
+Barbados | bb | 2144 Wyoming Avenue NW
+Belarus | by | 1619 New Hampshire Avenue NW
+Belgium | be | 1430 K Street NW
+Belize | bz | 2535 Massachusetts Avenue NW
+Benin | bj | 2124 Kalorama Road NW
+Bolivia | bo | 3014 Massachusetts Avenue NW
+Bosnia and Herzegovina | ba | 2109 E Street NW
+Botswana | bw | 1531 New Hampshire Avenue NW
+Brazil | br | 3006 Massachusetts Avenue NW
+Brunei | bn | 3520 International Court NW
+Bulgaria | bg | 1621 22nd Street NW
+Burkina Faso | bf | 2340 Massachusetts Avenue NW
+Burundi | bi | 2233 Wisconsin Avenue NW
+Cambodia | kh | 4530 16th Street NW
+Cameroon | cm | 2349 Massachusetts Avenue NW
+Canada | ca | 501 Pennsylvania Avenue NW
+Cape Verde | cv | 3415 Massachusetts Avenue NW
+Central African Republic | cf | 2704 Ontario Road NW
+Chad | td | 2401 Massachusetts Avenue NW
+Chile | cl | 1732 Massachusetts Avenue NW
+China | cn | 3505 International Place NW
+Colombia | co | 1724 Massachusetts Avenue NW
+Congo | cg | 1720 16th Street NW
+DR Congo | cd | 1100 Connecticut Avenue NW
+Costa Rica | cr | 2114 S Street NW
+Côte d'Ivoire | ci | 2424 Massachusetts Avenue NW
+Croatia | hr | 2343 Massachusetts Avenue NW
+Cuba | cu | 2630 16th Street NW
+Cyprus | cy | 2211 R Street NW
+Czech Republic | cz | 3900 Spring of Freedom Street NW
+Denmark | dk | 3200 Whitehaven Street NW
+Djibouti | dj | 1156 15th Street NW
+Dominica | dm | 38.89732,-77.06916
+Dominican Republic | do | 1715 22nd Street NW
+Ecuador | ec | 2535 15th Street NW
+Egypt | eg | 3521 International Court NW
+El Salvador | sv | 1400 16th Street NW
+Equatorial Guinea | gq | 2020 16th Street NW
+Eritrea | er | 1708 New Hampshire Avenue NW
+Estonia | ee | 2131 Massachusetts Avenue NW
+Eswatini | sz | 1712 New Hampshire Avenue NW
+Ethiopia | et | 3506 International Drive NW
+Fiji | fj | 2000 M Street NW
+Finland | fi | 3301 Massachusetts Avenue NW
+France | fr | 4101 Reservoir Road NW
+Gabon | ga | 2034 20th Street NW
+Gambia | gm | 5630 16th Street NW
+Georgia | ge | 1824 R Street NW
+Germany | de | 4645 Reservoir Road NW
+Ghana | gh | 3512 International Drive NW
+Greece | gr | 2221 Massachusetts Avenue NW
+Grenada | gd | 1701 New Hampshire Avenue NW
+Guatemala | gt | 2220 R Street NW
+Guinea | gn | 2112 Leroy Place NW
+Guyana | gy | 2490 Tracy Place NW
+Haiti | ht | 2311 Massachusetts Avenue NW
+Holy See | va | 3339 Massachusetts Avenue NW
+Honduras | hn | 1220 19th Street NW
+Hungary | hu | 1500 Rhode Island Avenue NW
+Iceland | is | 2900 K Street NW
+India | in | 2107 Massachusetts Avenue NW
+Indonesia | id | 2020 Massachusetts Avenue NW
+Iraq | iq | 1801 P Street NW
+Ireland | ie | 1700 Pennsylvania Avenue NW
+Israel | il | 3514 International Drive NW
+Italy | it | 3000 Whitehaven Street NW
+Jamaica | jm | 1520 New Hampshire Avenue NW
+Japan | jp | 2520 Massachusetts Avenue NW
+Jordan | jo | 3504 International Drive NW
+Kazakhstan | kz | 1401 16th Street NW
+Kenya | ke | 2249 R Street NW
+Kosovo | xk | 3612 Massachusetts Avenue NW
+Kuwait | kw | 2940 Tilden Street NW
+Kyrgyzstan | kg | 2360 Massachusetts Avenue NW
+Laos | la | 2222 S Street NW
+Latvia | lv | 2306 Massachusetts Avenue NW
+Lebanon | lb | 2560 28th Street NW
+Lesotho | ls | 2511 Massachusetts Avenue NW
+Liberia | lr | 5201 16th Street NW
+Libya | ly | 1460 Dahlia Street NW
+Liechtenstein | li | 2900 K Street NW
+Lithuania | lt | 2622 16th Street NW
+Luxembourg | lu | 2200 Massachusetts Avenue NW
+Madagascar | mg | 2374 Massachusetts Avenue NW
+Malawi | mw | 2408 Massachusetts Avenue NW
+Malaysia | my | 3516 International Court NW
+Mali | ml | 2130 R Street NW
+Malta | mt | 2017 Connecticut Avenue NW
+Marshall Islands | mh | 2433 Massachusetts Avenue NW
+Mauritania | mr | 2129 Leroy Place NW
+Mauritius | mu | 1709 N Street NW
+Mexico | mx | 1911 Pennsylvania Avenue NW
+Micronesia | fm | 1725 N Street NW
+Moldova | md | 2101 S Street NW
+Monaco | mc | 888 17th Street NW
+Mongolia | mn | 2833 M Street NW
+Montenegro | me | 1610 New Hampshire Avenue NW
+Morocco | ma | 3508 International Drive NW
+Mozambique | mz | 1525 New Hampshire Avenue NW
+Myanmar | mm | 2300 S Street NW
+Namibia | na | 1605 New Hampshire Avenue NW
+Nepal | np | 2131 Leroy Place NW
+Netherlands | nl | 4200 Linnean Avenue NW
+New Zealand | nz | 37 Observatory Circle NW
+Nicaragua | ni | 1627 New Hampshire Avenue NW
+Niger | ne | 2204 R Street NW
+Nigeria | ng | 3519 International Court NW
+North Macedonia | mk | 2129 Wyoming Avenue NW
+Norway | no | 2720 34th Street NW
+Oman | om | 2535 Belmont Road NW
+Pakistan | pk | 3517 International Court NW
+Palau | pw | 1701 Pennsylvania Avenue NW
+Panama | pa | 2862 McGill Terrace NW
+Papua New Guinea | pg | 1779 Massachusetts Avenue NW
+Paraguay | py | 2209 Massachusetts Avenue NW
+Peru | pe | 1700 Massachusetts Avenue NW
+Philippines | ph | 1600 Massachusetts Avenue NW
+Poland | pl | 2640 16th Street NW
+Portugal | pt | 2012 Massachusetts Avenue NW
+Qatar | qa | 1530 P Street NW
+Romania | ro | 1607 23rd Street NW
+Russia | ru | 2650 Wisconsin Avenue NW
+Rwanda | rw | 1714 New Hampshire Avenue NW
+Saint Kitts and Nevis | kn | 1203 19th Street NW
+Saint Lucia | lc | 1629 K Street NW
+Saint Vincent | vc | 1629 K Street NW
+Saudi Arabia | sa | 601 New Hampshire Avenue NW
+Senegal | sn | 2215 M Street NW
+Serbia | rs | 1333 16th Street NW
+Sierra Leone | sl | 1701 19th Street NW
+Singapore | sg | 3501 International Place NW
+Slovakia | sk | 3523 International Court NW
+Slovenia | si | 2410 California Street NW
+Somalia | so | 1609 22nd Street NW
+South Africa | za | 3051 Massachusetts Avenue NW
+South Korea | kr | 2450 Massachusetts Avenue NW
+South Sudan | ss | 1015 31st Street NW
+Spain | es | 2375 Pennsylvania Avenue NW
+Sri Lanka | lk | 3025 Whitehaven Street NW
+Sudan | sd | 2210 Massachusetts Avenue NW
+Suriname | sr | 4201 Connecticut Avenue NW
+Sweden | se | 2900 K Street NW
+Switzerland | ch | 2900 Cathedral Avenue NW
+Tajikistan | tj | 1005 New Hampshire Avenue NW
+Tanzania | tz | 1232 22nd Street NW
+Thailand | th | 1024 Wisconsin Avenue NW
+Timor-Leste | tl | 1450 Dahlia Street NW
+Togo | tg | 2208 Massachusetts Avenue NW
+Trinidad and Tobago | tt | 1708 Massachusetts Avenue NW
+Tunisia | tn | 1515 Massachusetts Avenue NW
+Turkey | tr | 2525 Massachusetts Avenue NW
+Turkmenistan | tm | 2207 Massachusetts Avenue NW
+Uganda | ug | 5911 16th Street NW
+Ukraine | ua | 3350 M Street NW
+United Arab Emirates | ae | 3522 International Court NW
+United Kingdom | gb | 3100 Massachusetts Avenue NW
+Uruguay | uy | 1913 I Street NW
+Uzbekistan | uz | 1746 Massachusetts Avenue NW
+Vietnam | vn | 1233 20th Street NW
+Yemen | ye | 2319 Wyoming Avenue NW
+Zambia | zm | 2419 Massachusetts Avenue NW
+Zimbabwe | zw | 1608 New Hampshire Avenue NW
