@@ -14,10 +14,13 @@ let boatTurn=0;
 function drawBoats(){
   if(bcv.width===tcv.width&&bcv.at===origin&&boatTurn++%2)return; // slow enough for every other drawing
   bcv.at=origin;
+  const z=map.getZoom(),s_=Math.min(1,(performance.now()-boatAt)/1000);boatAt=performance.now();boatShow=ease(boatShow,z<11||realBoats?0:1,s_/.8);
+  // with no drawn boats (the live ones are on, or the map is far out) the sheet is taken away, not cleared over and over
+  const none=!boatShow||z<11;bcv.style.display=none?'none':'';if(none)return;
   if(bcv.width!==tcv.width||bcv.height!==tcv.height){bcv.width=tcv.width;bcv.height=tcv.height;bcv.style.width=tcv.style.width;bcv.style.height=tcv.style.height}
   L.DomUtil.setPosition(bcv,origin);bcv.style.opacity=tcv.style.opacity;
-  const g=bx,z=map.getZoom();g.setTransform(tdpr,0,0,tdpr,0,0);g.clearRect(0,0,tcv.width/tdpr,tcv.height/tdpr);
-  const s_=Math.min(1,(performance.now()-boatAt)/1000);boatAt=performance.now();boatShow=ease(boatShow,z<11||realBoats?0:1,s_/.8);if(!boatShow||z<11)return;g.globalAlpha=soft(boatShow);
+  const g=bx;g.setTransform(tdpr,0,0,tdpr,0,0);g.clearRect(0,0,tcv.width/tdpr,tcv.height/tdpr);
+  g.globalAlpha=soft(boatShow);
   const k=z<12?13:z<13?18:z<14?26:z<15?36:44,now=calm?0:Date.now()/1000,paper=LOOK!=='modern',ink=NIGHT||!paper?'#000':'#22160d';
   for(const b of BOATS){
     const len=b.d.at(-1),run=(b.s*len*2+now*b.v)%(len*2),back=run>len,m=back?len*2-run:run; // out, then home again

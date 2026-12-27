@@ -75,9 +75,13 @@ function unionTag(g,x,y,word,fill,ink,a){
   g.fillStyle=ink;g.fillText(word,x+bw/2,y+mid(g,word));return bw;
 }
 let metroTags=[]; // [left, top, width, train], in the map's own layer pixels, for taps
+// The trains' sheet is redrawn sixty times a second, so it reaches only a little past the screen's edges: every extra
+// strip of it is paid for in every frame. A drag that comes near its edge moves it along.
+const TRAIN_ROOM=.08,trainRoom=()=>map.getSize().multiplyBy(TRAIN_ROOM).round();
 function trainStage(){
-  const s=map.getSize();if(!s.x||zooming())return;const px=Math.round(s.x*.3),py=Math.round(s.y*.3),z=map.getZoom(),W=s.x+2*px,H=s.y+2*py;
-  tdpr=Math.min(devicePixelRatio||1,2);tcv.width=W*tdpr;tcv.height=H*tdpr;tcv.style.width=W+'px';tcv.style.height=H+'px';
+  const s=map.getSize();if(!s.x||zooming())return;const{x:px,y:py}=trainRoom(),z=map.getZoom(),W=s.x+2*px,H=s.y+2*py;
+  tdpr=Math.min(devicePixelRatio||1,2);const w=Math.floor(W*tdpr),h=Math.floor(H*tdpr); // a canvas given the same size again is still thrown away and made anew
+  if(tcv.width!==w||tcv.height!==h){tcv.width=w;tcv.height=h;tcv.style.width=W+'px';tcv.style.height=H+'px'}
   origin=map.containerPointToLayerPoint([-px,-py]);L.DomUtil.setPosition(tcv,origin);
   PATHS.forEach(p=>p.lp=p.xy.map(c=>{const q=map.latLngToLayerPoint(c);return[q.x-origin.x,q.y-origin.y]}));
   [carL,carW]=z<=10?[6,5]:z<=11?[8,6.5]:z<=12?[11,8.5]:z<=13?[14,10.5]:z<14?[16,12]:z<15?[22,16]:z<16?[27,19]:[32,23];if(T.carScale){carL*=T.carScale;carW*=T.carScale}
@@ -243,4 +247,9 @@ map.getContainer().addEventListener('click',e=>{
   if(!hit||!hit[3].marker)return;
   e.stopPropagation();e.preventDefault();stations.forEach(s=>s.marker.closeTooltip());hit[3].marker.openPopup();
 },true);
+map.on('move',()=>{
+  if(!origin||zooming())return;
+  const room=trainRoom(),at=map.containerPointToLayerPoint([-room.x,-room.y]).subtract(origin);
+  if(Math.abs(at.x)>room.x*.8||Math.abs(at.y)>room.y*.8)trainStage();
+});
 map.on('zoomstart',()=>{metroTags=[];tcv.style.opacity=0;bcv.style.opacity=0;lc.style.opacity=0});
