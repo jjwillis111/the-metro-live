@@ -1196,8 +1196,9 @@ button.pl.mini:first-child{border-top:0;margin-top:2px;}
 .mini .m1 b{color:var(--wh);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;}
 html .leave .pl.mini em.lv-go{font-style:normal;font-size:calc(16px*var(--fs));margin:0;padding:0;transform:none;background:none;box-shadow:none;-webkit-text-stroke:0;filter:none;text-shadow:none;width:auto;}
 .mini .m2{row-gap:0;}.mini .m3{display:flex;gap:5px;align-items:center;margin-top:2px;font-size:calc(12px*var(--fs));color:var(--mut);}.mini .m3>span:nth-child(2){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}.mini .m3>:not(span:nth-child(2)){flex:none;}.mini .m3 .badge{font-size:10px;}.mini .m3 .live,.mini .m3 .sched{margin-left:auto;}
+@media(min-width:601px){html.pictorial .leave:not(.empty){width:290px;}}
 .lv-acts button{white-space:nowrap;}.pl-foot .pl-tools .lv-add{margin:0;}.pl-next small{font-size:calc(12px*var(--fs));font-weight:400;opacity:.8;white-space:nowrap;}
-@media(max-width:600px){html.pictorial .leave:not(.empty),html.fifties .leave:not(.empty){width:min(244px,calc(100vw - 60px));}.mini .m2{font-size:calc(12px*var(--fs));column-gap:6px;}.leave .pl .pl-next{font-size:calc(15px*var(--fs));}.leave .pl p.pl-note{display:block;}}
+@media(max-width:600px){html.pictorial .leave:not(.empty),html.fifties .leave:not(.empty){width:min(244px,calc(100vw - 60px));}.mini .m2{font-size:calc(12px*var(--fs));column-gap:6px;}.leave .pl .pl-next{font-size:calc(15px*var(--fs));}.leave .pl p.pl-note{display:block;}.leave .pl p .step.pl-arrive{font-size:calc(15px*var(--fs));white-space:nowrap;}.pl-arrive small{font-size:calc(11px*var(--fs));}.mini .m2 span{white-space:nowrap;}html:is(.pictorial,.survey) .mini .m2{font-size:calc(11.5px*var(--fs));column-gap:3px;}}
 html.pictorial .mini .m2,html.survey .mini .m2{justify-content:space-between;}
 html.fifties .leave .pl.mini em.lv-go{color:#ffe58a;}html.fifties .leave .pl.mini em.lv-go.now{color:#ffd0c4;}
 .mini .m2{font-size:calc(13px*var(--fs));color:var(--mut);margin-top:1px;justify-content:flex-start;column-gap:8px;}
@@ -2588,8 +2589,10 @@ function findMe(){
 const GAP=4,SOONER=3,SOON=90; // minutes
 // Minutes to be on the platform before the time given for a train: how early 1 train in 20 really comes, by line,
 // for a live time and for the timetable's (tools/leavecheck.js real).
-// Set from 75 minutes of real trains on 2026-12-26 in the evening, during track work.
-const EARLY={RD:[2,3],GR:[4,3],YL:[3,3],SV:[3,5],OR:[3,5],BL:[4,5]},spareOf=(line,live)=>EARLY[line][live?0:1];
+// Set from two and a half hours of real trains on 2026-12-26 in the evening, during track work.
+// LATE: how many minutes past its time a ride ends, at worst, 19 times in 20. "Arrive by" is that late end.
+const LATE={RD:6,GR:7,YL:5,SV:4,OR:3,BL:5};
+const EARLY={RD:[4,5],GR:[4,4],YL:[3,6],SV:[3,5],OR:[4,5],BL:[5,8]},spareOf=(line,live)=>EARLY[line][live?0:1];
 // Each station's street doors and the minutes from each to each platform come with the timetable.
 const median=a=>a.sort((x,y)=>x-y)[a.length>>1];
 let doorsFor=null;const doorsHad=new Map(); // kept until the timetable changes
@@ -2627,6 +2630,7 @@ function minutesUntil(hhmm){ // minutes from now to the next time the clock in W
   const[h,m]=hhmm.split(':').map(Number);let d=h*60+m-ttNow();if(d<-30)d+=1440;return d;
 }
 const ttExact=()=>ttNow()+Date.now()%60000/60000; // with the seconds
+const surely=w=>w.arrive+LATE[w.legs.at(-1).line]; // the late end of the arrival
 const cost=w=>w.arrive+w.legs.length; // a change has to save more than a minute to be worth it
 const soonest=(a,b)=>cost(a)-cost(b)||b.leave-a.leave;
 // One answer for one place: {kind:'train', ...the way, next, last, late, foot} or {kind:'walk', why, train, next}
@@ -2647,7 +2651,7 @@ function decide(from,place,was){
   const first=Math.min(...all.filter(w=>w.leave>=now&&w.st===starts[0].s).map(w=>w.leave));
   if(soon&&first<1e9&&first>now+25)all=look(now-1,first+50,4); // nothing soon close by: weigh everything around that train, or a hike to a farther station would win
   let pick=null;
-  const can=all.filter(w=>w.leave>=now),onTime=due===null?[]:can.filter(w=>w.arrive<=due);
+  const can=all.filter(w=>w.leave>=now),onTime=due===null?[]:can.filter(w=>surely(w)<=due);
   if(onTime.length)pick=onTime.sort((a,b)=>b.leave-a.leave||soonest(a,b))[0]; // the latest you can leave
   else pick=can.sort(soonest)[0]||null;
   // keep to the train already named, unless it has gone or another is clearly better
@@ -2655,7 +2659,7 @@ function decide(from,place,was){
     all=all.concat(look(was.leave-3,was.leave+3,6).filter(w=>w.leave>now-w.spare)); // the last answer's train is always weighed again
     const old=was.legs[0],off=w=>Math.abs(w.legs[0].dep-old.dep);
     const same=all.filter(w=>w.st===was.st&&w.legs[0].line===old.line&&w.legs[0].dest===old.dest&&off(w)<=2).sort((a,b)=>off(a)-off(b)||soonest(a,b))[0];
-    if(same&&(!pick||(onTime.length?same.arrive<=due&&pick.leave<same.leave+SOONER:cost(pick)>cost(same)-SOONER)))pick=same;
+    if(same&&(!pick||(onTime.length?surely(same)<=due&&pick.leave<same.leave+SOONER:cost(pick)>cost(same)-SOONER)))pick=same;
   }
   const byFoot=(why,x)=>({...base,kind:'walk',why,leave:due===null?null:due-foot,arrive:due===null?now+foot:Math.max(due,now+foot),late:due===null?0:Math.max(0,now+foot-due),guess1:on.guess,legs:[],...x});
   if(!pick){const any=due===null&&ways(starts,ends,now,now+90,1).length;return byFoot(any?'near':'none')}
@@ -2666,7 +2670,7 @@ function decide(from,place,was){
   let next=later[0]||null;
   if(!next)next=look(Math.max(pick.leave+GAP,now+GAP-1),pick.leave+540,2).filter(w=>w.arrive>pick.arrive).sort(soonest)[0]||null;
   const last=!idle&&(!next||next.leave-pick.leave>120);
-  return{...pick,...base,kind:'train',idle,next,last,late:due===null?0:Math.max(0,pick.arrive-due)};
+  return{...pick,...base,kind:'train',idle,next,last,by:surely(pick),late:due===null?0:Math.max(0,pick.arrive-due)};
 }
 // Both views and the map ask here, so they can't disagree. Worked out afresh at each drawing.
 let planned=new Map();const said=new Map();
@@ -2677,8 +2681,8 @@ function plan(from,place){
 }
 // The answer in words, for both views: the big line, when you arrive, and what comes after.
 function words(r){
-  const exact=ttExact(),at=m=>clock(m)+(m>=1680&&ttNow()<1440?' Tomorrow':''),mins=m=>Math.floor(m-exact); // whole minutes left, never rounded up
-  const when=m=>mins(m)<60?`in ${Math.max(0,mins(m))} min`:`at ${at(m)}`,lead=w=>`leave ${when(w.leave)}, arrive ${clock(w.arrive)}${r.due!==null&&w.arrive>r.due?`, ${w.arrive-r.due} min late`:''}`;
+  const exact=ttExact(),at=m=>(m>=1680?'Tomorrow ':'')+clock(m),mins=m=>Math.floor(m-exact); // whole minutes left, never rounded up
+  const when=m=>mins(m)<60?`in ${Math.max(0,mins(m))} min`:m>=1680?at(m):`at ${clock(m)}`,lead=w=>`leave ${when(w.leave)}, arrive by ${clock(surely(w))}${r.due!==null&&w.arrive>r.due?', late':''}`;
   if(r.kind==='wait'||r.kind==='down')return{big:r.kind==='down'?'Train Times Not Loading':'Getting Train Times…',state:'',arrive:r.kind==='down'?'Trying again.':'',next:'',nextLong:'',side:r.kind==='down'?`Walking all the way takes ${r.foot} min.`:''};
   const late=r.late?` (${r.late} min late)`:'';
   if(r.kind==='walk'){
@@ -2688,8 +2692,8 @@ function words(r){
       nextLong:none?t?`No train now. Next: ${lead(t)}`:'No train is running for this.':'',side:!none&&t?`By train: ${lead(t)}.`:r.leave!==null?`Leave by ${at(r.leave)}.`:''};
   }
   const go=mins(r.leave);
-  return{big:go<=0?'Leave Now':go<60?`Leave in ${go} min`:`Leave at ${at(r.leave)}`,state:go<=1?' now':go<=4?' soon':'',go,
-    arrive:`Arrive ${clock(r.arrive)}${late}`,next:r.last?'Last Train':r.next?`Next ${mins(r.next.leave)<60?when(r.next.leave):clock(r.next.leave)}`:'',
+  return{big:go<=0?'Leave Now':go<60?`Leave in ${go} min`:r.leave>=1680?at(r.leave):`Leave at ${clock(r.leave)}`,state:go<=1?' now':go<=4?' soon':'',go,
+    arrive:`Arrive by ${clock(r.by)}${r.late?', late':''}`,likely:`likely ${clock(r.arrive).replace(/ .M/,'')}${r.late?`, ${r.late} min late`:''}`,next:r.last?'Last Train':r.next?`Next ${mins(r.next.leave)<60?when(r.next.leave):clock(r.next.leave)}`:'',
     nextLong:r.last?`Last train for now.${r.next?` After it: ${lead(r.next)}`:''}`:r.next?`Next chance: ${lead(r.next)}`:'',
     side:(r.idle?'No train until then. ':'')+(r.foot<=r.total+10?`Walking all the way takes ${r.foot} min.`:'')};
 }
@@ -2729,7 +2733,7 @@ function card(pl,i){ // i is its place in the list, or 'q' for one that is only 
     how=step(`${clock(r.leave)} walk ${r.walk} min to ${esc(niceName(r.st.name))}`)+step(`${r.down} min down, ${r.spare} to spare`);
     r.legs.forEach((l,n)=>how+=ride(l,n<r.legs.length-1?`${r.legs[n+1].dep-l.arr} min to change`:`walk ${r.up+r.walkOn}`));
   }
-  if(w.arrive)how+=`<span class="step pl-arrive">${w.arrive}${r.kind==='train'?` <small>${r.total} min</small>`:''}</span>`;
+  if(w.arrive)how+=`<span class="step pl-arrive">${w.arrive}${r.kind==='train'?` <small>${w.likely}</small>`:''}</span>`;
   const notes=[];
   for(const code of warnOf(r))notes.push(`<b class="warn">⚠ ${LINES[code].name} has a service alert, so times may slip.</b>`);
   if(pl.unsure)notes.push('<b class="warn">Location not confirmed. Check the pin on the map.</b>');

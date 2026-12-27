@@ -58,14 +58,14 @@ function check(t,r,was,now,feedMoved){
     no(!/Walk/.test(w.big),'walk in the headline while a train runs');
     if(r.next){no(r.next.leave>=r.leave+4,'next chance only '+(r.next.leave-r.leave)+' min after');no(r.next.leave>=now+3,'next chance in '+(r.next.leave-now));no(r.next.arrive>r.arrive,'next chance is no later');no(!w.next||!/in [01] min/.test(w.next+w.nextLong),'words: '+w.nextLong)}
     no(r.next||r.last,'no next chance and not called the last');
-    if(r.due!==null&&!r.late)no(r.arrive<=r.due,'called on time, but is not');if(r.late)no(/late/.test(w.arrive),'late and not said');
+    if(r.due!==null&&!r.late)no(r.arrive<=r.due&&r.by>r.arrive,'called on time, but is not');if(r.late)no(/late/.test(w.arrive),'late and not said');
     if(!r.idle)no(r.leave-now<=95||r.due!==null,'train is '+(r.leave-now)+' min away');
   }
   no(!/undefined|NaN|null|Invalid/.test(JSON.stringify(w)),'broken words '+JSON.stringify(w));
   // no change without a reason
   if(was&&was.due!==r.due)was=null; // on to the next day's time to be there by
   if(was&&was.kind==='train'&&r.kind==='train'&&r.legs[0].dep!==was.legs[0].dep){
-    const gone=was.leave<=now-was.spare,better=r.arrive+r.legs.length<=was.arrive+was.legs.length-3;
+    const gone=was.leave<=now-was.spare,better=r.arrive+r.legs.length<=was.arrive+was.legs.length-3||r.due!==null&&r.by<=r.due&&r.leave>=was.leave+3; // sooner there, or later out of the door and still on time
     if(!gone&&!better&&!feedMoved)bad.push(`jumped from ${m(was.legs[0].dep)} to ${m(r.legs[0].dep)}`+(process.env.WHY?JSON.stringify([was,r].map(x=>[x.st.name,x.leave-now,x.arrive-now,x.idle,x.legs.map(l=>[l.line,l.from.name,l.dep-now,l.to.name,l.arr-now,l.live])])):''));
     if(gone&&was.next&&r.leave>was.next.leave+2&&r.arrive>was.next.arrive+2&&!feedMoved)bad.push(`promised ${m(was.next.leave)}, then gave ${m(r.leave)}`);
   }
