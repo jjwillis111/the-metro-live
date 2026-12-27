@@ -14,7 +14,7 @@ let ttMinute=-1,ttMins=0,ttDates={}; // read once a minute: these are asked thou
 function ttTick(){const k=Math.floor(Date.now()/60000);if(k===ttMinute)return;ttMinute=k;ttDates={};const[h,m]=ttClockF.format(Date.now()).split(':');ttMins=+h*60+ +m}
 const ttDate=d=>{ttTick();return ttDates[d]??=ttDayF.format(Date.now()+d*864e5).replace(/-/g,'')};
 const ttNow=()=>{ttTick();return ttMins}; // minutes since midnight in Washington
-const ttStation=plat=>byCode[plat.split('_')[1]];
+const ttPlats={},ttStation=plat=>ttPlats[plat]??=byCode[plat.split('_')[1]];
 // yesterday's late trains, today's and tomorrow's: each stop-to-stop hop, in order of leaving
 function ttDay(){
   const today=ttDate(0);if(ttCache.day===today)return ttCache;
@@ -70,19 +70,20 @@ function ttTrains(st,from,until){
   return out.sort((a,b)=>a.dep-b.dep);
 }
 // From one first train: the earliest way to every station, changing at most twice, on to live trains where there are any.
-function ttReach(first){
-  const origin=first.hop.st,got=new Map();
+function ttReach(first,goals){
+  const origin=first.hop.st,got=new Map(); // goals: the only stations wanted; nothing later than the best way to all of them is followed
+  const limit=()=>{let m=0;for(const g of goals){if(g===origin)continue;const x=got.get(g);if(!x)return 1e9;m=Math.max(m,x.t+x.legs.length*.5)}return m};
   const ride=(t,before)=>{
-    const{trip,i}=t.hop,n=before.length+1;
+    const{trip,i}=t.hop,n=before.length+1,most=limit();
     for(let j=i+1;j<trip.stops.length;j++){
       const st=ttStation(trip.stops[j]),at=trip.times[j]+t.late,o=got.get(st);
-      if(st===origin||o&&at+n*.5>=o.t+o.legs.length*.5)continue;
+      if(at>=most)break;if(st===origin||o&&at+n*.5>=o.t+o.legs.length*.5)continue;
       got.set(st,{t:at,plat:trip.stops[j],legs:[...before,{line:trip.line,dest:trip.dest,from:t.hop.st,dep:t.dep,live:t.live,to:st,arr:at}]});
     }
   };
   ride(first,[]);
-  for(let n=1;n<=2;n++)for(const[st,x]of[...got]){
-    const on=x.legs.at(-1);if(x.legs.length!==n||st.lines.length<2&&st!==on.dest)continue;
+  for(let n=1,most;n<=2;n++)for(const[st,x]of(most=limit(),[...got])){
+    const on=x.legs.at(-1);if(x.t>=most||x.legs.length!==n||st.lines.length<2&&st!==on.dest)continue;
     for(const t of ttOnce(st.name+x.t,()=>ttNexts(st,x.t)))
       if(t.key!==on.line+on.dest?.name&&t.dep>=x.t+ttSwap(x.plat,t.hop.trip.stops[t.hop.i]))ride(t,x.legs);
   }

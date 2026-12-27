@@ -92,13 +92,13 @@ const minsAt=(door,plat)=>door.mins[plat]??door[2];
 // Every way to get there: walk to a station, take a train (changing if need be), walk on.
 // Times are minutes since midnight. You set out between begin and until.
 function ways(starts,ends,begin,until,each){
-  const out=[];
+  const out=[],goals=ends.map(b=>b.s);
   for(const a of starts){
     const walk=Math.max(0,a.min+trip.nudge),seen={};
     for(const tr of ttTrains(a.s,begin+walk,until+walk+20)){
       const down=minsAt(a.door,tr.hop.trip.stops[tr.hop.i]),spare=spareOf(tr.hop.trip.line,tr.live),leave=tr.dep-spare-down-walk;if(leave<begin||leave>until)continue;
       const key=tr.hop.trip.line+tr.hop.trip.dest?.name;if((seen[key]=(seen[key]||0)+1)>each)continue;
-      const got=ttReach(tr);
+      const got=ttReach(tr,goals);
       for(const b of ends){
         const x=b.s!==a.s&&got.get(b.s);if(!x)continue;
         const up=minsAt(b.door,x.plat),walkOn=Math.max(0,b.min),end=x.t+up+walkOn;
@@ -141,7 +141,7 @@ function decide(from,place,was){
   if(was?.kind==='train'){
     all=all.concat(look(was.leave-3,was.leave+3,6).filter(w=>w.leave>now-w.spare)); // the last answer's train is always weighed again
     const old=was.legs[0],off=w=>Math.abs(w.legs[0].dep-old.dep);
-    const same=all.filter(w=>w.st===was.st&&w.legs[0].line===old.line&&w.legs[0].dest===old.dest&&off(w)<=2).sort((a,b)=>off(a)-off(b)||soonest(a,b))[0];
+    const same=all.filter(w=>w.st===was.st&&w.legs[0].line===old.line&&off(w)<=2).sort((a,b)=>off(a)-off(b)||soonest(a,b))[0];
     if(same&&(!pick||(onTime.length?surely(same)<=due&&pick.leave<same.leave+SOONER:cost(pick)>cost(same)-SOONER)))pick=same;
   }
   const byFoot=(why,x)=>({...base,kind:'walk',why,leave:due===null?null:due-foot,arrive:due===null?now+foot:Math.max(due,now+foot),late:due===null?0:Math.max(0,now+foot-due),guess1:on.guess,legs:[],...x});
