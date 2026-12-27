@@ -225,13 +225,40 @@ function growPath(){
 }
 // Leaflet lays a line out on whole pixels, which made a row of close points jagged; this keeps the fractions.
 function unrounded(lls,out,bounds){const o=map.getPixelOrigin();out.push(lls.map(q=>{const at=map.project(q)._subtract(o);bounds.extend(at);return at}))}
+// A flight can have hundreds of miles of track behind it, and close up that is a dashed line a hundred screens long,
+// which Chrome worked through dot by dot at every redraw (10 frames a second). So only the stretches within a screen
+// of the view are drawn. Each starts a whole number of dash patterns along the line, so the dots never shift.
+function nearView(){
+  const view=this._renderer._bounds,pad=Math.max(...Object.values(map.getSize())),x0=view.min.x-pad,y0=view.min.y-pad,x1=view.max.x+pad,y1=view.max.y+pad;
+  const every=this.options.dashArray.split(' ').reduce((t,d)=>t+ +d,0);
+  this._parts=[];
+  for(const ring of this._rings){
+    const at=[0],spans=[];
+    for(let i=1;i<ring.length;i++){
+      const a=ring[i-1],b=ring[i],len=a.distanceTo(b);at.push(at[i-1]+len);
+      let from=0,to=1; // the part of this piece inside the box, as fractions of it
+      for(const[d,room]of[[a.x-b.x,a.x-x0],[b.x-a.x,x1-a.x],[a.y-b.y,a.y-y0],[b.y-a.y,y1-a.y]]){
+        if(!d){if(room<0)to=-1}else if(d<0)from=Math.max(from,room/d);else to=Math.min(to,room/d);
+      }
+      if(from>=to)continue;
+      const s=Math.floor((at[i-1]+from*len)/every)*every,e=at[i-1]+to*len,last=spans.at(-1);
+      if(last&&s<=last[1])last[1]=Math.max(last[1],e);else spans.push([s,e]);
+    }
+    let i=1;const spot=s=>{const f=(s-at[i-1])/(at[i]-at[i-1]||1);return L.point(ring[i-1].x+(ring[i].x-ring[i-1].x)*f,ring[i-1].y+(ring[i].y-ring[i-1].y)*f)};
+    for(const[s,e]of spans){
+      while(at[i]<s)i++;const part=[spot(s)];
+      while(i<ring.length-1&&at[i]<e)part.push(ring[i++]);
+      part.push(spot(e));this._parts.push(part);
+    }
+  }
+}
 function drawPath(){
   if(!flownOf||!planes.has(flownOf.a.hex))return clearPath();
   if(!flownOf.traced)return; // nothing until then, rather than a guess that jumps
   const end=flownOf.marker.getLatLng(),line=[...lineOf(flownOf),end];
   const first=!flown;if(first)grown=calm?1:0;
   const shown=grown<1?firstPart(line,grown):line;
-  if(!flown)flown=PATH_STYLE.map(o=>L.polyline(shown,{pane:'flown',lineCap:'round',smoothFactor:0,noClip:true,interactive:false,...o})).map(l=>(l._projectLatlngs=unrounded,l.addTo(map))); // noClip: clipping at the screen's edge made the dots crawl on a drag
+  if(!flown)flown=PATH_STYLE.map(o=>L.polyline(shown,{pane:'flown',lineCap:'round',smoothFactor:0,interactive:false,...o})).map(l=>(l._projectLatlngs=unrounded,l._clipPoints=nearView,l.addTo(map))); // nearView, not Leaflet's clipping, which made the dots crawl on a drag
   else flown.forEach(l=>l.setLatLngs(shown));
   if(first&&!calm)growPath();
   // Mid-zoom Leaflet only stretches the drawing it has, so new points would land in the wrong place: lay the
