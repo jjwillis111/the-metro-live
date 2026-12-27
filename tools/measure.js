@@ -27,7 +27,7 @@ function scheduled(st,next,line,t){ // timetable departures from st toward next,
   }
   return out;
 }
-const snaps=[],actual=new Map(),seen=new Map(); // key station|line|group -> arrival times
+const snaps=[],actual=new Map(),seen=new Map(),boarded=new Map(); // key station|line|group -> arrival times
 const starts=new Set(TT.pats.map(([line,stops])=>line+'|'+stationOf(stops[0]).name));
 let fails=0,polls=0;
 async function poll(){
@@ -39,7 +39,9 @@ async function poll(){
     const list=d.predictions.map(p=>({at:byCode[p.LocationCode],line:p.Line,group:p.Group,word:p.Min,dest:byCode[p.DestinationCode]||(LINES.includes(p.Line)&&lib.namedStation(p.Line,p.DestinationName||p.Destination)),min:p.Min==='BRD'||p.Min==='ARR'?0:parseInt(p.Min,10)})).filter(x=>x.at&&LINES.includes(x.line)&&!isNaN(x.min));
     // real arrivals
     for(const x of list)if(x.word==='BRD'||x.word==='ARR'){const k=x.at.name+'|'+x.line+'|'+x.group,a=actual.get(k)||actual.set(k,[]).get(k);
-      if(t-(seen.get(k)||0)>150000)a.push(t);else if(starts.has(x.line+'|'+x.at.name))a[a.length-1]=t; // at the end of a line the train waits: count when it goes
+      // arrived when first seen boarding ("ARR" stands in if boarding is missed); at the end of a line the train waits, so count when it goes
+      const brd=x.word==='BRD';
+      if(t-(seen.get(k)||0)>150000){a.push(t);boarded.set(k,brd)}else if(starts.has(x.line+'|'+x.at.name)||brd&&!boarded.get(k)){a[a.length-1]=t;boarded.set(k,brd||boarded.get(k))}
       seen.set(k,t)}
     // once a minute, note what each method says now
     if(!snaps.length||t-snaps.at(-1).t>=60000){
