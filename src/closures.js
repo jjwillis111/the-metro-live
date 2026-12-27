@@ -77,16 +77,17 @@ const aheadSw=switchRow('roadRows','Upcoming Closures','Next Two Weeks, With Dat
   document.querySelectorAll('.ahead').forEach(e=>{e.classList.remove('in');e.classList.add('out')}); // fade before going
   setTimeout(()=>{aheadOn=store.get('closuresAhead',false);showRoads();drawLabels()},320);
 });
+const roadSw=switchRow('roadRows','Show Closed Streets','On the Map',roadsOn,()=>roadTile.click());roadSw.classList.add('desk-only');$('roadRows').prepend(roadSw); // the tile's job, in the Menu on a computer
 const roadList=document.createElement('div');$('roadRows').append(roadList);
 const roadChip=document.createElement('button');roadChip.className='alert-chip road-chip';roadChip.hidden=true;document.body.append(roadChip);
-roadChip.onclick=()=>{openPanel('layers');openSec('roads',true);setTimeout(()=>$('sec-roads').scrollIntoView({behavior:'smooth',block:'start'}),200)};
+roadChip.onclick=()=>{openPanel(onPhone()?'layers':'menu');openSec('roads',true);setTimeout(()=>$('sec-roads').scrollIntoView({behavior:'smooth',block:'start'}),200)};
 function pennAve(){ // closed for events more than any other street: its worst closure now, or its next one
   const p=closed.filter(c=>/^pennsylvania ave/i.test(c.street)),rank=c=>(c.src==='permit'?2:0)+(c.soft?1:0);
   const now=p.filter(live).sort((a,b)=>rank(a)-rank(b)||b.t1-a.t1);
   return{now,next:p.filter(c=>c.t0>Date.now()).sort((a,b)=>a.t0-b.t0)};
 }
 function showRoads(){
-  drawClosed();roadTile.setAttribute('aria-pressed',roadsOn);roadTile.title=roadTile.ariaLabel=roadsOn?'Hide Street Closures':'Show Street Closures';$('sec-roads').hidden=!roadsOn;aheadSw.setAttribute('aria-pressed',aheadOn&&roadsOn);
+  drawClosed();roadTile.setAttribute('aria-pressed',roadsOn);roadTile.title=roadTile.ariaLabel=roadsOn?'Hide Street Closures':'Show Street Closures';$('sec-roads').hidden=!roadsOn&&onPhone();roadSw.setAttribute('aria-pressed',roadsOn);aheadSw.setAttribute('aria-pressed',aheadOn&&roadsOn);
   const stale=Date.now()-closedAt>6*36e5,{now,next}=pennAve(),where=c=>stretch(c)+(c.quad==='NW'?'':' '+c.quad);
   const line=c=>`<div class="pa"><b>${esc(stateOfRoad(c))}</b><span>${esc(why(c))}</span><small>${esc(where(c))}</small></div>`;
   const penn=now.length?now.map(line).join(''):next.length?line(next[0]):stale?'<b>Can\'t Check Right Now</b>':'<b>No Closure Listed</b><small>For the Next Two Weeks</small>';

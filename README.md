@@ -42,4 +42,4 @@ Amtrak, MARC and VRE trains (`src/rail.js`, off until switched on): Amtrak's pos
 A tapped train's card names where it started, its last and next stops and where it ends (`data/trips.json`, `tools/trips.py`), and the map draws its way along the track: solid behind, dotted ahead.
 
 
-The menu: one panel (`openPanel` in `src/app.js`) with four parts, Layers, Style, Go To and Menu. Screens up to 600 px wide show them one at a time from the bar along the bottom; wider ones use the Map and Menu buttons in the top bar. A new layer gets a tile with `layerTile`. `node tools/centercheck.js` measures whether what is on every button is in its middle.
+The menu: one panel (`openPanel` in `src/app.js`) with four parts, Layers, Style, Go To and Menu. Screens up to 600 px wide open them from the bar along the bottom; wider ones have the layers, Style and Go To as buttons down the right side (`dock`, end of `src/app.js`), Menu in the top bar, and Street Closures inside Menu. A new layer gets a tile with `layerTile` and a place in `LAYERS`. `node tools/centercheck.js` measures whether what is on every button is in its middle.
