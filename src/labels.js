@@ -132,6 +132,15 @@ function fitUnion(){
     html:`<div class="stop-hit${unionSize?' under-landmark':''}" style="width:${w}px;height:${h}px"><div class="stop-dot"></div></div>`}));
   markWatched();
 }
+// Where the names and icons are, on a coarse grid read once from each new lettering, so a bus can tell it is over one
+const CELL=3,nameCv=document.createElement('canvas'),nameInk=nameCv.getContext('2d',{willReadFrequently:true});
+let nameGrid=null;
+function readNames(o,z,W,H){
+  const w=nameCv.width=Math.ceil(W/CELL),h=nameCv.height=Math.ceil(H/CELL);nameGrid=null;if(z<14)return; // buses only show from 14
+  nameInk.drawImage(spare,0,0,W/CELL,H/CELL);
+  nameGrid={z,x:o.x,y:o.y,w,h,a:nameInk.getImageData(0,0,w,h).data};
+}
+const nameAt=(x,y)=>{const g=nameGrid,i=Math.floor((x-g.x)/CELL),j=Math.floor((y-g.y)/CELL);return i>=0&&j>=0&&i<g.w&&j<g.h&&g.a[(j*g.w+i)*4+3]>110}; // x, y: layer pixels
 var edgesReady; // set once everything the labels draw from has loaded; a remembered view can ask sooner
 // ── The background ──
 // Where a zoom will end is known as it starts, so the picture for there is begun at once, in small steps between the
@@ -334,6 +343,7 @@ function* labelling(){
   fitUnion();unionBox=unionNext;
   lc.width=spare.width;lc.height=spare.height;lc.style.width=W+'px';lc.style.height=H+'px';
   L.DomUtil.setPosition(lc,o);screenLx.drawImage(spare,0,0);lc.style.opacity=1;
+  readNames(o,z,W,H);
 }
 map.on('zoomstart',()=>{lettering++;midLetters=false;cancelAnimationFrame(due)}); // what was half lettered belongs to the old zoom
 map.on('zoomend',styleRoads);

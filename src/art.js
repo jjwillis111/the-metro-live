@@ -65,6 +65,7 @@ function unionShow(v,box,cars,l,w){ // how much of a train to draw, 0 to 1. Whil
   const want=soft(Math.max(0,Math.min(1,(gap-w*.55)/(l*.8))));
   return v.clear=v.clear===undefined||!dt?want:ease(v.clear,want,dt/.25);
 }
+const unionCovers=(box,x,y,r)=>UNION_SHAPE.some(([a,b,t,u])=>x+r>box.x+a*box.w&&x-r<box.x+b*box.w&&y+r>box.y+t*box.w&&y-r<box.y+u*box.w);
 // The tags stand under the building's foot: Metro's to the right of the middle doors, the other railroads' to the left
 const unionFoot=box=>box.y+box.w*.43+11;
 function unionTag(g,x,y,word,fill,ink,a){
