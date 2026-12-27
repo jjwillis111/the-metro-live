@@ -1,0 +1,74 @@
+540 readings, 0 failed
+Left when told, and on a train within 5 min of the time given: 224 of 230; 0 could not be judged; 73 judged from the stop after the end of a line
+OR: 11 of 11, middle wait on the platform 4.3 min
+YL: 35 of 36, middle wait on the platform 6.0 min
+RD: 122 of 122, middle wait on the platform 4.3 min
+SV: 20 of 22, middle wait on the platform 5.7 min
+BL: 14 of 16, middle wait on the platform 7.0 min
+GR: 22 of 23, middle wait on the platform 5.0 min
+Silver: Dulles to Union Station 11:19 AM live: next train 11.2 min after the time given; others at -10.2, 11.2
+Yellow: Huntington to Gallery Place 12:03 PM scheduled: next train 9.8 min after the time given; others at -24.2, -16.2, -8.2, 9.8, 20.5
+Silver: Dulles to Union Station 12:00 PM live: next train 10.8 min after the time given; others at -9.8, 10.8
+Green: Branch Ave to U Street 12:24 PM live: next train 5.5 min after the time given; others at -10.2, 5.5, 16.2
+Shared track: Rosslyn to L'Enfant 12:39 PM scheduled: next train 7.5 min after the time given; others at -19.5, 7.5, 19.2
+Shared track: Rosslyn to L'Enfant 12:48 PM live: next train 10.2 min after the time given; others at -17.1, 10.2, 19.5
+names not understood: {"No No Passenger":288,"-- Train":52}
+WMATA's group against the direction: {"RD group fits":81453,"SV group fits":58062,"YL group fits":26572,"BL group fits":13579,"GR group fits":44999,"OR group is backwards":2471,"OR group fits":40421,"RD group is backwards":669,"GR group is backwards":2734,"SV group is backwards":2060,"YL group is backwards":502,"BL group is backwards":481}
+BL live 1-8: n 1232, -2.2 -0.2 0.2 1.5 4.2 6.2
+BL live 16-30: n 494, -7.5 -4.5 -2.2 0.8 4.8 6.2
+BL live 8-16: n 869, -4.8 -1.9 -0.5 1.2 5.2 7.2
+BL live ride: n 441, -8.5 -7.2 -3.1 1.2 7.2 8.2
+BL sched 1-8: n 77, -4.2 -4.2 -3.2 -0.9 6.5 8.2
+BL sched 16-30: n 1101, -3.2 -2.9 -1.5 -0.5 5.8 6.5
+BL sched 8-16: n 150, -2.9 -1.5 -1.2 -0.5 5.8 7.2
+BL sched ride: n 27, -3.2 -2.5 -1.5 -0.8 7.5 7.5
+GR live 1-8: n 2725, -4.5 -1.5 -0.2 1.2 2.9 4.2
+GR live 16-30: n 3193, -5.8 -4.2 -2.5 0.5 4.5 5.5
+GR live 8-16: n 2629, -5.8 -3.2 -1.9 0.8 4.2 5.5
+GR live ride: n 2414, -6.5 -3.8 -2.5 1.5 4.8 5.5
+GR sched 1-8: n 1, -2.2 -2.2 -2.2 -2.2 -2.2 -2.2
+GR sched 16-30: n 953, -2.2 -0.8 -0.2 1.5 4.5 5.2
+GR sched 8-16: n 147, -2.5 -2.2 -0.2 1.8 4.5 5.2
+GR sched ride: n 29, -3.5 -2.2 -2.2 0.8 2.5 3.2
+OR live 1-8: n 2790, -4.5 -0.5 0.2 1.5 3.1 4.2
+OR live 16-30: n 2782, -6.5 -4.5 -2.8 1.1 4.5 5.5
+OR live 8-16: n 2555, -5.5 -3.1 -1.2 1.1 3.8 4.8
+OR live ride: n 2620, -6.5 -3.5 -1.9 0.8 3.9 5.5
+OR sched 1-8: n 36, -4.2 -4.2 -4.2 -1.9 -0.8 -0.5
+OR sched 16-30: n 1168, -3.8 -3.5 -2.5 -0.5 1.2 1.8
+OR sched 8-16: n 96, -4.2 -3.1 -1.8 0.1 0.8 2.1
+OR sched ride: n 55, -3.1 -2.8 -2.5 -0.2 0.8 0.8
+RD live 1-8: n 9348, -2.5 -1.8 -0.5 0.8 2.2 2.8
+RD live 16-30: n 1354, -1.8 -1.5 -1.2 0.2 1.8 2.5
+RD live 8-16: n 7861, -2.9 -1.9 -1.2 0.5 2.2 2.8
+RD live ride: n 8719, -4.5 -2.9 -2.2 0.8 2.8 3.2
+RD sched 16-30: n 12359, -3.9 -2.8 -1.8 -0.1 2.1 2.5
+RD sched 8-16: n 274, -3.9 -3.1 -2.5 -0.1 2.1 2.5
+RD sched ride: n 215, -2.2 -1.8 -1.8 -0.2 1.2 1.5
+SV live 1-8: n 3589, -2.1 -0.5 0.2 1.2 2.8 3.8
+SV live 16-30: n 4089, -6.5 -4.5 -2.5 0.5 3.9 4.8
+SV live 8-16: n 3351, -4.2 -2.5 -0.8 0.8 3.5 4.5
+SV live ride: n 3688, -5.5 -3.2 -2.2 0.8 3.8 4.8
+SV sched 1-8: n 25, -3.8 -3.8 -3.5 -2.2 -0.2 1.5
+SV sched 16-30: n 1415, -3.8 -3.1 -2.5 0.2 2.5 3.2
+SV sched 8-16: n 102, -2.5 -2.5 -0.8 0.9 2.5 2.8
+SV sched ride: n 49, -4.2 -4.2 -4.2 -0.8 1.1 1.1
+YL live 1-8: n 3272, -5.2 -3.1 -1.2 1.1 2.9 3.9
+YL live 16-30: n 350, -8.2 -5.8 -4.8 0.5 4.5 6.2
+YL live 8-16: n 2290, -7.2 -3.8 -2.5 0.8 3.5 4.5
+YL live ride: n 1470, -6.5 -5.8 -3.8 0.8 3.5 5.2
+YL sched 1-8: n 44, -7.8 -7.8 -7.2 0.8 6.8 6.8
+YL sched 16-30: n 4362, -7.2 -5.2 -2.8 0.2 3.5 4.5
+YL sched 8-16: n 572, -6.2 -4.8 -2.8 0.5 3.5 5.2
+YL sched ride: n 97, -6.2 -5.2 -2.8 1.8 3.5 4.5
+all live 1-8: n 22956, -3.2 -1.5 -0.2 1.1 2.5 3.5
+all live 16-30: n 12262, -6.2 -4.2 -2.5 0.5 4.2 5.2
+all live 8-16: n 19555, -4.5 -2.5 -1.2 0.8 3.2 4.2
+all live ride: n 19352, -5.8 -3.5 -2.2 0.8 3.5 4.5
+all sched 1-8: n 183, -7.8 -6.8 -4.2 -1.2 6.5 6.8
+all sched 16-30: n 21358, -4.5 -2.9 -2.1 0.1 2.5 3.5
+all sched 8-16: n 1341, -5.2 -3.5 -2.2 0.5 3.9 5.2
+all sched ride: n 472, -4.2 -2.8 -1.9 -0.1 2.5 3.8
+12960 answers checked {"train/live":5149,"train":3653,"train/change/live":1889,"train/change":1189,"walk/near":1080}
+retimed by WMATA: {"Quincy Pl to SEC":34,"Quincy Pl to Senate":34,"Silver: Reston to McPherson":53,"Change: Anacostia to Bethesda":98,"Shared track: Rosslyn to L'Enfant":41,"Change: Takoma to Eastern Market":80,"Yellow: King St to Mt Vernon Sq":42,"SEC to Quincy Pl":59,"Blue: Largo to Pentagon":8,"Red: Bethesda to Dupont":63,"Orange: New Carrollton to Ballston":12,"Silver: Dulles to Union Station":70,"Green: Branch Ave to U Street":10,"Blue: Van Dorn to Arlington Cemetery":65,"Red: Glenmont to Shady Grove":5,"Yellow: Huntington to Gallery Place":8,"Orange: Vienna to Smithsonian":7,"Green: Greenbelt to Navy Yard":2}
+every rule kept
