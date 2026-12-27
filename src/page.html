@@ -181,14 +181,56 @@ h1 .t{color:var(--accent);}
           <div class="at-row" style="--k:#FF2222"><label for="sr">Red</label><input type="range" id="sr" min="1" max="15"><span class="at-val" id="vr"></span></div>
         </div>
         <div class="leg">Rings appear on trains this close to a station you're watching.</div></div></div>
-      <div class="sec" id="sec-about"><button class="sec-hdr" aria-expanded="false" data-sec="about"><span class="sec-t">About This Map<small id="say-about"></small></span><span class="chev"></span></button>
-        <div class="sec-body" id="body-about" hidden><div class="leg">Dark trains head south or west, light trains north or east. Headlights point the way a train is going. Tap a station, train, bus, plane or boat to learn more about it.</div>
-        <div class="leg" id="keyState"></div><div class="leg" id="updated"></div></div></div></section>
+      <div class="sec" id="sec-about"><button class="sec-hdr" id="aboutBtn" aria-haspopup="dialog"><span class="sec-t">About This Map<small>How It Works and Where the Data Comes From</small></span><span class="chev go"></span></button></div></section>
   </div>
 </div>
 <nav class="bar" id="bar" aria-label="Map controls">
   <button data-view="search"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.500" cy="8.500" r="6"/><path d="M13 13l4.500 4.500"/></svg><span>Search</span></button><button data-view="layers"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2l8 4.200-8 4.200-8-4.200zM2 10l8 4.200 8-4.200M2 13.800l8 4.200 8-4.200"/></svg><span>Layers</span></button><button data-view="style"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5l5-2 6 2 5-2v12l-5 2-6-2-5 2zM7 3v12M13 5v12"/></svg><span>Style</span></button><button data-view="goto"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 18s6-5.600 6-10a6 6 0 0 0-12 0c0 4.400 6 10 6 10z"/><circle cx="10" cy="8" r="2.200"/></svg><span>Go To</span></button><button data-view="menu"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg><span>Menu</span></button>
 </nav>
+<div class="about" id="about" role="dialog" aria-modal="true" aria-labelledby="aboutTitle" hidden>
+  <button class="panel-shut" id="aboutShut" aria-label="Close"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.500 4.500l11 11M15.500 4.500l-11 11"/></svg></button>
+  <div class="about-scroll" tabindex="-1"><article>
+    <h2 id="aboutTitle">About This Map</h2>
+    <p>Capital in Motion shows Washington's trains, and more, as they move. It is not run by or affiliated with Metro (WMATA) or any other operator. Feeds can be late, wrong or silent, so check with the operator before anything you can't miss.</p>
+    <p class="about-now"><span id="updated"></span> <span id="keyState"></span></p>
+
+    <h3>Reading the Map</h3>
+    <p>Dark trains head south or west, light trains north or east. Headlights point the way a train is going. Tap a station, train, bus, plane or boat to learn more about it. Buses, planes, boats and other extras can be switched on and off.</p>
+
+    <h3>Metro Trains</h3>
+    <p>Positions come from the server behind Metro's own train map. It is not a published service and may change without notice. Between reports the site moves each train along the track at its recent pace, so the spot you see is a close estimate. If no train has moved for two minutes, a notice says so.</p>
+    <p>Arrival times are Metro's own predictions. If those stop coming, the site estimates them from where the trains are, and says so above. Speeds are worked out from positions.</p>
+
+    <h3>When to Leave</h3>
+    <p>Walks follow mapped streets and paths at 3 mph. Where the site can't route a walk, it estimates from distance and says so. Train times marked <b>Live</b> are Metro's predictions; times marked <b>Scheduled</b> come from Metro's timetable, and nobody is tracking those trains yet.</p>
+    <p>Trains can come early, so the card gets you to the platform with a few minutes to spare. "Arrive by" allows for a slow ride. Both margins were set from real trains watched over a short period with track work, so neither is a guarantee. Bus rides are not planned.</p>
+
+    <h3>Planes</h3>
+    <p>Positions are what aircraft broadcast themselves, gathered by <a href="https://flyitalyadsb.com" target="_blank" rel="noopener">FlyItalyADSB</a> and <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a>. Not every aircraft appears. Heights near the ground are corrected with the air pressure at Reagan National.</p>
+    <p><b>From and To on a plane's card are usually not reported by that plane.</b> They mostly come from where the same flight number was seen to fly during the past week. When the site sees a takeoff or landing here itself, it uses that, and it drops a route that doesn't fit what it sees. Failing the past week, it falls back on a public route list that isn't checked.</p>
+    <p>So a route can be wrong, for example after a diversion or a schedule change. In a test in December 2026 on 183 real takeoffs and landings, the site named the airport correctly 169 times, wrongly once, and showed nothing 13 times. Only one end of each flight could be checked.</p>
+
+    <h3>Amtrak, MARC and VRE</h3>
+    <p>Amtrak positions come from <a href="https://amtraker.com" target="_blank" rel="noopener">Amtraker</a>, an unofficial service, about every three minutes. MARC and VRE positions come from their own live feeds, about every minute. These trains are never moved past their latest report. MARC and VRE stop times are the timetable plus the current delay. The VRE feed has not yet been checked against a real train.</p>
+
+    <h3>Buses</h3>
+    <p>Positions come from Metro and are typically 15 to 45 seconds old. A bus's route comes from today's schedule, with some gaps filled from OpenStreetMap. Detours are not known.</p>
+
+    <h3>Boats</h3>
+    <p>Positions are what boats broadcast, passed on by <a href="https://openwaters.io/ais/" target="_blank" rel="noopener">Open Waters</a>. Mostly larger boats broadcast, so kayaks and many small boats never show.</p>
+
+    <h3>Closures, Traffic and Weather</h3>
+    <p>Street closures cover the District only, from police traffic notices and city event permits. The list is never complete: a street with no closure listed may still be closed.</p>
+    <p>Traffic comes from <a href="https://www.tomtom.com" target="_blank" rel="noopener">TomTom</a> and colors each road by how its speed compares with usual.</p>
+    <p>Weather is the National Weather Service's latest report from Reagan National, which can be 40 minutes old or more. The label on the map shows its age.</p>
+
+    <h3>The Map Itself</h3>
+    <p>Stations and track are Metro's map data, by way of <a href="https://github.com/yanjz124/dc-metro-system" target="_blank" rel="noopener">yanjz124/dc-metro-system</a>. Streets, water and places draw on <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps</a>, <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, Open Data DC, MWCOG and the US Census. It is drawn with <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>.</p>
+
+    <h3>Your Privacy</h3>
+    <p>Saved places and settings stay in this browser. Places you type are matched in the browser, and what you typed is sent to OpenStreetMap only if you press Find. Walks are worked out in the browser, using path files downloaded for the area. The services named above can see that your browser asked them for data.</p>
+  </article></div>
+</div>
 <div class="notice" id="notice" role="status" hidden><span id="noticeText" style="flex:1"></span><button class="small-btn" id="noticeBtn"></button></div>
 
 <script>/*LEAFLET_JS*/</script>

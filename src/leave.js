@@ -70,7 +70,9 @@ function findMe(){
 const GAP=4,SOONER=3,SOON=90; // minutes
 // Minutes to be on the platform before the time given for a train: how early 1 train in 20 really comes, by line,
 // for a live time and for the timetable's (tools/leavecheck.js real).
-// Set from five and a half hours of real trains on the night of 2026-12-26, during track work.
+// Set from real trains on the night of 2026-12-26 and the Sunday after, during track work: 323 of 333 trips caught.
+// Blue 23 of 26 and Silver 34 of 38 fell short, some because a listed train never came, so the card says so. Weekday rush
+// hours were never watched, and the card says that too.
 // LATE: how many minutes past its time a ride ends, at worst, 19 times in 20. "Arrive by" is that late end.
 const LATE={RD:6,GR:7,YL:5,SV:4,OR:3,BL:5};
 const EARLY={RD:[4,5],GR:[4,4],YL:[3,6],SV:[4,5],OR:[4,5],BL:[5,8]},spareOf=(line,live)=>EARLY[line][live?0:1];
@@ -172,11 +174,13 @@ function words(r){
     return{big:`${r.foot} min Walk`,state:'',arrive:`Arrive ${clock(r.arrive)}${late}`,next:none?t?`Trains ${clock(t.leave)}`:'No Trains':'Quickest',
       nextLong:none?t?`No train now. Next: ${lead(t)}`:'No train is running for this.':'',side:!none&&t?`By train: ${lead(t)}.`:r.leave!==null?`Leave by ${at(r.leave)}.`:''};
   }
-  const go=mins(r.leave);
+  const go=mins(r.leave),shaky=[...new Set(r.legs.map(l=>l.line))].filter(l=>l==='BL'||l==='SV').map(l=>LINES[l].name.split(' ')[0]);
+  const day=new Date(ttDate(Math.floor(r.leave/1440)).replace(/(....)(..)(..)/,'$1-$2-$3T12:00Z')).getUTCDay(),t=r.leave%1440,rush=day>0&&day<6&&(t>=300&&t<570||t>=900&&t<1140);
+  const doubt=shaky.length?`${shaky.join(' and ')} trains miss their time about 1 trip in 10. Allow for the next chance. `:rush?'Not checked in weekday rush hours yet. Leave a little early. ':'';
   return{big:go<=0?'Leave Now':go<60?`Leave in ${go} min`:r.leave>=1680?at(r.leave):`Leave at ${clock(r.leave)}`,state:go<=1?' now':go<=4?' soon':'',go,
     arrive:`Arrive by ${clock(r.by)}${r.late?', late':''}`,likely:`likely ${clock(r.arrive).replace(/ .M/,'')}${r.late?`, ${r.late} min late`:''}`,next:r.last?'Last Train':r.next?`Next ${mins(r.next.leave)<60?when(r.next.leave):clock(r.next.leave)}`:'',
     nextLong:r.last?`Last train for now.${r.next?` After it: ${lead(r.next)}`:''}`:r.next?`Next chance: ${lead(r.next)}`:'',
-    side:(r.idle?'No train until then. ':'')+(r.foot<=r.total+10?`Walking all the way takes ${r.foot} min.`:'')};
+    side:(r.idle?'No train until then. ':'')+doubt+(r.foot<=r.total+10?`Walking all the way takes ${r.foot} min.`:'')};
 }
 //</decide>
 

@@ -661,6 +661,10 @@ function showView(){
 }
 $('panelBtn').onclick=()=>openPanel(panelView()==='menu'?'':'menu');
 $('closeBtn').onclick=()=>openPanel('');
+function openAbout(on){$('about').hidden=!on;if(on){const s=document.querySelector('.about-scroll');s.scrollTop=0;s.focus({preventScroll:true})}else $('aboutBtn').focus({preventScroll:true})}
+$('aboutBtn').onclick=()=>openAbout(true);
+$('aboutShut').onclick=()=>openAbout(false);
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('about').hidden){e.stopImmediatePropagation();openAbout(false)}},true);
 $('bar').onclick=e=>{const v=e.target.closest('button')?.dataset.view;if(!v)return;if(v==='search')openFinder(finder.hidden);else openPanel(panelView()===v?'':v)};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&panelIsOpen())openPanel('')});
 map.on('click popupopen',()=>{if(onPhone()&&panelIsOpen())openPanel('')}); // a tapped train's card would open behind the sheet
