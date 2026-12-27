@@ -124,7 +124,7 @@ function* riverNames({g,z,at,W,H,view,test,mark}){
 }
 // Where the Union Station building is drawn over its stop it stands just above the dot, which shows at every zoom like
 // any other stop on the line. Tapping anywhere on the building gives the times too.
-let unionSize=0,unionShown=0;
+let unionSize=0;
 function fitUnion(){
   if(unionSize===unionShown)return;unionShown=unionSize;
   const s=stations.find(s=>s.name==='Union Station'),w=Math.round(unionSize)||20,h=Math.round(unionSize*.82)||20;

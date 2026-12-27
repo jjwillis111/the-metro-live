@@ -1138,8 +1138,8 @@ body.sheet-open :is(.title-block,.notice,.leaflet-bottom){opacity:0;}
 .tog{transition:background .2s,border-color .2s;}
 .hdr-btn,.lock-btn,.small-btn,.dir-btn,.line-lbl{transition:background-color .2s,border-color .2s,color .2s;}
 /* trains, drawn boats and names lift off for a zoom and settle back in */
-:is(.leaflet-trains-pane,.leaflet-boats-pane,.leaflet-labels-pane)>canvas{transition:opacity .3s ease;}
-:is(.leaflet-trains-pane,.leaflet-boats-pane,.leaflet-labels-pane)>canvas[style*="opacity: 0"]{transition-duration:.1s;}
+:is(.leaflet-trains-pane,.leaflet-underunion-pane,.leaflet-boats-pane,.leaflet-labels-pane)>canvas{transition:opacity .3s ease;}
+:is(.leaflet-trains-pane,.leaflet-underunion-pane,.leaflet-boats-pane,.leaflet-labels-pane)>canvas[style*="opacity: 0"]{transition-duration:.1s;}
 .stop-dot{transition:width .25s ease,height .25s ease,border-width .25s ease,transform .25s ease;}
 .plane,.ship{will-change:transform;}
 }
@@ -2920,13 +2920,19 @@ map.createPane('trains').style.cssText+='z-index:640;pointer-events:none';
 const tcv=map.getPane('trains').appendChild(document.createElement('canvas')),screen_=tcv.getContext('2d');
 let tx=screen_; // lent to a car's picture while it is being inked, then handed back
 let origin=null,tdpr=1,carL=15,carW=10,mpp=15;
+// Red Line trains pass behind Union Station, as Amtrak's do: one that reaches the building is inked on this second sheet,
+// which lies under the landmarks and names. labels.js sets unionShown, the building's width, or 0 when it isn't over its stop.
+let unionShown=0;
+map.createPane('underunion').style.cssText+='z-index:446;pointer-events:none';
+const ucv=map.getPane('underunion').appendChild(document.createElement('canvas')),under_=ucv.getContext('2d');
 function trainStage(){
   const s=map.getSize();if(!s.x||zooming())return;const px=Math.round(s.x*.3),py=Math.round(s.y*.3),z=map.getZoom(),W=s.x+2*px,H=s.y+2*py;
   tdpr=Math.min(devicePixelRatio||1,2);tcv.width=W*tdpr;tcv.height=H*tdpr;tcv.style.width=W+'px';tcv.style.height=H+'px';
   origin=map.containerPointToLayerPoint([-px,-py]);L.DomUtil.setPosition(tcv,origin);
+  ucv.width=tcv.width;ucv.height=tcv.height;ucv.style.width=tcv.style.width;ucv.style.height=tcv.style.height;L.DomUtil.setPosition(ucv,origin);
   PATHS.forEach(p=>p.lp=p.xy.map(c=>{const q=map.latLngToLayerPoint(c);return[q.x-origin.x,q.y-origin.y]}));
   [carL,carW]=z<=10?[6,5]:z<=11?[8,6.5]:z<=12?[11,8.5]:z<=13?[14,10.5]:z<14?[16,12]:z<15?[22,16]:z<16?[27,19]:[32,23];if(T.carScale){carL*=T.carScale;carW*=T.carScale}
-  mpp=156543*Math.cos(38.9*Math.PI/180)/2**z;tcv.style.opacity=1;drawTrains();
+  mpp=156543*Math.cos(38.9*Math.PI/180)/2**z;tcv.style.opacity=1;ucv.style.opacity=1;drawTrains();
 }
 function spot(p,d){
   d=Math.max(0,Math.min(p.len,d));let lo=0,hi=p.dist.length-1;while(hi-lo>1){const m=lo+hi>>1;p.dist[m]<=d?lo=m:hi=m}
@@ -2961,8 +2967,8 @@ function stamp(key,l,w,draw){
   if(!c){
     if(cars_.size>700)cars_.clear();
     c=document.createElement('canvas');c.width=Math.ceil(half*2*fine);c.height=Math.ceil(tall*2*fine);
-    tx=c.getContext('2d');tx.scale(fine,fine);tx.translate(half,tall);
-    try{draw()}finally{tx=screen_}
+    const sheet=tx;tx=c.getContext('2d');tx.scale(fine,fine);tx.translate(half,tall);
+    try{draw()}finally{tx=sheet}
     cars_.set(key,c);
   }
   tx.drawImage(c,-half,-tall,c.width/fine,c.height/fine);
@@ -3019,11 +3025,15 @@ function drawTrains(){
   const W=tcv.width/tdpr,H=tcv.height/tdpr,l=carL,w=carW,step=(l+1.6)*mpp,z=map.getZoom(),beat=calm?.5:(Math.sin(performance.now()/190)+1)/2;
   tx.setTransform(tdpr,0,0,tdpr,0,0);tx.clearRect(0,0,W,H);
   drawBoats();
+  under_.setTransform(tdpr,0,0,tdpr,0,0);under_.clearRect(0,0,W,H);
+  let door=null; // the foot of the building, where its stop is
+  if(unionShown){const q=map.latLngToLayerPoint(stations.find(s=>s.name==='Union Station').marker.getLatLng());door=[q.x-origin.x,q.y-origin.y]}
+  const atUnion=cars=>!!door&&cars.some(c=>Math.abs(c.x-door[0])<unionShown/2+l/2&&c.y>door[1]-unionShown*.82-l/2&&c.y<door[1]+l/2);
   const list=[...ghosts,...trains.values()].filter(t=>t.show>0).sort((a,b)=>(alerts[a.id]?1:0)-(alerts[b.id]?1:0));
   const tags=[],half=step; // a train is two cars long
   for(const t of list){t.mid=Math.max(half,Math.min(t.path.len-half,t.shown));t.at=spot(t.path,t.mid)}
   for(const t of list){
-    const seen=tx.globalAlpha=soft(t.show);
+    const seen=soft(t.show);
     const n=2,s=t.dir?1:-1,mid=t.mid,c0=t.at; // two cars: short enough to show where the train really is
     if(c0[0]<-80||c0[1]<-80||c0[0]>W+80||c0[1]>H+80)continue;
     const side=leanOf(t,list,half*2/mpp)*(z>=14?w*.24:z>=12?w*.3:2);
@@ -3032,7 +3042,8 @@ function drawTrains(){
       const c=mid+s*((n-1)/2-i)*step,a=spot(t.path,c+s*l*mpp*.42),b=spot(t.path,c-s*l*mpp*.42),g=Math.atan2(a[1]-b[1],a[0]-b[0]);
       cars.push({x:(a[0]+b[0])/2-Math.sin(g)*side,y:(a[1]+b[1])/2+Math.cos(g)*side,g,nose:!i,tail:i===n-1});
     }
-    if(z>=12.5&&labelsOn.letters)tags.push([t.line,cars[1],w,seen]);
+    tx=t.line==='RD'&&atUnion(cars)?under_:screen_;tx.globalAlpha=seen;
+    if(z>=12.5&&labelsOn.letters)tags.push([t.line,cars[1],w,seen,tx]);
     { // a soft shadow under each train by day; on the printed maps at night, a glow in its line's colour
       const dark=NIGHT&&LOOK!=='modern',d=l*.34,[p,q]=[cars[0],cars[1]].map((c,i)=>{const k=i?-d:d;return[c.x+Math.cos(c.g)*k,c.y+Math.sin(c.g)*k]});
       const long=Math.hypot(p[0]-q[0],p[1]-q[1]),sprite=shade(dark?color:null,Math.round(long),w),pad=w*1.5;
@@ -3064,12 +3075,12 @@ function drawTrains(){
   }
   // line letters, so nobody has to tell the lines apart by color alone
   const h=z>=15?17:15,shown=[];tx.font=`700 ${h*.68}px Arial,Helvetica,sans-serif`;tx.textAlign='center';tx.textBaseline='middle';
-  for(const[l,c,w,seen]of tags){tx.globalAlpha=seen;const steep=Math.abs(Math.sin(c.g))>.7,x=c.x+(steep?w*.62+13:0),y=c.y-(steep?0:w*.62+h*.62);
+  for(const[l,c,w,seen,sheet]of tags){tx=sheet;tx.globalAlpha=seen;tx.font=`700 ${h*.68}px Arial,Helvetica,sans-serif`;tx.textAlign='center';tx.textBaseline='middle';const steep=Math.abs(Math.sin(c.g))>.7,x=c.x+(steep?w*.62+13:0),y=c.y-(steep?0:w*.62+h*.62);
     if(shown.some(q=>Math.abs(q[0]-x)<24&&Math.abs(q[1]-y)<h+1))continue;shown.push([x,y]);
     tx.beginPath();tx.roundRect(x-11,y-h/2,22,h,h/2);tx.fillStyle=LINES[l].line;tx.fill();tx.strokeStyle='rgba(10,6,4,.75)';tx.lineWidth=1.2;tx.stroke();tx.fillStyle=inkOn(LINES[l].line);tx.fillText(l,x,y+mid(tx,l))}
-  tx.globalAlpha=1;
+  under_.globalAlpha=1;tx=screen_;tx.globalAlpha=1;
 }
-map.on('zoomstart',()=>{tcv.style.opacity=0;bcv.style.opacity=0;lc.style.opacity=0});
+map.on('zoomstart',()=>{ucv.style.opacity=0;tcv.style.opacity=0;bcv.style.opacity=0;lc.style.opacity=0});
 
 // ── Close-up landmark drawings, in a 100 by 100 box standing on y = 94, painted back to front ──
 const box=(x,y,w,h)=>`M${x} ${y}h${w}v${h}h${-w}Z`;
@@ -3899,7 +3910,7 @@ function* riverNames({g,z,at,W,H,view,test,mark}){
 }
 // Where the Union Station building is drawn over its stop it stands just above the dot, which shows at every zoom like
 // any other stop on the line. Tapping anywhere on the building gives the times too.
-let unionSize=0,unionShown=0;
+let unionSize=0;
 function fitUnion(){
   if(unionSize===unionShown)return;unionShown=unionSize;
   const s=stations.find(s=>s.name==='Union Station'),w=Math.round(unionSize)||20,h=Math.round(unionSize*.82)||20;
