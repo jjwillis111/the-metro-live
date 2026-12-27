@@ -77,7 +77,7 @@ const doorsRead=s=>{const list=s.codes.flatMap(c=>TT.doors[c]||[]);return list.l
 function closest(ll,n){
   const near=stations.map(s=>{const doors=doorsOf(s);return{s,doors,d:Math.min(...doors.map(d=>metres(ll,d)))}}).sort((a,b)=>a.d-b.d).slice(0,5);
   const w=walks(ll,near.map(x=>({id:x.s.name,doors:x.doors})));
-  return near.map(x=>{const r=w[x.s.name],door=x.doors.reduce((a,b)=>metres(r.door,b)<metres(r.door,a)?b:a);return{...r,s:x.s,door}}).sort((a,b)=>a.min+a.door[2]-b.min-b.door[2]).slice(0,n);
+  return near.map(x=>{const r=w[x.s.name],door=x.doors.reduce((a,b)=>metres(r.door,b)<metres(r.door,a)?b:a);return{...r,s:x.s,door}}).sort((a,b)=>a.min+a.door[2]-b.min-b.door[2]).filter((x,i,l)=>x.min<=l[0].min+25).slice(0,n); // no hike to a far one while another is close
 }
 const minsAt=(door,plat)=>door.mins[plat]??door[2];
 // Every way to get there: walk to a station, take a train (changing if need be), walk on.
@@ -118,10 +118,11 @@ function decide(from,place,was){
   if([on,...starts,...ends].some(w=>w.pending))return{...base,kind:'wait'}; // walks being worked out: a guess now would only change in a moment
   const worth=w=>w.walk+w.walkOn<=foot-3; // a ride that saves no walking is no help
   const look=(a,b,each)=>ways(starts,ends,a,b,each).filter(worth);
-  let all=due===null?look(now-1,now+50,6):look(Math.max(now-1,due-110),Math.max(due,now+50),99);
-  if(!all.some(w=>w.leave>=now+GAP+1&&w.st===starts[0].s))all=all.concat(look(now+50,now+540,2)); // late at night: on to the morning's first
+  const soon=due===null||due<=now+50,open=soon?now-1:Math.max(now-1,due-110); // for a time to be there by, only the trains around it: nobody sets out the night before
+  let all=soon?look(open,now+50,6):look(open,due,99);
+  if(!all.some(w=>soon?w.leave>=now+GAP+1&&w.st===starts[0].s:w.leave>=now))all=all.concat(look(soon?now+50:open,open+540,2)); // late at night: on to the morning's first
   const first=Math.min(...all.filter(w=>w.leave>=now&&w.st===starts[0].s).map(w=>w.leave));
-  if((due===null||due<=now+50)&&first<1e9&&first>now+25)all=look(now-1,first+50,4); // nothing soon close by: weigh everything around that train, or a hike to a farther station would win
+  if(soon&&first<1e9&&first>now+25)all=look(now-1,first+50,4); // nothing soon close by: weigh everything around that train, or a hike to a farther station would win
   let pick=null;
   const can=all.filter(w=>w.leave>=now),onTime=due===null?[]:can.filter(w=>w.arrive<=due);
   if(onTime.length)pick=onTime.sort((a,b)=>b.leave-a.leave||soonest(a,b))[0]; // the latest you can leave
@@ -148,13 +149,13 @@ function decide(from,place,was){
 let planned=new Map();const said=new Map();
 function plan(from,place){
   const key=JSON.stringify([from,place.ll,place.by||'',trip.nudge]);let r=planned.get(key);
-  if(!r){r=decide(from,place,said.get(key));planned.set(key,r);if(r.kind!=='wait'&&r.kind!=='down')said.set(key,r)}
+  if(!r){r=decide(from,place,said.get(key));if(r.kind!=='wait'&&r.kind!=='down'){planned.set(key,r);said.set(key,r)}}
   return r;
 }
 // The answer in words, for both views: the big line, when you arrive, and what comes after.
 function words(r){
   const exact=ttExact(),at=m=>clock(m)+(m>=1680&&ttNow()<1440?' Tomorrow':''),mins=m=>Math.floor(m-exact); // whole minutes left, never rounded up
-  const when=m=>mins(m)<60?`in ${Math.max(0,mins(m))} min`:`at ${at(m)}`,lead=w=>`leave ${when(w.leave)}, arrive ${clock(w.arrive)}`;
+  const when=m=>mins(m)<60?`in ${Math.max(0,mins(m))} min`:`at ${at(m)}`,lead=w=>`leave ${when(w.leave)}, arrive ${clock(w.arrive)}${r.due!==null&&w.arrive>r.due?`, ${w.arrive-r.due} min late`:''}`;
   if(r.kind==='wait'||r.kind==='down')return{big:r.kind==='down'?'Train Times Not Loading':'Getting Train Times…',state:'',arrive:r.kind==='down'?'Trying again.':'',next:'',nextLong:'',side:r.kind==='down'?`Walking all the way takes ${r.foot} min.`:''};
   const late=r.late?` (${r.late} min late)`:'';
   if(r.kind==='walk'){
@@ -186,10 +187,10 @@ const hhmm=t=>new Date('2000-01-01T'+t).toLocaleTimeString('en-US',{hour:'numeri
 const ttTag=live=>live?'<i class="live">Live</i>':'<i class="sched">Scheduled</i>';
 const delayed=legs=>[...new Set(legs.map(l=>l.line))].filter(c=>incidents.some(i=>/delay/i.test(i.IncidentType+' '+i.Description)&&String(i.LinesAffected).split(/[;\s,]+/).includes(c)));
 const warnOf=r=>delayed(r.legs?.length?r.legs:r.train?.legs||[]);
-// a place in two lines: when to leave, when you get there, the next chance, and which train
-function row(pl,i){
+// a place in three short lines: when to leave; when you get there and the next chance; which train
+function tripRow(pl,i){
   const r=plan(origin0(),pl),w=words(r),lead=r.kind==='train'&&r.legs[0];
-  return`<button class="pl mini" data-open="${i}"${trip.mini?'':' aria-expanded="false"'}><span class="m1"><b>${esc(pl.name)}</b><em class="lv-go${w.state}">${w.big}</em></span><span class="m2">${w.arrive?`<span>${w.arrive}</span>`:''}${w.next?`<span>${w.next}</span>`:''}${lead?`<span class="m3">${dirBadge(lead.line,headingTo(lead.line,lead.from,lead.dest)??0)}${ttTag(lead.live)}${warnOf(r).length?'<i class="warn">⚠</i>':''}</span>`:''}</span></button>`;
+  return`<button class="pl mini" data-open="${i}"${trip.mini?'':' aria-expanded="false"'}><span class="m1"><b>${esc(pl.name)}</b><em class="lv-go${w.state}">${w.big}</em></span><span class="m2">${w.arrive?`<span>${w.arrive}</span>`:''}${w.next?`<span>${w.next}</span>`:''}</span>${lead?`<span class="m3">${dirBadge(lead.line,headingTo(lead.line,lead.from,lead.dest)??0)}<span>${clock(lead.dep)} at ${esc(niceName(r.st.name))}</span>${ttTag(lead.live)}${warnOf(r).length?'<i class="warn">⚠</i>':''}</span>`:''}</button>`;
 }
 // the change of size is eased
 function setMini(on){
@@ -197,16 +198,13 @@ function setMini(on){
   box.animate([{height:was+'px',opacity:.35,overflow:'hidden'},{height:box.offsetHeight+'px',opacity:1,overflow:'hidden'}],{duration:320,easing:'cubic-bezier(.4,0,.2,1)'});
 }
 function card(pl,i){ // i is its place in the list, or 'q' for one that is only being looked up
-  if(openTrip!==i)return row(pl,i);
+  if(openTrip!==i)return tripRow(pl,i);
   const r=plan(origin0(),pl),w=words(r),step=t=>`<span class="step">${t}</span>`; // one step of the trip to a line
   let how='';
   if(r.kind==='train'){
-    how=step(`${w.go>0?`Leave ${clock(r.leave)}, walk`:'Walk'} ${r.walk} min to ${esc(niceName(r.st.name))}, ${r.down} down to the train, ${SPARE} to spare`);
-    r.legs.forEach((l,n)=>{
-      if(n)how+=step(`Change at ${esc(niceName(l.from.name))}, ${l.dep-r.legs[n-1].arr} min`);
-      how+=step(`${dirBadge(l.line,headingTo(l.line,l.from,l.dest)??0)} ${clock(l.dep)} to ${esc(niceName(l.dest.name))}, ${l.arr-l.dep} min ${ttTag(l.live)}`);
-    });
-    how+=step(`Off at ${esc(niceName(r.end.name))}, walk ${r.up+r.walkOn} min`);
+    const ride=(l,on)=>step(`${dirBadge(l.line,headingTo(l.line,l.from,l.dest)??0)} ${clock(l.dep)} to ${esc(niceName(l.dest.name))} ${ttTag(l.live)}`)+step(`Ride ${l.arr-l.dep} min to ${esc(niceName(l.to.name))}, ${on}`);
+    how=step(`${clock(r.leave)} walk ${r.walk} min to ${esc(niceName(r.st.name))}`)+step(`${r.down} min down, ${SPARE} to spare`);
+    r.legs.forEach((l,n)=>how+=ride(l,n<r.legs.length-1?`${r.legs[n+1].dep-l.arr} min to change`:`walk ${r.up+r.walkOn}`));
   }
   if(w.arrive)how+=`<span class="step pl-arrive">${w.arrive}${r.kind==='train'?` <small>${r.total} min</small>`:''}</span>`;
   const notes=[];
@@ -215,7 +213,7 @@ function card(pl,i){ // i is its place in the list, or 'q' for one that is only 
   if(r.kind==='train'&&!official())notes.push("Live times aren't coming in, so these are from the timetable.");
   if(r.guess1)notes.push('Walk estimated from distance.');
   const tools=i==='q'?`<div class="pl-tools"><button data-keep>Save</button><button data-clear>Clear</button></div>`:managing?`<div class="pl-tools"><button data-edit="${i}">Edit</button><button data-del="${i}">Remove</button></div>`:'';
-  return`<div class="pl"><button class="pl-head" data-open="${i}" aria-expanded="true"><b>${esc(pl.name)}</b>${pl.by?`<span>By ${hhmm(pl.by)}</span>`:''}</button><div class="lv-go${w.state}">${w.big}</div>${how?`<p>${how}</p>`:''}${w.nextLong?`<div class="pl-next">${w.nextLong}</div>`:''}${notes.length?`<p class="pl-note">${notes.join(' ')}</p>`:''}${tools}</div>`;
+  return`<div class="pl"><button class="pl-head" data-open="${i}" aria-expanded="true"><b>${esc(pl.name)}</b>${pl.by?`<span>By ${hhmm(pl.by)}</span>`:''}</button><div class="lv-go${w.state}">${w.big}</div>${how?`<p>${how}</p>`:''}${w.nextLong?`<div class="pl-next">${w.nextLong.replace(/, (arrive .*)$/,' <small>$1</small>')}</div>`:''}${notes.length?`<p class="pl-note">${notes.join(' ')}</p>`:''}${tools}</div>`;
 }
 // ── The walks of the open trip, drawn on the map ──
 map.createPane('walk').style.zIndex=600;
@@ -241,8 +239,10 @@ function fitTrip(){ // bring the whole trip into view, clear of the card
 }
 function showWalks(i){openTrip=i;drawnTrip=true;renderLeave();setTimeout(fitTrip,250)}
 const startName=()=>trip.useGps&&here?'Where You Are':trip.from?.label||'';
+let plannedFor='';
 function renderLeave(){
-  if(!trip.on)return;planned.clear();
+  if(!trip.on)return;
+  const now=ttNow()+'|'+predAt+official()+wkRound;if(now!==plannedFor){plannedFor=now;planned.clear()} // the same facts give the same answer: only the words are redone
   const out=lvq('.lv-out'),edit=lvq('.lv-edit'),none=!tripForm&&!trip.places.length&&!quick;
   edit.textContent=tripForm?'Cancel':managing?'Done':'Edit';edit.hidden=!tripForm&&!trip.places.length;
   lvq('.lv-name').textContent=tripPick?'Tap the Map':!tripForm?'When to Leave':tripForm.start?'Start From':tripForm.quick?'Where To?':'Your Place';
@@ -254,7 +254,7 @@ function renderLeave(){
   if(none){out.innerHTML='<p>Look up anywhere, or save work and a few other places. This shows when to walk out the door.</p><div class="pl-tools"><button class="lv-add" data-quick>Where To?</button><button class="lv-add">Save a Place</button></div>';out.dataset.was='';drawTrip();return}
   const from=origin0();let html;
   if(!from)html=`<p>${gpsState==='denied'?'Location is turned off for this site.':'Finding where you are…'} You can also type where you start.</p><div class="pl-tools"><button data-start>Set Starting Point</button></div>`;
-  else if(small)html=(quick?row(quick,'q'):'')+trip.places.map(row).join('');
+  else if(small)html=(quick?tripRow(quick,'q'):'')+trip.places.map(tripRow).join('');
   else html=(quick?card(quick,'q'):'')+trip.places.map(card).join('')+
     `<div class="pl-foot"><button class="lv-from" data-start>From <u>${esc(startName())}</u></button>${managing?`<div class="pl-tools"><button data-nudge="-1">Walk −1</button><b>${trip.nudge>=0?'+':''}${trip.nudge} min</b><button data-nudge="1">Walk +1</button></div>`:''}<div class="pl-tools"><button data-quick>Where To?</button>${trip.places.length<4?'<button class="lv-add">Save a Place</button>':''}</div></div>`;
   if(out.dataset.was!==html||!out.innerHTML){out.innerHTML=html;out.dataset.was=html} // leave buttons alone while nothing changes
