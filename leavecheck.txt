@@ -1,0 +1,5 @@
+17 readings, 0 failed
+Left when told: 0 caught the train named, 0 missed it, 0 not seen by WMATA's list
+408 answers checked {"train/live":165,"train":109,"train/change/live":73,"train/change":27,"walk/near":34}
+retimed by WMATA: {"Change: Takoma to Eastern Market":9,"Change: Anacostia to Bethesda":5,"Quincy Pl to SEC":1,"Quincy Pl to Senate":1,"SEC to Quincy Pl":2,"Shared track: Rosslyn to L'Enfant":1,"Red: Bethesda to Dupont":1,"Red: Glenmont to Shady Grove":1,"Silver: Dulles to Union Station":2}
+every rule kept
