@@ -1,6 +1,6 @@
 // ── Choosing a map ────────────────────────────────────────────────
 $('mapPicks').innerHTML=LOOKS.map(([k,n,d])=>`<button class="pick p-${k}" data-k="${k}" aria-pressed="${k===LOOK}"><i></i><b>${n}</b><small>${d}</small></button>`).join('');
-function reopen(){try{sessionStorage.setItem('metroLive.view',JSON.stringify({c:map.getCenter(),z:map.getZoom(),panel:panelView()}))}catch{}}
+function reopen(){try{sessionStorage.setItem('metroLive.view',JSON.stringify({c:map.getCenter(),z:map.getZoom(),panel:panelView(),once:true}))}catch{}}
 $('mapPicks').onclick=e=>{const k=e.target.closest('.pick')?.dataset.k;if(!k||k===LOOK)return;store.set('look',k);reopen();const q=new URLSearchParams(location.search);q.set('map',k);location.search=q};
 function switchRow(where,name,note,on,click){const b=document.createElement('button');b.className='line-row plain';b.setAttribute('aria-pressed',on);b.innerHTML=`<span class="line-lbl">${name}<small>${note}</small></span><span class="tog"></span>`;b.onclick=()=>click(b);$(where).append(b);return b}
 switchRow('styleRows',LOOK==='modern'?'Dark Mode':'Night Version','Black Background, for OLED Screens',NIGHT,()=>{store.set('night',!NIGHT);reopen();location.reload()});
@@ -359,4 +359,4 @@ setInterval(()=>{if(!document.hidden)renderLeave()},10000);
 // a page looked at again after a while is stale: say what is true now, then again with fresh trains
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){renderLeave();pollWmata()}});
 setTimeout(()=>showTrip(trip.on)); // once the whole page has run: the card draws with parts that come later in it
-if(last?.panel)setTimeout(()=>openPanel(last.panel===true?'layers':last.panel));
+if(last?.once&&last.panel)setTimeout(()=>openPanel(last.panel)); // "once" skips what older versions left saved in an open tab

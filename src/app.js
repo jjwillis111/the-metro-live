@@ -125,7 +125,9 @@ function fade(el,on,then){
 }
 const ease=(now,to,step)=>still?to:now<to?Math.min(to,now+step):Math.max(to,now-step),soft=x=>x*x*(3-2*x);
 let locked=store.get('locked',null); // a view the visitor chose to hold on to
-const last=locked||(()=>{try{return JSON.parse(sessionStorage.getItem('metroLive.view'))}catch{return null}})(); // keep the spot when switching maps
+// The spot and open panel carry over the reload that switching maps makes, and no further: read once, then thrown away.
+const heldView=(()=>{try{const v=JSON.parse(sessionStorage.getItem('metroLive.view'));sessionStorage.removeItem('metroLive.view');return v}catch{return null}})();
+const last=locked||heldView;
 const map=L.map('map',{center:last?.c||T.center,zoom:last?.z||13,zoomControl:false,minZoom:9,zoomSnap:.5,wheelPxPerZoomLevel:90});
 map.createPane('river').style.zIndex=150;
 map.attributionControl.setPrefix(false); // Leaflet's licence notice travels with its code
@@ -647,6 +649,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){poll();po
 // Style and Go To as buttons down the right side (see dock, at the end) and Menu in the top bar.
 const onPhone=()=>matchMedia('(max-width:600px)').matches,panelIsOpen=()=>!$('panel').classList.contains('hidden'),panelView=()=>panelIsOpen()&&$('panel').dataset.view;
 function openPanel(view){
+  if(view==='layers'&&!onPhone())view=''; // a computer has the layers as buttons down the side, not in a panel
   const p=$('panel'),was=panelIsOpen()&&onPhone()&&view?p.offsetHeight:0;
   if(view){p.dataset.view=view;openFinder(false);if(onPhone())map.closePopup()}
   p.classList.toggle('hidden',!view);document.body.classList.toggle('panel-open',!!view);
