@@ -364,7 +364,8 @@ async function pollRail(){
     await Promise.all([amtrak,local]);
     railBusy=false;if(!railOn)return;
     const late=sys=>Date.now()-(railGot[sys]||0)>180000,out=['amtrak','marc','vre'].filter(late);
-    railNote=out.length===3?'No Data':'';
+    // one feed going quiet is named, or its trains would just vanish as though none were running
+    railNote=out.length===3?'No Data':out.length?`No ${RAIL_NAME[out[0]]}`:'';
     takeRail();
   }
   clearTimeout(railTimer);railTimer=setTimeout(pollRail,30000);

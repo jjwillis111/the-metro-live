@@ -14,11 +14,15 @@ map.on('resize',()=>{wxSize();if(wxLayer)wxDraw(true)});
 
 // ── Reading the report ──
 const WX_COVER={CLR:0,SKC:0,FEW:.25,SCT:.5,BKN:.75,OVC:1,VV:1};
+// the hourly report often comes with its cloud list empty, though its own text (METAR, in hundreds of feet) has the clouds
+const wxLayers=p=>p.cloudLayers?.length?p.cloudLayers:[...String(p.rawMessage||'').split(' RMK')[0].matchAll(/\b(FEW|SCT|BKN|OVC|VV)(\d{3})\b/g)].map(m=>({amount:m[1],base:{value:m[2]*30.48}}));
+// some of the station's records carry only a temperature: they say nothing about the sky, so it isn't called clear on them
+const wxSays=p=>!!(p.textDescription||p.rawMessage||p.presentWeather?.length||p.cloudLayers?.length);
 function wxRead(features,now){
   const list=features.map(f=>f.properties).filter(p=>p&&now-Date.parse(p.timestamp)<WX_OLD).sort((a,b)=>Date.parse(b.timestamp)-Date.parse(a.timestamp));
-  if(!list.length)return null;
+  const top=list.find(wxSays);if(!top)return null;
   // between the hourly reports the station's own sensor sends short ones, which can't see above 12,000 ft
-  const top=list[0],full=list.find(p=>p.rawMessage&&now-Date.parse(p.timestamp)<75*60000),layers=[...(top.cloudLayers||[]),...(full&&full!==top?full.cloudLayers||[]:[])];
+  const full=list.find(p=>p.rawMessage&&now-Date.parse(p.timestamp)<75*60000),layers=[...wxLayers(top),...(full&&full!==top?wxLayers(full):[])];
   let low=0,high=0;
   for(const c of layers){const n=WX_COVER[c.amount]||0;if(c.base?.value>=6000)high=Math.max(high,n);else low=Math.max(low,n)}
   const w={at:Date.parse(top.timestamp),low,high,rain:0,snow:0,drizzle:0,ice:0,fog:0,haze:0,thunder:false};

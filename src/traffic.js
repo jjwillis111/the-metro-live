@@ -52,7 +52,7 @@ if(TOMTOM){
   const cv=map.getPane('traffic').appendChild(document.createElement('canvas')),g=cv.getContext('2d');
   // Squares are 512 points wide, one zoom out, and none beyond the Washington area: a quarter as many requests.
   // One that has been fetched is kept for five minutes, so zooming back and forth asks for nothing new.
-  const FRESH=290000,NEAR=10,CLOSE=16,held=new Map(),asked=new Set(),refused=new Map();
+  const FRESH=290000,OLD=15*60000,NEAR=10,CLOSE=16,held=new Map(),asked=new Set(),refused=new Map();
   const AREA=[[39.25,-77.6],[38.55,-76.75]].map(c=>map.project(c,0).divideBy(256));
   const level=z=>Math.max(NEAR,Math.min(CLOSE,Math.round(z))),name=(z,x,y)=>z+'/'+x+'/'+y;
   // the squares of one level under a box of the map (the whole world is 0 to 1 each way)
@@ -125,6 +125,8 @@ if(TOMTOM){
     finally{asked.delete(k)}
   }
   function gather(){ // asks for what the view lacks, or has had for five minutes; none while the page is hidden
+    let gone=false;for(const[k,t]of held)if(Date.now()-t.at>OLD){held.delete(k);gone=true} // old speeds are not left up as today's
+    if(gone)draw();
     const z=map.getZoom(),size=map.getSize();if(!on||document.hidden||zooming()||!size.x||z<=NEAR-.5)return;
     const a=map.project(map.containerPointToLatLng([0,0]),0),b=map.project(map.containerPointToLatLng(size),0);
     for(const c of under(level(z),a.x/256,a.y/256,b.x/256,b.y/256)){const t=held.get(name(c.z,c.x,c.y));if(!t||Date.now()-t.at>FRESH)fetchOne(c)}

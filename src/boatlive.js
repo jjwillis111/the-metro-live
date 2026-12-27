@@ -20,7 +20,7 @@ function shipIcon(s){
 function shipHtml(s){
   const a=s.a,row=(k,v)=>`<div class="popup-row"><span>${k}</span><span>${esc(String(v))}</span></div>`;
   return`<div class="popup-title">${esc(a.name||'Boat')}</div>`+row('Type',shipKind(a.type))+row('Speed',underway(a)?Math.round(a.sog*1.15078)+' mph':'Not Moving')+
-    (a.destination?row('Headed To',a.destination):'')+(a.length?row('Length',Math.round(a.length*3.28084)+' ft'):'');
+    row('Last Heard',Math.max(0,Math.round((Date.now()-s.heard)/60000))<1?'Just Now':`${Math.round((Date.now()-s.heard)/60000)} min Ago`)+(a.destination?row('Headed To',a.destination):'')+(a.length?row('Length',Math.round(a.length*3.28084)+' ft'):'');
 }
 function shipAt(s){ // carry a moving boat forward along its course, for at most a minute
   const t=underway(s.a)&&s.a.cog<360?Math.min((Date.now()-s.heard)/1000,60):0,d=(s.a.sog||0)*.514444*t,h=(s.a.cog||0)*Math.PI/180;
