@@ -51,10 +51,10 @@ function check(t,r,was,now,feedMoved){
     no(/Walk/.test(w.big),'walk not named: '+w.big);
   }else{
     // the steps add up
-    let at=r.leave+r.walk+r.down;no(r.legs[0].dep-at===1,'does not reach the platform with a minute to spare');
+    let at=r.leave+r.walk+r.down;no(r.legs[0].dep-at===r.spare&&r.spare>0,'does not reach the platform with time to spare');
     r.legs.forEach((l,n)=>{no(l.arr>l.dep,'ride takes no time');if(n){no(l.dep-r.legs[n-1].arr>=1,'no time to change');no(l.from===r.legs[n-1].to,'changes at two places')}});
     no(r.legs.at(-1).arr+r.up+r.walkOn===r.arrive,'end does not add up');no(r.arrive-r.leave===r.total,'total is off');
-    no(r.leave>=now-1,'train already gone');
+    no(r.leave>now-r.spare,'train already gone');
     no(!/Walk/.test(w.big),'walk in the headline while a train runs');
     if(r.next){no(r.next.leave>=r.leave+4,'next chance only '+(r.next.leave-r.leave)+' min after');no(r.next.leave>=now+3,'next chance in '+(r.next.leave-now));no(r.next.arrive>r.arrive,'next chance is no later');no(!w.next||!/in [01] min/.test(w.next+w.nextLong),'words: '+w.nextLong)}
     no(r.next||r.last,'no next chance and not called the last');
@@ -65,7 +65,7 @@ function check(t,r,was,now,feedMoved){
   // no change without a reason
   if(was&&was.due!==r.due)was=null; // on to the next day's time to be there by
   if(was&&was.kind==='train'&&r.kind==='train'&&r.legs[0].dep!==was.legs[0].dep){
-    const gone=was.leave<now-1,better=r.arrive+r.legs.length<=was.arrive+was.legs.length-3;
+    const gone=was.leave<=now-was.spare,better=r.arrive+r.legs.length<=was.arrive+was.legs.length-3;
     if(!gone&&!better&&!feedMoved)bad.push(`jumped from ${m(was.legs[0].dep)} to ${m(r.legs[0].dep)}`+(process.env.WHY?JSON.stringify([was,r].map(x=>[x.st.name,x.leave-now,x.arrive-now,x.idle,x.legs.map(l=>[l.line,l.from.name,l.dep-now,l.to.name,l.arr-now,l.live])])):''));
     if(gone&&was.next&&r.leave>was.next.leave+2&&r.arrive>was.next.arrive+2&&!feedMoved)bad.push(`promised ${m(was.next.leave)}, then gave ${m(r.leave)}`);
   }
@@ -128,16 +128,21 @@ function made(truth,at){
   if(mode==='real'){
     // Also: someone who walks out the door the moment the card says Leave Now, do they get to the platform before that
     // train goes? A train showing BRD or ARR at the station is there. Only counts are written out, not WMATA's data.
-    const end=Date.now()+arg*60000,left=[],there=new Map();let looked=0,polls=0,fails=0;
+    const end=Date.now()+arg*60000,left=[],there=new Map();let looked=0,sampled=0;const said=[];let polls=0,fails=0;
     clockMs=Date.now();await settle();
+    const runsOf=k=>{const runs=[];for(const t of there.get(k)||[])runs.length&&t-runs.at(-1)[1]<100000?runs.at(-1)[1]=t:runs.push([t,t]);return runs};
     const write=()=>{
       let caught=0,missed=[],unseen=0;const span=l=>l.map(x=>x.toFixed(1)).join(' to ');
       for(const x of left){if(x.dep>Date.now()-10*60000)continue;
-        const runs=[];for(const t of there.get(x.k)||[])runs.length&&t-runs.at(-1)[1]<100000?runs.at(-1)[1]=t:runs.push([t,t]);
+        const runs=runsOf(x.k);
         const off=v=>Math.abs((v[0]+v[1])/2-x.dep-30000),best=runs.sort((a,b)=>off(a)-off(b))[0];
         if(!best||off(best)>6*60000){unseen++;continue}
         best[1]+20000>=x.platform?caught++:missed.push(`${x.name} ${x.live?'live':'scheduled'}, by ${((x.platform-best[1])/60000).toFixed(1)} min`)}
-      const text=[`${polls} readings, ${fails} failed`,`Left when told: ${caught} caught the train named, ${missed.length} missed it, ${unseen} not seen by WMATA's list`,...missed];
+      // how early or late trains go, against the time the card would have given: minutes, for the worst 2, 5, 10, 50, 90 and 95 in 100
+      const bins={};for(const x of said){if(x.dep>Date.now()-10*60000)continue;const l=runsOf(x.k);let b=null;for(const v of l)if(!b||Math.abs(v[1]-x.dep)<Math.abs(b[1]-x.dep))b=v;
+        if(!b||Math.abs(b[1]-x.dep)>9*60000)continue;const h=x.ahead<8?'1-8':x.ahead<16?'8-16':'16-30';for(const line of[x.line,'all'])((bins[`${line} ${x.live?'live':'sched'} ${h}`])??=[]).push((b[1]-x.dep)/60000)}
+      const table=Object.keys(bins).sort().map(k=>{const v=bins[k].sort((a,b)=>a-b);return`${k}: n ${v.length}, `+[.02,.05,.1,.5,.9,.95].map(q=>v[Math.floor(q*(v.length-1))].toFixed(1)).join(' ')});
+      const text=[`${polls} readings, ${fails} failed`,`Left when told: ${caught} caught the train named, ${missed.length} missed it, ${unseen} not seen by WMATA's list`,...missed,...table];
       const log=console.log;console.log=(...a)=>text.push(a.join(' '));report();console.log=log;fs.writeFileSync(process.argv[4]||'leavecheck.txt',text.join('\n')+'\n');
     };
     while(Date.now()<end){
@@ -147,6 +152,8 @@ function made(truth,at){
         if(!Array.isArray(d.predictions))throw 0;const at=Math.min(Date.now(),d.at||Date.now());clockMs=Date.now();out.feed(d.predictions,at);polls++;
         for(const p of d.predictions)if(p.Min==='BRD'||p.Min==='ARR'){const st=byCode[p.LocationCode],to=byCode[p.DestinationCode]||out.namedStation(p.Line,p.DestinationName||p.Destination);if(!st||!to)continue;const k=st.name+p.Line+to.name;(there.get(k)||there.set(k,[]).get(k)).push(at)}
       }catch{fails++}
+      if(!sampled||clockMs-sampled>=60000){sampled=clockMs;const now=out.ttNow(),zero=clockMs-now*60000-clockMs%60000;
+        for(const st of stations)for(const x of out.ttTrains(st,now+1,now+30))said.push({k:st.name+x.hop.trip.line+x.hop.trip.dest.name,line:x.hop.trip.line,live:x.live,dep:zero+x.dep*60000,ahead:(zero+x.dep*60000-clockMs)/60000})}
       const before=new Map(state);look(state);
       for(const t of TRIPS){const r=state.get(t),b=before.get(t);if(r?.kind!=='train'||b?.kind!=='train'||t.pl.by)continue;
         const now=out.ttNow(),zero=clockMs-now*60000-clockMs%60000,go=x=>x.leave-now-clockMs%60000/60000;

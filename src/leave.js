@@ -59,14 +59,18 @@ function findMe(){
 // What the card must say, whatever the moment:
 //  1. A train you can still walk to is the answer. The walk all the way is a side note, however quick, unless no
 //     train is running, or the ride would save you hardly any walking (you are nearly there already).
-//  2. A train counts as catchable with a minute to spare on the platform. That minute is what "Leave Now" uses up:
+//  2. Leave times come from the early side: trains can come before their time, so each line has minutes to spare on
+//     the platform (EARLY), more where trains run less true. "Leave Now" may use them up, all but the last:
 //     the train stays on the card until it is gone, and only then does the next one take its place.
 //  3. The next chance is a train you would still catch after missing this one: it leaves at least GAP minutes
 //     later and gets there later. With none left tonight the card says this is the last, and when they start again.
 //  4. The steps add up to the minute, and the full and small views are worded from the same answer.
 //  5. The answer changes only for a reason: its train has gone, was retimed, or another gets there clearly sooner.
 //  6. A time nobody is tracking is marked Scheduled. With no timetable there is no guess, only "getting times".
-const SPARE=1,GAP=4,SOONER=3,SOON=90; // minutes
+const GAP=4,SOONER=3,SOON=90; // minutes
+// Minutes to be on the platform before the time given for a train: how early 1 train in 20 really comes, by line,
+// for a live time and for the timetable's (tools/leavecheck.js real). First values, from tools/measure.js.
+const EARLY={RD:[2,2],GR:[3,3],YL:[3,3],SV:[3,4],OR:[3,4],BL:[4,5]},spareOf=(line,live)=>EARLY[line][live?0:1];
 // Each station's street doors and the minutes from each to each platform come with the timetable.
 const median=a=>a.sort((x,y)=>x-y)[a.length>>1];
 let doorsFor=null;const doorsHad=new Map(); // kept until the timetable changes
@@ -81,19 +85,19 @@ function closest(ll,n){
 }
 const minsAt=(door,plat)=>door.mins[plat]??door[2];
 // Every way to get there: walk to a station, take a train (changing if need be), walk on.
-// Times are minutes since midnight. The first trains looked at leave between begin and until.
+// Times are minutes since midnight. You set out between begin and until.
 function ways(starts,ends,begin,until,each){
   const out=[];
   for(const a of starts){
     const walk=Math.max(0,a.min+trip.nudge),seen={};
-    for(const tr of ttTrains(a.s,begin+walk,until+walk)){
-      const down=minsAt(a.door,tr.hop.trip.stops[tr.hop.i]),leave=tr.dep-SPARE-down-walk;if(leave<begin)continue;
+    for(const tr of ttTrains(a.s,begin+walk,until+walk+20)){
+      const down=minsAt(a.door,tr.hop.trip.stops[tr.hop.i]),spare=spareOf(tr.hop.trip.line,tr.live),leave=tr.dep-spare-down-walk;if(leave<begin||leave>until)continue;
       const key=tr.hop.trip.line+tr.hop.trip.dest?.name;if((seen[key]=(seen[key]||0)+1)>each)continue;
       const got=ttReach(tr);
       for(const b of ends){
         const x=b.s!==a.s&&got.get(b.s);if(!x)continue;
         const up=minsAt(b.door,x.plat),walkOn=Math.max(0,b.min),end=x.t+up+walkOn;
-        out.push({st:a.s,end:b.s,walk,down,up,walkOn,leave,arrive:end,total:end-leave,legs:x.legs,pathA:a.path,pathB:b.path,doorA:a.door,doorB:b.door,guess1:a.guess||b.guess});
+        out.push({st:a.s,end:b.s,walk,down,spare,up,walkOn,leave,arrive:end,total:end-leave,legs:x.legs,pathA:a.path,pathB:b.path,doorA:a.door,doorB:b.door,guess1:a.guess||b.guess});
       }
     }
   }
@@ -129,7 +133,7 @@ function decide(from,place,was){
   else pick=can.sort(soonest)[0]||null;
   // keep to the train already named, unless it has gone or another is clearly better
   if(was?.kind==='train'){
-    if(was.leave>=now)all=all.concat(look(Math.max(now-1,was.leave-2),was.leave+2,4)); // the last answer's train is always weighed again
+    all=all.concat(look(Math.max(now-was.spare+1,was.leave-3),was.leave+3,4).filter(w=>w.leave>now-w.spare)); // the last answer's train is always weighed again
     const old=was.legs[0],off=w=>Math.abs(w.legs[0].dep-old.dep);
     const same=all.filter(w=>w.st===was.st&&w.legs[0].line===old.line&&w.legs[0].dest===old.dest&&off(w)<=2).sort((a,b)=>off(a)-off(b)||soonest(a,b))[0];
     if(same&&(!pick||(onTime.length?same.arrive<=due&&pick.leave<same.leave+SOONER:cost(pick)>cost(same)-SOONER)))pick=same;
@@ -139,9 +143,9 @@ function decide(from,place,was){
   const idle=pick.leave-now>SOON&&(due===null||due-now<SOON); // nothing runs for a long while
   if(idle&&foot<=SOON)return byFoot('none',{next:pick});
   if(foot<=10&&foot<=pick.total&&due===null&&now+foot<=pick.arrive)return byFoot('near',{train:pick});
-  const later=all.filter(w=>w.leave>=Math.max(pick.leave,now-1)+GAP&&w.arrive>pick.arrive).sort((a,b)=>cost(a)-cost(b)+((a.st!==pick.st)-(b.st!==pick.st))*SOONER||b.leave-a.leave);
+  const later=all.filter(w=>w.leave>=Math.max(pick.leave+GAP,now+GAP-1)&&w.arrive>pick.arrive).sort((a,b)=>cost(a)-cost(b)+((a.st!==pick.st)-(b.st!==pick.st))*SOONER||b.leave-a.leave);
   let next=later[0]||null;
-  if(!next)next=look(pick.leave+GAP,pick.leave+540,2).filter(w=>w.arrive>pick.arrive).sort(soonest)[0]||null;
+  if(!next)next=look(Math.max(pick.leave+GAP,now+GAP-1),pick.leave+540,2).filter(w=>w.arrive>pick.arrive).sort(soonest)[0]||null;
   const last=!idle&&(!next||next.leave-pick.leave>120);
   return{...pick,...base,kind:'train',idle,next,last,late:due===null?0:Math.max(0,pick.arrive-due)};
 }
@@ -190,7 +194,7 @@ const warnOf=r=>delayed(r.legs?.length?r.legs:r.train?.legs||[]);
 // a place in three short lines: when to leave; when you get there and the next chance; which train
 function tripRow(pl,i){
   const r=plan(origin0(),pl),w=words(r),lead=r.kind==='train'&&r.legs[0];
-  return`<button class="pl mini" data-open="${i}"${trip.mini?'':' aria-expanded="false"'}><span class="m1"><b>${esc(pl.name)}</b><em class="lv-go${w.state}">${w.big}</em></span><span class="m2">${w.arrive?`<span>${w.arrive}</span>`:''}${w.next?`<span>${w.next}</span>`:''}</span>${lead?`<span class="m3">${dirBadge(lead.line,headingTo(lead.line,lead.from,lead.dest)??0)}<span>${clock(lead.dep)} at ${esc(niceName(r.st.name))}</span>${ttTag(lead.live)}${warnOf(r).length?'<i class="warn">⚠</i>':''}</span>`:''}</button>`;
+  return`<button class="pl mini" data-open="${i}"${trip.mini?'':' aria-expanded="false"'}><span class="m1"><b>${esc(pl.name)}</b><em class="lv-go${w.state}">${w.big}</em></span><span class="m2">${w.arrive?`<span>${w.arrive}</span>`:''}${w.next?`<span>${w.next}</span>`:''}</span>${lead?`<span class="m3">${dirBadge(lead.line,headingTo(lead.line,lead.from,lead.dest)??0)}<span>${clock(lead.dep)} at ${esc(niceName(r.st.name))}</span>${ttTag(lead.live)}${warnOf(r).length||pl.unsure?'<i class="warn">⚠</i>':''}</span>`:''}</button>`;
 }
 // the change of size is eased
 function setMini(on){
@@ -203,12 +207,13 @@ function card(pl,i){ // i is its place in the list, or 'q' for one that is only 
   let how='';
   if(r.kind==='train'){
     const ride=(l,on)=>step(`${dirBadge(l.line,headingTo(l.line,l.from,l.dest)??0)} ${clock(l.dep)} to ${esc(niceName(l.dest.name))} ${ttTag(l.live)}`)+step(`Ride ${l.arr-l.dep} min to ${esc(niceName(l.to.name))}, ${on}`);
-    how=step(`${clock(r.leave)} walk ${r.walk} min to ${esc(niceName(r.st.name))}`)+step(`${r.down} min down, ${SPARE} to spare`);
+    how=step(`${clock(r.leave)} walk ${r.walk} min to ${esc(niceName(r.st.name))}`)+step(`${r.down} min down, ${r.spare} to spare`);
     r.legs.forEach((l,n)=>how+=ride(l,n<r.legs.length-1?`${r.legs[n+1].dep-l.arr} min to change`:`walk ${r.up+r.walkOn}`));
   }
   if(w.arrive)how+=`<span class="step pl-arrive">${w.arrive}${r.kind==='train'?` <small>${r.total} min</small>`:''}</span>`;
   const notes=[];
   for(const code of warnOf(r))notes.push(`<b class="warn">⚠ ${LINES[code].name} has a service alert, so times may slip.</b>`);
+  if(pl.unsure)notes.push('<b class="warn">Location not confirmed. Check the pin on the map.</b>');
   if(w.side)notes.push(w.side);
   if(r.kind==='train'&&!official())notes.push("Live times aren't coming in, so these are from the timetable.");
   if(r.guess1)notes.push('Walk estimated from distance.');
@@ -266,29 +271,29 @@ lvq('.lv-out').onclick=e=>{
   if('nudge'in d){trip.nudge=Math.max(-10,Math.min(15,trip.nudge+ +d.nudge));keepTrip()}
   else if('del'in d){trip.places.splice(+d.del,1);if(!trip.places.length)managing=false;openTrip=null;drawnTrip=false;keepTrip()}
   else if('clear'in d){quick=null;openTrip=null;drawnTrip=false}
-  else{tripForm='start'in d?{start:true}:'quick'in d?{quick:true}:'keep'in d?{name:'',ll:quick.ll,label:quick.label,fromQuick:true}:'edit'in d?{i:+d.edit,...trip.places[+d.edit]}:{name:trip.places.length?'':'Work'};renderForm()}
+  else{tripForm='start'in d?{start:true}:'quick'in d?{quick:true}:'keep'in d?{name:'',ll:quick.ll,label:quick.label,unsure:quick.unsure,fromQuick:true}:'edit'in d?{i:+d.edit,...trip.places[+d.edit]}:{name:trip.places.length?'':'Work'};renderForm()}
   renderLeave();
 };
 // ── Saying where: a name, a station, an address, or a tap on the map ──
 function setStart(ll,label){trip.from={ll,label};trip.useGps=false;keepTrip()}
-function lookUp(ll,label){trip.mini=false;keepTrip();quick={name:label,ll,label};findMe();tripForm=tripPick=null;renderForm();showWalks('q')}
+function lookUp(ll,label,unsure=false){trip.mini=false;keepTrip();quick={name:label,ll,label,unsure};findMe();tripForm=tripPick=null;renderForm();showWalks('q')}
 function renderForm(){
   const el=lvq('.lv-form'),f=tripForm;el.hidden=!f;if(!f){el.innerHTML='';return}
   const save=!f.start&&!f.quick;
-  el.innerHTML=(save?`<input class="sinput f-name" placeholder="Name, Like Work" value="${esc(f.name||'')}" aria-label="Name"><div class="f-where">${f.ll?`Set: ${esc(f.label||'A Spot on the Map')}`:'Where is it?'}</div>`:'')+
+  el.innerHTML=(save?`<input class="sinput f-name" placeholder="Name, Like Work" value="${esc(f.name||'')}" aria-label="Name"><div class="f-where">${f.ll?`Set: ${esc(f.label||'A Spot on the Map')}${f.unsure?' (location not confirmed)':''}`:'Where is it?'}</div>`:'')+
     `<form class="f-addr"><input class="sinput" type="search" placeholder="Place or Address" aria-label="Place or Address" autocomplete="off" enterkeyhint="search"><button>Find</button></form><div class="f-hits"></div>
     <div class="pl-tools"><button class="f-map">${tripPick?'Now Tap the Map…':'Tap It on the Map'}</button>${f.start&&navigator.geolocation?'<button class="f-gps">Use My Location</button>':''}</div>`+
     (save?`<label class="f-by">Be There By <input type="time" value="${f.by||''}"> <small>Optional</small></label><button class="lv-add f-save"${f.ll?'':' disabled'}>Save</button>`:'')+`<p class="pl-note">${save?'Saved only in this browser. ':''}Find looks up a street address with OpenStreetMap.</p>`;
   const keepDraft=()=>{const n=el.querySelector('.f-name'),t=el.querySelector('.f-by input');if(n)f.name=n.value;if(t)f.by=t.value};
-  const set=(ll,label)=>{
-    if(f.quick)return lookUp(ll,label);
+  const set=(ll,label,unsure=false)=>{
+    if(f.quick)return lookUp(ll,label,unsure);
     if(f.start){setStart(ll,label);tripForm=tripPick=null;renderForm();if(openPlace())showWalks(openTrip);else renderLeave();return}
-    keepDraft();Object.assign(f,{ll,label});renderForm();renderLeave();
+    keepDraft();Object.assign(f,{ll,label,unsure});renderForm();renderLeave();
   };
   const form=el.querySelector('.f-addr'),box=form.querySelector('input'),hits=el.querySelector('.f-hits');
   let asked=0,wait;
   const show=(list,empty)=>{
-    hits.replaceChildren(...list.map(h=>{const b=document.createElement('button');b.type='button';b.className='sopt';b.innerHTML=`${h.lines?h.lines.map(badge).join(''):''}<span>${esc(h.name)}${h.addr?`<small>${esc(h.addr)}</small>`:''}</span>`;b.onclick=()=>set(h.ll,h.name);return b}));
+    hits.replaceChildren(...list.map(h=>{const b=document.createElement('button');b.type='button';b.className='sopt';b.innerHTML=`${h.lines?h.lines.map(badge).join(''):''}<span>${esc(h.name)}${h.addr?`<small>${esc(h.addr)}</small>`:''}</span>`;b.onclick=()=>set(h.ll,h.name,h.unsure);return b}));
     if(!list.length&&empty)hits.textContent=empty;
   };
   // names appear as you type, matched here in the browser
@@ -315,7 +320,7 @@ function renderForm(){
   const gps=el.querySelector('.f-gps');if(gps)gps.onclick=()=>{trip.useGps=true;keepTrip();tripForm=tripPick=null;renderForm();findMe();renderLeave()};
   const ok=el.querySelector('.f-save');if(ok)ok.onclick=()=>{
     keepDraft();if(!f.ll)return;
-    const p={name:(f.name||'').trim()||'Place',ll:f.ll,label:f.label,by:f.by||''};f.i===undefined?trip.places.push(p):trip.places[f.i]=p;
+    const p={name:(f.name||'').trim()||'Place',ll:f.ll,label:f.label,unsure:f.unsure,by:f.by||''};f.i===undefined?trip.places.push(p):trip.places[f.i]=p;
     if(f.fromQuick)quick=null;openTrip=f.i??trip.places.length-1;
     tripForm=tripPick=null;keepTrip();renderForm();findMe();renderLeave();
   };
