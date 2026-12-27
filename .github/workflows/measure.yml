@@ -1,0 +1,34 @@
+# Scores the trip planner's train times against real arrivals (tools/measure.js). Started by hand, or by a
+# change to the file that asks for it. Scores go to the "measure" branch every ten minutes.
+name: Measure train times
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/measure.run']
+permissions:
+  contents: write
+concurrency: measure
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Watch and score
+        run: |
+          mkdir out
+          node tools/measure.js "$(cat tools/measure.run)" out/measure.json &
+          watcher=$!
+          save() {
+            [ -f out/measure.json ] || return 0
+            (cd out && rm -rf .git && git init -q -b measure && git add measure.json &&
+              git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Train time scores' &&
+              git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" measure:measure-${{ github.run_id }})
+          }
+          while kill -0 $watcher 2>/dev/null; do sleep 300; save; done
+          save
+          wait $watcher
