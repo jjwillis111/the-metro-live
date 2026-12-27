@@ -1,0 +1,35 @@
+# Watches When to Leave against WMATA's real arrivals for a while (tools/leavecheck.js) and writes what it found to
+# the "leavecheck-…" branch. Started by hand, or by pushing the code to try to the branch "try-leave".
+name: Check When to Leave
+on:
+  workflow_dispatch:
+  push:
+    branches: [try-leave]
+permissions:
+  contents: write
+concurrency:
+  group: leavecheck
+  cancel-in-progress: true
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Watch
+        run: |
+          mkdir out
+          node tools/leavecheck.js real 180 out/leavecheck.txt &
+          watcher=$!
+          save() {
+            [ -f out/leavecheck.txt ] || return 0
+            (cd out && rm -rf .git && git init -q -b r && git add leavecheck.txt &&
+              git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'When to Leave, watched' &&
+              git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" r:leavecheck-${{ github.run_id }})
+          }
+          while kill -0 $watcher 2>/dev/null; do sleep 120; save; done
+          save
+          wait $watcher

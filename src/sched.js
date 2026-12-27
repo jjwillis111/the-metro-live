@@ -9,8 +9,11 @@ async function ttLoad(){
     try{const r=await fetch(url,{signal:AbortSignal.timeout(15000)});if(!r.ok)continue;const j=await r.json();if(!j.days[ttDate(0)])continue;TT=j;ttCache={};ttState='';renderLeave();return}catch{}
   ttState='down';renderLeave();setTimeout(()=>{ttState='';ttLoad()},60000);
 }
-const ttDate=d=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(Date.now()+d*864e5).replace(/-/g,'');
-const ttNow=()=>{const[h,m]=new Intl.DateTimeFormat('en-US',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:'America/New_York'}).format(new Date()).split(':');return+h*60+ +m}; // minutes since midnight in Washington
+const ttDayF=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}),ttClockF=new Intl.DateTimeFormat('en-US',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:'America/New_York'});
+let ttMinute=-1,ttMins=0,ttDates={}; // read once a minute: these are asked thousands of times in a drawing
+function ttTick(){const k=Math.floor(Date.now()/60000);if(k===ttMinute)return;ttMinute=k;ttDates={};const[h,m]=ttClockF.format(Date.now()).split(':');ttMins=+h*60+ +m}
+const ttDate=d=>{ttTick();return ttDates[d]??=ttDayF.format(Date.now()+d*864e5).replace(/-/g,'')};
+const ttNow=()=>{ttTick();return ttMins}; // minutes since midnight in Washington
 const ttStation=plat=>byCode[plat.split('_')[1]];
 // yesterday's late trains, today's and tomorrow's: each stop-to-stop hop, in order of leaving
 function ttDay(){
@@ -32,41 +35,59 @@ function ttDay(){
 }
 const ttAfter=(list,t)=>{let lo=0,hi=list.length;while(lo<hi){const m=lo+hi>>1;if(list[m].dep<t)lo=m+1;else hi=m}return lo};
 const ttSwap=(a,b)=>a===b?1:TT.change[a+'>'+b]??4; // minutes to get from one platform to another
-// The trains that can be caught at a station: WMATA's live ones as far as they reach, then the timetable's.
-function ttTrains(st,from,until){
-  const day=ttDay(),list=day.from.get(st)||[],now=ttNow(),out=[],used=new Set(),last={};
-  if(official()&&from<now+60)for(const r of arrivals(st)){
-    const at=now+r.min;let best=null,gap=1e9;
+const ttHeld=new WeakMap();
+// one answer to the same question within a drawing: it comes up many times
+let ttKeptFor='',ttKept=new Map();
+function ttOnce(key,make){
+  const when=ttNow()+'|'+predAt+'|'+official();if(when!==ttKeptFor){ttKeptFor=when;ttKept=new Map()}
+  let r=ttKept.get(key);if(!r)ttKept.set(key,r=make());return r;
+}
+// WMATA's live trains at a station, each paired with its train in the timetable
+function ttLive(st){
+  const out=[],used=new Set(),last={};if(!official())return{out,used,last};
+  const list=ttDay().from.get(st)||[],listed=ttNow()+Date.now()%60000/60000-(Date.now()-predAt)/60000; // when WMATA's list was made, with the seconds
+  for(const r of arrivals(st)){
+    const exact=listed+r.min;let at=Math.floor(exact),best=null,gap=1e9; // trains tend to come a little before WMATA says (tools/measure.js), so never rounded up
     for(let k=ttAfter(list,at-20);k<list.length&&list[k].dep<=at+20;k++){
       const h=list[k];if(used.has(h.trip)||h.trip.line!==r.line)continue;
       const g=Math.abs(h.dep-at)+(h.trip.dest?.name===r.dest?0:30);if(g<gap){gap=g;best=h}
     }
     if(!best||gap>=30)continue; // nothing in the timetable goes where this train says it does
+    const held=ttHeld.get(best);if(held!==undefined&&Math.abs(exact-held-.5)<=1)at=held;ttHeld.set(best,at); // a time only moves when it is out by a minute, not with each rounding
     used.add(best.trip);const key=r.line+r.dest;last[key]=Math.max(last[key]||0,at);
-    if(at>=from&&at<=until)out.push({hop:best,dep:at,late:at-best.dep,live:true});
+    out.push({hop:best,dep:at,late:at-best.dep,live:true});
   }
+  return{out,used,last};
+}
+// The trains that can be caught at a station: WMATA's live ones as far as they reach, then the timetable's.
+function ttTrains(st,from,until){
+  const list=ttDay().from.get(st)||[],{out:live,used,last}=ttOnce(st.name,()=>ttLive(st)),out=live.filter(t=>t.dep>=from&&t.dep<=until);
   for(let k=ttAfter(list,from);k<list.length&&list[k].dep<=until;k++){
     const h=list[k];if(used.has(h.trip)||h.dep<=(last[h.trip.line+h.trip.dest?.name]??-1e9)+2)continue;
     out.push({hop:h,dep:h.dep,late:0,live:false});
   }
   return out.sort((a,b)=>a.dep-b.dep);
 }
-// From one first train: the earliest way to every station, changing at most twice.
+// From one first train: the earliest way to every station, changing at most twice, on to live trains where there are any.
 function ttReach(first){
-  const{hops}=ttDay(),{trip,i}=first.hop,origin=first.hop.st,got=new Map(),on=new Map();
-  const reach=(st,x)=>{const o=got.get(st);if(!o||x.t+x.legs.length*.5<o.t+o.legs.length*.5)got.set(st,x)};
-  const leg=(trip,i,dep,live)=>({line:trip.line,dest:trip.dest,from:ttStation(trip.stops[i]),dep,live});
-  const lead=leg(trip,i,first.dep,first.live);
-  for(let j=i+1;j<trip.stops.length;j++){const st=ttStation(trip.stops[j]),t=trip.times[j]+first.late;reach(st,{t,plat:trip.stops[j],legs:[{...lead,to:st,arr:t}]})}
-  for(let k=ttAfter(hops,first.dep);k<hops.length&&hops[k].dep<first.dep+150;k++){
-    const h=hops[k];if(h.trip===trip)continue;
-    let ride=on.get(h.trip);
-    const x=got.get(h.st);
-    if(x&&h.st!==origin&&x.legs.length<3&&h.dep>=x.t+ttSwap(x.plat,h.trip.stops[h.i])&&(!ride||x.legs.length<ride.before.length))
-      on.set(h.trip,ride={before:x.legs,leg:leg(h.trip,h.i,h.dep,false)});
-    if(!ride)continue;
-    const st=ttStation(h.trip.stops[h.i+1]),t=h.trip.times[h.i+1];
-    if(st!==origin)reach(st,{t,plat:h.trip.stops[h.i+1],legs:[...ride.before,{...ride.leg,to:st,arr:t}]});
+  const origin=first.hop.st,got=new Map();
+  const ride=(t,before)=>{
+    const{trip,i}=t.hop,n=before.length+1;
+    for(let j=i+1;j<trip.stops.length;j++){
+      const st=ttStation(trip.stops[j]),at=trip.times[j]+t.late,o=got.get(st);
+      if(st===origin||o&&at+n*.5>=o.t+o.legs.length*.5)continue;
+      got.set(st,{t:at,plat:trip.stops[j],legs:[...before,{line:trip.line,dest:trip.dest,from:t.hop.st,dep:t.dep,live:t.live,to:st,arr:at}]});
+    }
+  };
+  ride(first,[]);
+  for(let n=1;n<=2;n++)for(const[st,x]of[...got]){
+    const on=x.legs.at(-1);if(x.legs.length!==n||st.lines.length<2&&st!==on.dest)continue;
+    for(const t of ttOnce(st.name+x.t,()=>ttNexts(st,x.t)))
+      if(t.key!==on.line+on.dest?.name&&t.dep>=x.t+ttSwap(x.plat,t.hop.trip.stops[t.hop.i]))ride(t,x.legs);
   }
   return got;
+}
+// the next trains from a station for someone who steps off there: the first two each way on each line, as a change can miss the first
+function ttNexts(st,from){
+  const n={};return ttTrains(st,from,from+40).filter(t=>(n[t.key=t.hop.trip.line+t.hop.trip.dest?.name]=(n[t.key]||0)+1)<=2);
 }

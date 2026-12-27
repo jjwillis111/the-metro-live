@@ -75,14 +75,14 @@ function wkRoute(from,places){
 }
 // Walks from a point: to the nearer stations' doors, and to another point. Answers at once with what is known;
 // an estimate from the straight line stands in until the paths arrive, or where none are mapped.
-const wkDone=new Map();
+const wkDone=new Map();let wkFailed=false;
 const wkGuess=(a,b)=>({min:Math.ceil(metres(a,b)*1.3/WK_PACE),path:[a,b],door:b,guess:true});
 function walks(a,list){ // list: [{id, doors:[[lat,lng],…]}]
   const key=p=>p[0].toFixed(4)+','+p[1].toFixed(4),out={},ask=[];
   for(const t of list){
     const k=key(a)+'>'+t.id,done=wkDone.get(k);
     const near=t.doors.reduce((x,y)=>metres(a,y)<metres(a,x)?y:x);
-    out[t.id]=done||wkGuess(a,near);
+    out[t.id]=done||{...wkGuess(a,near),pending:metres(a,near)<4000&&!wkFailed}; // pending: the real walk is on its way
     if(!done&&metres(a,near)<4000)ask.push({k,t,near});
     if(done===undefined&&metres(a,near)>=4000)wkDone.set(k,wkGuess(a,near));
   }
@@ -90,8 +90,8 @@ function walks(a,list){ // list: [{id, doors:[[lat,lng],…]}]
     for(const x of ask)wkDone.set(x.k,null);
     wkLoad([a,...ask.flatMap(x=>x.t.doors)]).then(()=>{
       wkRoute(a,ask.map(x=>x.t.doors)).forEach((r,i)=>{const x=ask[i],g=wkGuess(a,x.near);wkDone.set(x.k,r&&r.m<metres(a,x.near)*5+400?{min:Math.ceil(r.m/WK_PACE),path:r.path,door:r.door}:g)});
-      renderLeave();
-    }).catch(()=>{for(const x of ask)wkDone.delete(x.k)}); // asked again at the next drawing
+      wkFailed=false;renderLeave();
+    }).catch(()=>{if(!wkFailed){wkFailed=true;setTimeout(renderLeave)}for(const x of ask)wkDone.delete(x.k)}); // asked again at the next drawing
   }
   return out;
 }

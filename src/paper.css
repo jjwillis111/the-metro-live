@@ -384,6 +384,8 @@ button.pl.mini:first-child{border-top:0;margin-top:2px;}
 .mini .m1,.mini .m2{display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap;}
 .mini .m1 b{color:var(--wh);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;}
 html .leave .pl.mini em.lv-go{font-style:normal;font-size:calc(16px*var(--fs));margin:0;padding:0;transform:none;background:none;box-shadow:none;-webkit-text-stroke:0;filter:none;text-shadow:none;width:auto;}
+.mini .m3{display:inline-flex;gap:4px;align-items:center;}.mini .m3 .badge{font-size:10px;}
+html.pictorial .mini .m2,html.survey .mini .m2{justify-content:space-between;}
 html.fifties .leave .pl.mini em.lv-go{color:#ffe58a;}html.fifties .leave .pl.mini em.lv-go.now{color:#ffd0c4;}
 .mini .m2{font-size:calc(13px*var(--fs));color:var(--mut);margin-top:1px;justify-content:flex-start;column-gap:8px;}
 
