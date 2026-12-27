@@ -1167,7 +1167,7 @@ html.paper{--walk:#8c2414;--walk-edge:#fbf3df;}html.paper.night{--walk:#ffd479;-
 /* weather: tiled sheets the graphics card slides; see src/weather.js */
 .wx{position:absolute;left:0;top:0;overflow:hidden;pointer-events:none;}
 .wx-set{position:absolute;inset:0;opacity:0;transition:opacity 1.2s;}
-.wx-sheet,.wx-veil,.wx-tilt{position:absolute;}.wx-veil,.wx-tilt{inset:0;}.wx-sheet{will-change:transform;}
+.wx-sheet,.wx-veil,.wx-hold{position:absolute;}.wx-veil{inset:0;}.wx-hold{left:0;top:0;transform-origin:0 0;}.wx-sheet{will-change:transform;}
 .wx-chip{position:fixed;z-index:890;left:var(--edge);top:calc(var(--hdr) + var(--edge));max-width:min(240px,calc(100vw - 150px - var(--edge)));padding:5px 10px;background:var(--surf);color:var(--txt);border:1px solid var(--bdr);border-radius:10px;font-family:var(--f-body);font-size:calc(12.5px*var(--fs));line-height:1.3;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .4s,visibility .4s,top .3s;}
 .wx-chip.on{opacity:1;visibility:visible;}.wx-chip b,.wx-chip small{display:block;}.wx-chip small{color:var(--mut);}
 body.finding .wx-chip,body.sheet-open .wx-chip{opacity:0;}
@@ -6741,9 +6741,39 @@ let wxOn=store.get('weather',false),wxTimer=0,wxBusy=false,wxNow=null,wxSig='',w
 map.createPane('weather').style.cssText+='z-index:370;pointer-events:none';
 const wxBox=map.getPane('weather').appendChild(document.createElement('div'));wxBox.className='wx';
 const wxSize=()=>{const s=map.getSize();wxBox.style.width=s.x+'px';wxBox.style.height=s.y+'px';wxHold()};
-const wxHold=()=>L.DomUtil.setPosition(wxBox,map.containerPointToLayerPoint([0,0])); // the sky stays put while the map moves under it
-map.on('move zoom viewreset moveend zoomend',()=>{if(wxOn||wxBox.firstChild)wxHold()});
-map.on('resize',()=>{wxSize();if(wxLayer)wxDraw(true)});
+const wxHold=()=>L.DomUtil.setPosition(wxBox,map.containerPointToLayerPoint([0,0])); // the box covers the screen; the sky inside it goes with the map
+
+// ── The sky goes with the map ──
+// A drag carries it along, and a zoom grows or shrinks it about the same spot. It changes by half as many steps as the
+// map does, and stops at a smallest and largest size: at the map's own rate a cloud would fill the screen or shrink to a speck.
+const wxScale=z=>Math.max(.6,Math.min(2.5,2**((z-13)/2)));
+const wxSky={x:0,y:0,s:1,shift:{x:0,y:0},sheets:[]};
+let wxView=null,wxHeld=null,wxHeldAt=0; // the last view seen, and the spot a finger or the wheel is zooming about
+const wxSpot=(x,y)=>{const r=map.getContainer().getBoundingClientRect();wxHeld=L.point(x-r.left,y-r.top);wxHeldAt=Date.now()};
+for(const type of['wheel','dblclick','touchstart','touchmove'])map.getContainer().addEventListener(type,e=>{
+  if(e.target.closest?.('.leaflet-control-container'))return void(wxHeld=null);
+  const t=e.touches;if(!t)wxSpot(e.clientX,e.clientY);else if(t.length>1)wxSpot((t[0].clientX+t[1].clientX)/2,(t[0].clientY+t[1].clientY)/2);else if(type==='touchstart')wxSpot(t[0].clientX,t[0].clientY);
+},{passive:true,capture:true});
+function wxPlaceSheet(h){ // the pattern repeats, so only the remainder of the sky's place matters, and a sheet never runs out
+  const W=h.W*wxSky.s,H=h.H*wxSky.s;
+  h.el.style.transform=`translate3d(${((wxSky.x%W)+W)%W}px,${((wxSky.y%H)+H)%H}px,0) scale(${wxSky.s})`;
+}
+function wxFollow(){
+  if(!wxView)return;
+  const size=map.getSize(),mid=size.divideBy(2),z=map.getZoom(),ds=map.getZoomScale(z,wxView.z),q=map.latLngToContainerPoint(wxView.c);
+  wxView={c:map.getCenter(),z};
+  if(Math.abs(q.x-mid.x)<.01&&Math.abs(q.y-mid.y)<.01&&ds===1)return;
+  // the spot under the fingers or the pointer (the middle, for buttons and automatic zooms), and where the map took it
+  const a=wxHeld&&Date.now()-wxHeldAt<900?wxHeld:mid,to=ds===1?a.add(q.subtract(mid)):q.add(a.subtract(mid).multiplyBy(ds));
+  const s=wxScale(z),k=s/wxSky.s;
+  wxSky.x=to.x-k*(a.x-wxSky.x);wxSky.y=to.y-k*(a.y-wxSky.y);wxSky.s=s;
+  wxSky.shift.x+=to.x-a.x;wxSky.shift.y+=to.y-a.y;
+  if(wxHeld&&a===wxHeld)wxHeld=to;
+  wxSky.sheets.forEach(wxPlaceSheet);
+}
+const wxLookAt=()=>{wxView={c:map.getCenter(),z:map.getZoom()};wxSky.s=wxScale(map.getZoom())};
+map.on('move zoom viewreset moveend zoomend',()=>{if(wxOn||wxBox.firstChild){wxHold();wxFollow()}});
+map.on('resize',()=>{wxLookAt();wxSize();if(wxLayer)wxDraw(true)});
 
 // ── Reading the report ──
 const WX_COVER={CLR:0,SKC:0,FEW:.25,SCT:.5,BKN:.75,OVC:1,VV:1};
@@ -6784,9 +6814,14 @@ const wxLook=LOOK==='modern'?{
     cloud:pick('#8fa6cc','#7d746c'),edge:null,cloudA:pick(.17,.2),rain:pick('#a9d4f2','#9fc3da'),snow:'#fff',flake:'dot',fog:pick('#9db0cc','#8d847c'),haze:'#a58a5e'}
   :{cloud:pick(LOOK==='fifties'?'#fff':C.cream,'#3a3026'),edge:pick(C.ink,C.ink),cloudA:LOOK==='fifties'?pick(.62,.4):pick(.42,.34),
     rain:pick(LOOK==='fifties'?'#1f737c':LOOK==='survey'?C.ink:'#2f5478',LOOK==='fifties'?'#7fd0d0':'#c9ae86'),snow:pick('#fff','#f4ead8'),flake:LOOK==='fifties'?'star':'ring',fog:pick('#fffaf0','#8a7a62'),haze:pick('#8a6a3a','#6a5230')};
-function wxTile(W,H,paint){
-  const d=Math.min(devicePixelRatio||1,2),c=document.createElement('canvas');c.width=W*d;c.height=H*d;const g=c.getContext('2d');g.scale(d,d);
-  paint(g);return c.toDataURL();
+const WX_DPR=Math.min(devicePixelRatio||1,2),WX_FINE=Math.min(WX_DPR*2,3.5); // tiles are drawn finer than the screen, for zooming in
+const wxTiles=new Map();
+function wxTile(key,W,H,paint){
+  if(!wxTiles.has(key))wxTiles.set(key,new Promise(done=>{
+    const c=document.createElement('canvas');c.width=Math.round(W*WX_FINE);c.height=Math.round(H*WX_FINE);const g=c.getContext('2d');g.scale(WX_FINE,WX_FINE);
+    paint(g);c.toBlob(b=>done(URL.createObjectURL(b)));
+  }));
+  return wxTiles.get(key);
 }
 const wxDice=seed=>()=>(seed=(seed*16807)%2147483647)/2147483647; // the same sky each time, not a new one at every report
 const wrap=(W,H,x,y,r,draw)=>{for(const dx of[-W,0,W])for(const dy of[-H,0,H])if(x+dx>-r&&x+dx<W+r&&y+dy>-r&&y+dy<H+r)draw(x+dx,y+dy)}; // tiles meet without a seam
@@ -6801,7 +6836,7 @@ function wxPuff(g,x,y,r,seed){
     p.bezierCurveTo(a*r,-h*r,(a+.54)*r,-h*r,(a+.6)*r,(i===5?.24:-.12-R()*.2)*r);
   }
   p.bezierCurveTo(r,.44*r,-r,.51*r,-1.8*r,.24*r);p.closePath();
-  if(!paper)g.filter='blur(6px)';
+  if(!paper)g.filter=`blur(${6*WX_FINE/WX_DPR}px)`;
   const wash=g.createLinearGradient(0,-r,0,.5*r);
   wash.addColorStop(0,pick('#fffdf4','#bbcce6'));wash.addColorStop(.65,wxLook.cloud);
   wash.addColorStop(1,pick('#58697d','#31394b'));
@@ -6822,21 +6857,21 @@ function wxPuff(g,x,y,r,seed){
   g.restore();
 }
 const WX_W=640,WX_H=520;
-const wxClouds=(n,seed)=>wxTile(WX_W,WX_H,g=>{
+const wxClouds=(n,seed)=>wxTile(`cloud ${n} ${seed}`,WX_W,WX_H,g=>{
   const R=wxDice(seed),cols=Math.ceil(Math.sqrt(n*1.3)),rows=Math.ceil(n/cols);
   for(let i=0;i<n;i++){
     const x=(i%cols+.2+R()*.6)*WX_W/cols,y=(Math.floor(i/cols)+.2+R()*.6)*WX_H/rows,r=29+R()*35;
     wrap(WX_W,WX_H,x,y,r*2+30,(u,v)=>wxPuff(g,u,v,r,seed+i*6791));
   }
 });
-const wxWisps=n=>wxTile(WX_W,WX_H,g=>{ // cirrus: a few combed strokes
+const wxWisps=n=>wxTile(`wisp ${n}`,WX_W,WX_H,g=>{ // cirrus: a few combed strokes
   const R=wxDice(104729);g.lineCap='round';g.strokeStyle=wxLook.edge||wxLook.cloud;
   for(let i=0;i<n;i++){
     const x=R()*WX_W,y=R()*WX_H,l=90+R()*90;
     wrap(WX_W,WX_H,x,y,l*1.3,(u,v)=>{for(let k=0;k<3;k++){g.lineWidth=(wxLook.edge?1.3:3.5)-k*(wxLook.edge?.2:.8);g.beginPath();g.moveTo(u-l/2+k*22,v+k*9);g.quadraticCurveTo(u+k*14,v+k*9-8,u+l/2+k*16,v+k*7-22);g.stroke()}});
   }
 });
-const wxFog=()=>wxTile(WX_W,WX_H,g=>{
+const wxFog=()=>wxTile('fog',WX_W,WX_H,g=>{
   const R=wxDice(31);
   for(let i=0;i<9;i++){
     const x=R()*WX_W,y=(i+.3+R()*.4)*WX_H/9,rx=140+R()*130,ry=18+R()*26;
@@ -6871,18 +6906,21 @@ function wxFall(set,w,wind){
     if(!set.isConnected)return;
     const dt=last?Math.min(.05,(now-last)/1000):0;last=now;t+=dt;
     g.clearRect(0,0,W,H);
+    // carried along with the map, and nearer or farther with the zoom
+    const size=Math.max(.7,Math.min(1.7,wxSky.s)),mx=wxSky.shift.x,my=wxSky.shift.y;wxSky.shift.x=wxSky.shift.y=0;
+    const around=(v,n)=>((v+40)%n+n)%n-40;
     const breeze=wind*(1+.23*Math.sin(t*1.27)+.12*Math.sin(t*2.3));
     for(const p of particles){
       const {kind,z,phase,v}=p,snow=kind==='snow',fine=kind==='mist';
       const flutter=Math.sin(t*(.9+z)+phase);
       const vx=snow?breeze*z*3+flutter*17:breeze*z*(fine?8:15);
-      p.x=(p.x+vx*dt+W+120)%(W+80)-40;
-      p.y=(p.y+v*dt*(snow?1+.17*flutter:1)+H+120)%(H+80)-40;
+      p.x=around(p.x+vx*size*dt+mx,W+80);
+      p.y=around(p.y+v*size*dt*(snow?1+.17*flutter:1)+my,H+80);
       const {x,y}=p;
       g.globalAlpha=(.33+.62*z)*(snow?1:wxLook.edge?.78:.66);
       g.beginPath();
       if(snow||kind==='ice'){
-        const r=z*(snow?2.8:1.7);
+        const r=z*size*(snow?2.8:1.7);
         if(snow&&wxLook.flake==='star'&&z>.68){
           for(let i=0;i<3;i++){
             const a=i*Math.PI/3+phase+flutter*.55,u=Math.cos(a)*r*1.55,b=Math.sin(a)*r*1.55;
@@ -6897,9 +6935,9 @@ function wxFall(set,w,wind){
           if(wxLook.edge||!NIGHT){g.lineWidth=.8;g.strokeStyle=wxLook.edge||'#54708b99';g.stroke()}
         }
       }else{
-        const exposure=fine?.018:.017+.003*w.rain;
+        const exposure=(fine?.018:.017+.003*w.rain)*size;
         g.moveTo(x-vx*exposure,y-v*exposure);g.lineTo(x,y);
-        g.strokeStyle=wxLook.rain;g.lineWidth=(fine?1:LOOK==='survey'?1.2:LOOK==='fifties'?2.1:1.55)*z;g.stroke();
+        g.strokeStyle=wxLook.rain;g.lineWidth=(fine?1:LOOK==='survey'?1.2:LOOK==='fifties'?2.1:1.55)*z*size;g.stroke();
       }
     }
     if(!still)requestAnimationFrame(frame);
@@ -6907,14 +6945,15 @@ function wxFall(set,w,wind){
   frame(performance.now());
 }
 // ── Hanging the sheets ──
-function wxSheet(set,url,W,H,alpha,dx,dy,speed,tilt){ // a tiled sheet that slides by exactly one tile, so it never visibly restarts
-  const s=map.getSize(),el=document.createElement('div');el.className='wx-sheet';
-  const d=tilt?Math.ceil(Math.hypot(s.x,s.y)):0,w=d||s.x,h=d||s.y;
-  el.style.cssText=`left:${(s.x-w)/2-(dx>0?W:0)}px;top:${(s.y-h)/2-(dy>0?H:0)}px;width:${w+(dx?W:0)}px;height:${h+(dy?H:0)}px;opacity:${alpha};background-image:url(${url});background-size:${W}px ${H}px`;
-  let box=el;
-  if(tilt){box=document.createElement('div');box.className='wx-tilt';box.style.transform=`rotate(${-tilt}deg)`;box.append(el)}
-  set.append(box);
+function wxSheet(set,tile,W,H,alpha,dx,dy,speed){ // a tiled sheet that slides by exactly one tile, so it never visibly restarts
+  const s=map.getSize(),min=wxScale(0),hold=document.createElement('div'),el=document.createElement('div');
+  hold.className='wx-hold';el.className='wx-sheet';
+  const w=Math.ceil(s.x/min),h=Math.ceil(s.y/min); // enough to cover the screen with the sky at its smallest
+  el.style.cssText=`left:${-W-(dx>0?W:0)}px;top:${-H-(dy>0?H:0)}px;width:${w+W+(dx?W:0)}px;height:${h+H+(dy?H:0)}px;opacity:${alpha};background-size:${W}px ${H}px`;
+  hold.append(el);set.append(hold);
+  const sheet={el:hold,W,H};wxSky.sheets.push(sheet);wxPlaceSheet(sheet);
   if(!still&&(dx||dy))el.animate({transform:['translate3d(0,0,0)',`translate3d(${dx*W}px,${dy*H}px,0)`]},{duration:Math.hypot(dx*W,dy*H)/speed*1000,iterations:Infinity});
+  return tile.then(url=>{el.style.backgroundImage=`url(${url})`});
 }
 function wxDraw(force){
   const w=wxOn?wxNow:null;
@@ -6925,22 +6964,23 @@ function wxDraw(force){
   if(sig===wxSig&&!force)return;wxSig=sig;
   const old=wxLayer;wxLayer=null;
   if(old){old.style.opacity=0;setTimeout(()=>old.remove(),still?0:1300)}
-  if(!w)return;
-  wxSize();
+  if(!w){wxView=null;wxSky.sheets=[];return}
+  wxLookAt();wxSky.sheets=[];wxSize();
+  const hung=[];
   const set=wxLayer=document.createElement('div');set.className='wx-set';
   const cx=Math.sign(dx)||(dy?0:1),cy=Math.sign(dy),sail=8+Math.min(w.mph,30); // px a second
   if(w.low){
     const alpha=wxLook.cloudA*(.7+.3*w.low);
-    wxSheet(set,wxClouds(Math.ceil(w.low*5),7919),WX_W,WX_H,alpha*.72,cx,cy,sail*.56);
-    wxSheet(set,wxClouds(Math.ceil(w.low*4),48247),811,659,alpha,cx,cy,sail);
+    hung.push(wxSheet(set,wxClouds(Math.ceil(w.low*5),7919),WX_W,WX_H,alpha*.72,cx,cy,sail*.56));
+    hung.push(wxSheet(set,wxClouds(Math.ceil(w.low*4),48247),811,659,alpha,cx,cy,sail));
   }
   if(w.low>=.75){const v=document.createElement('div');v.className='wx-veil';v.style.cssText=`background:${pick('#46505f','#8f8a84')};opacity:${(w.low-.5)*(LOOK==='modern'?.16:.22)}`;set.append(v)} // an overcast day is dimmer
-  if(w.high>=.5&&w.low<.75)wxSheet(set,wxWisps(Math.round(w.high*8)),WX_W,WX_H,wxLook.edge?.34:.2,cx,cy,sail*.6);
+  if(w.high>=.5&&w.low<.75)hung.push(wxSheet(set,wxWisps(Math.round(w.high*8)),WX_W,WX_H,wxLook.edge?.34:.2,cx,cy,sail*.6));
   if(w.haze){const v=document.createElement('div');v.className='wx-veil';v.style.cssText=`background:${wxLook.haze};opacity:.13`;set.append(v)}
-  if(w.fog){const url=wxFog();wxSheet(set,url,WX_W,WX_H,w.fog>1?.55:.28,cx||1,0,7);if(w.fog>1){const v=document.createElement('div');v.className='wx-veil';v.style.cssText=`background:${wxLook.fog};opacity:.14`;set.append(v)}}
+  if(w.fog){hung.push(wxSheet(set,wxFog(),WX_W,WX_H,w.fog>1?.55:.28,cx||1,0,7));if(w.fog>1){const v=document.createElement('div');v.className='wx-veil';v.style.cssText=`background:${wxLook.fog};opacity:.14`;set.append(v)}}
   wxBox.append(set);
   if(w.rain||w.drizzle||w.snow||w.ice)wxFall(set,w,wind);
-  set.offsetWidth;set.style.opacity=1;
+  Promise.all(hung).then(()=>{set.offsetWidth;if(wxLayer===set)set.style.opacity=1});
 }
 
 // ── The switch, the button and the line that says how old the reading is ──
