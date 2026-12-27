@@ -111,7 +111,7 @@ async function pollClosed(){
   if(document.hidden)return;
   try{
     const r=await fetch(CLOSURES,{signal:AbortSignal.timeout(15000)});if(!r.ok)throw new Error(r.status);
-    const d=await r.json(),seen=Date.parse(d.sources?.police?.checked);
+    const d=await r.json(),seen=Math.min(...[d.sources?.police?.checked,d.sources?.permit?.checked].map(t=>Date.parse(t)||0)); // as old as the older of the two
     closed=d.closures.map(c=>({...c,t0:Date.parse(c.start),t1:Date.parse(c.end)})).filter(c=>c.t1>Date.now());closedAt=seen||0;
   }catch(e){console.warn('Closures:',e.message);closed=closed.filter(c=>c.t1>Date.now())}
   showRoads();drawLabels();

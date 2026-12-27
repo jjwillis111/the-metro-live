@@ -1,5 +1,6 @@
 // ── Find a station (also the map read as a list), service alerts, elevator outages, riding along ──
-let incidents=[],elevators=[],found=null;
+let incidents=[],elevators=[],found=null,alertsAt=0,liftsAt=0;
+const WMATA_OLD=10*60000; // alerts and outages not heard of for this long are taken down, not passed off as current
 const finder=document.createElement('section');finder.className='finder';finder.id='finder';finder.hidden=true;finder.setAttribute('aria-label','Stations and Arrivals');
 finder.innerHTML='<div class="f-top"><input class="sinput" type="search" placeholder="Search Any Station" aria-label="Search Any Station" autocomplete="off"><button class="small-btn f-close">Close</button></div><div class="f-body" aria-live="polite"></div>';
 document.body.append(finder);
@@ -28,7 +29,7 @@ function renderFinder(){
   const q=fInput.value.trim().toLowerCase();let h;
   if(found&&!q)h=`<h2>${esc(found.name)}</h2>${outHtml(found)}${arrivalList(found)}<button class="small-btn f-all">All Stations</button>`;
   else if(q){const m=stations.filter(s=>s.name.toLowerCase().includes(q));h=m.length?m.map(stationButton).join(''):'<p>No station by that name.</p>'}
-  else h=alertsHtml()+(elevators.length?`<h2>Elevator Outages</h2>`+stations.filter(s=>elevatorsAt(s).length).map(stationButton).join(''):'')+
+  else h=(!alertsAt||!liftsAt?'<p class="al">Service alerts and elevator outages can\'t be checked right now.</p>':'')+alertsHtml()+(elevators.length?`<h2>Elevator Outages</h2>`+stations.filter(s=>elevatorsAt(s).length).map(stationButton).join(''):'')+
     Object.entries(LINES).map(([l,c])=>`<details><summary>${badge(l)} ${c.name}</summary>${stations.filter(s=>s.lines.includes(l)).map(stationButton).join('')}</details>`).join('');
   if(h===finderWas)return; // rewriting it would close an open line list and make a screen reader start over
   finderWas=h;const open=[...fBody.querySelectorAll('details')].map(d=>d.open);fBody.innerHTML=h;fBody.querySelectorAll('details').forEach((d,i)=>d.open=!!open[i]);
@@ -77,14 +78,21 @@ const zoomOutages=()=>map.getZoom()>=13?outMarks.addTo(map):outMarks.remove();ma
 
 // One WMATA key, held by the relay, serves every visitor. A visitor's own saved key still wins.
 let relayOff=false; // a relay without the key, or without this route, is asked once a visit and no more
+function dropOld(){
+  const now=Date.now();let gone=false;
+  if(alertsAt&&now-alertsAt>WMATA_OLD){alertsAt=0;incidents=[];gone=true}
+  if(liftsAt&&now-liftsAt>WMATA_OLD){liftsAt=0;elevators=[];gone=true}
+  if(gone){showOutages();renderFinder()}
+}
 async function pollWmata(){
+  dropOld();
   if(relayOff||!RELAY||document.hidden||wantSample)return;
   try{
     const r=await fetch(RELAY+'wmata',{signal:AbortSignal.timeout(9000)});if(!r.ok){relayOff=r.status===503||r.status===403;return}
     const d=await r.json();if(!d.at){relayOff=true;return}
     if(Array.isArray(d.predictions)&&!key){predictions=d.predictions;predAt=Math.min(Date.now(),d.at||Date.now())}
-    if(Array.isArray(d.incidents))incidents=d.incidents;
-    if(Array.isArray(d.elevators))elevators=d.elevators.filter(e=>e.UnitType==='ELEVATOR');
+    if(Array.isArray(d.incidents)){incidents=d.incidents;alertsAt=Date.now()}
+    if(Array.isArray(d.elevators)){elevators=d.elevators.filter(e=>e.UnitType==='ELEVATOR');liftsAt=Date.now()}
     showOutages();if(mode)refreshView();renderFinder();
   }catch{} // no relay, no alerts; arrival times are still estimated from the trains
 }

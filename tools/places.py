@@ -20,6 +20,8 @@ def words(n):
     return re.findall(r'[a-z0-9]+',n)
 BIG={'community_and_government','education','cultural_and_historic','arts_and_entertainment','travel_and_transportation','geographic_entities'}
 out=collections.defaultdict(list);seen=set();n=0
+# records pinned in the wrong spot: a one-of-a-kind place filed far from where it stands (checked 2026-12-26)
+WRONG={tuple(r) for r in json.load(open('data/badplaces.json'))}
 rows=pq.read_table(PQ).to_pylist();rows.sort(key=lambda r:-(r['confidence'] or 0))
 for r in rows:
     name=((r['names'] or {}).get('primary') or '').strip()
@@ -29,6 +31,7 @@ for r in rows:
     w=words(name);key=[x for x in w if x not in SKIP]
     if not key:continue
     p=shapely.from_wkb(r['geometry']);la,lo=round(p.y,5),round(p.x,5)
+    if (name,la,lo) in WRONG:continue
     k=(' '.join(key),round(la,3),round(lo,3))
     if k in seen:continue
     seen.add(k);n+=1

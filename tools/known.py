@@ -47,4 +47,9 @@ for line in LIST.strip().split('\n'):
     p=shapely.from_wkb(r['geometry']);a=r['addresses'][0]
     out.append([name,round(p.y,5),round(p.x,5),', '.join(x for x in(a.get('freeform'),a.get('locality'))if x),short])
     print(f"{name} <- {r['names']['primary']} | {a.get('freeform')} {a.get('locality')} | {p.y:.4f},{p.x:.4f} {r['confidence']:.2f}")
+# The airports, at their Metro stations: the places file has wrong records for them (one puts Dulles at Reagan)
+out+=[['Ronald Reagan Washington National Airport',38.85298,-77.04381,'Arlington','dca,reagan airport,national airport,reagan national,reagan national airport'],
+      ['Washington Dulles International Airport',38.95578,-77.44815,'Dulles','iad,dulles,dulles airport']]
+# hospitals, colleges, museums, government buildings and arenas, placed from OpenStreetMap's outlines (checked 2026-12-26)
+out+=[r for r in json.load(open('data/known_more.json')) if r[0].lower() not in {o[0].lower() for o in out}]
 json.dump(out,open('data/known.json','w'),separators=(',',':'))
