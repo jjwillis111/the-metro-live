@@ -3,6 +3,9 @@
 name: Check When to Leave
 on:
   workflow_dispatch:
+  schedule: # weekday rush hours, 6 to 9 AM: Monday December 28, and January 4, the first ordinary one
+    - cron: '0 11 28 12 *'
+    - cron: '0 11 4 1 *'
   push:
     branches: [try-leave]
 permissions:

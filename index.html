@@ -2308,14 +2308,15 @@ function ttLive(st){
   const out=[],used=new Set(),last={};if(!official())return{out,used,last};
   const list=ttDay().from.get(st)||[],listed=ttNow()+Date.now()%60000/60000-(Date.now()-predAt)/60000; // when WMATA's list was made, with the seconds
   for(const r of arrivals(st)){
+    const nameless=/last/i.test(r.dest||''); // the night's last trains are listed as "LastTrain", with only their direction
     const exact=listed+r.min;let at=Math.floor(exact),best=null,gap=1e9; // trains tend to come a little before WMATA says (tools/measure.js), so never rounded up
     for(let k=ttAfter(list,at-20);k<list.length&&list[k].dep<=at+20;k++){
       const h=list[k];if(used.has(h.trip)||h.trip.line!==r.line)continue;
-      const g=Math.abs(h.dep-at)+(h.trip.dest?.name===r.dest?0:30);if(g<gap){gap=g;best=h}
+      const g=Math.abs(h.dep-at)+(h.trip.dest?.name===r.dest||nameless&&headingTo(r.line,st,h.trip.dest)===r.dir?0:30);if(g<gap){gap=g;best=h}
     }
     if(!best||gap>=30)continue; // nothing in the timetable goes where this train says it does
     const held=ttHeld.get(best);if(held!==undefined&&Math.abs(exact-held-.5)<=1)at=held;ttHeld.set(best,at); // a time only moves when it is out by a minute, not with each rounding
-    used.add(best.trip);const key=r.line+r.dest;last[key]=Math.max(last[key]||0,at);
+    used.add(best.trip);const key=r.line+best.trip.dest?.name;last[key]=Math.max(last[key]||0,at);
     out.push({hop:best,dep:at,late:at-best.dep,live:true});
   }
   return{out,used,last};
@@ -2589,10 +2590,10 @@ function findMe(){
 const GAP=4,SOONER=3,SOON=90; // minutes
 // Minutes to be on the platform before the time given for a train: how early 1 train in 20 really comes, by line,
 // for a live time and for the timetable's (tools/leavecheck.js real).
-// Set from two and a half hours of real trains on 2026-12-26 in the evening, during track work.
+// Set from five and a half hours of real trains on the night of 2026-12-26, during track work.
 // LATE: how many minutes past its time a ride ends, at worst, 19 times in 20. "Arrive by" is that late end.
 const LATE={RD:6,GR:7,YL:5,SV:4,OR:3,BL:5};
-const EARLY={RD:[4,5],GR:[4,4],YL:[3,6],SV:[3,5],OR:[4,5],BL:[5,8]},spareOf=(line,live)=>EARLY[line][live?0:1];
+const EARLY={RD:[4,5],GR:[4,4],YL:[3,6],SV:[4,5],OR:[4,5],BL:[5,8]},spareOf=(line,live)=>EARLY[line][live?0:1];
 // Each station's street doors and the minutes from each to each platform come with the timetable.
 const median=a=>a.sort((x,y)=>x-y)[a.length>>1];
 let doorsFor=null;const doorsHad=new Map(); // kept until the timetable changes

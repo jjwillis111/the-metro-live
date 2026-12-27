@@ -47,14 +47,15 @@ function ttLive(st){
   const out=[],used=new Set(),last={};if(!official())return{out,used,last};
   const list=ttDay().from.get(st)||[],listed=ttNow()+Date.now()%60000/60000-(Date.now()-predAt)/60000; // when WMATA's list was made, with the seconds
   for(const r of arrivals(st)){
+    const nameless=/last/i.test(r.dest||''); // the night's last trains are listed as "LastTrain", with only their direction
     const exact=listed+r.min;let at=Math.floor(exact),best=null,gap=1e9; // trains tend to come a little before WMATA says (tools/measure.js), so never rounded up
     for(let k=ttAfter(list,at-20);k<list.length&&list[k].dep<=at+20;k++){
       const h=list[k];if(used.has(h.trip)||h.trip.line!==r.line)continue;
-      const g=Math.abs(h.dep-at)+(h.trip.dest?.name===r.dest?0:30);if(g<gap){gap=g;best=h}
+      const g=Math.abs(h.dep-at)+(h.trip.dest?.name===r.dest||nameless&&headingTo(r.line,st,h.trip.dest)===r.dir?0:30);if(g<gap){gap=g;best=h}
     }
     if(!best||gap>=30)continue; // nothing in the timetable goes where this train says it does
     const held=ttHeld.get(best);if(held!==undefined&&Math.abs(exact-held-.5)<=1)at=held;ttHeld.set(best,at); // a time only moves when it is out by a minute, not with each rounding
-    used.add(best.trip);const key=r.line+r.dest;last[key]=Math.max(last[key]||0,at);
+    used.add(best.trip);const key=r.line+best.trip.dest?.name;last[key]=Math.max(last[key]||0,at);
     out.push({hop:best,dep:at,late:at-best.dep,live:true});
   }
   return{out,used,last};

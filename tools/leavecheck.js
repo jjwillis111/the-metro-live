@@ -14,11 +14,14 @@ const base=r('src/base.js');
 const src=cut(app,'const LINES={','/*THEME*/')+line(app,'const LANES=')+line(app,'const esc=')+line(app,'const metres=')+
   `const stations=GEO.ST.map(s=>({name:s.n,pos:s.p||null,codes:s.c,lines:LANES.filter(l=>s.l.includes(l))}));const byCode={};stations.forEach(s=>s.codes.forEach(c=>byCode[c]=s));
   var predictions=null,predAt=0,incidents=[],trip={nudge:0},drawn=0;const renderLeave=()=>{drawn++};const location={protocol:'https:',href:'https://x/'};
-  const official=()=>!!predictions&&Date.now()-predAt<90000;const headingTo=()=>0;`+cut(app,'const namedStation=','function arrivals(')+
+  const official=()=>!!predictions&&Date.now()-predAt<90000;// 1 is north or east, as in src/app.js: from a pattern that calls at both, and which way that pattern runs
+  const headed={};const headingTo=(line,st,dest)=>{if(!st||!dest||!TT)return null;const k=line+st.name+'|'+dest.name;if(k in headed)return headed[k];
+    for(const[l,stops]of TT.pats){if(l!==line)continue;const at=stops.map(ttStation),i=at.indexOf(st),j=at.lastIndexOf(dest);if(i<0||j<=i)continue;const a=at[0].pos,b=at.at(-1).pos,v=/YL|GR/.test(line)?0:1;return headed[k]=b[v]>a[v]?1:0}
+    return headed[k]=null};`+cut(app,'const namedStation=','function arrivals(')+
   cut(app,'function arrivals(','const minText=').replace('const est=estimates(st);','const est=[];')+
   cut(app,'const shortName=','function dirLabel(')+cut(base,'const unpackLine=','const GROUND=')+r('src/sched.js')+r('src/walk.js')+
   cut(r('src/leave.js'),'//<decide>','//</decide>')+
-  `;Object.assign(out,{stations,byCode,namedStation,ttTrains,ttDay,ttNow,ttDate,ttStation,decide,plan,words,clock,trip,LINES,setTT:t=>{TT=t;ttCache={}},feed:(p,a)=>{predictions=p;predAt=a},fresh:()=>{planned=new Map()},forget:()=>{said.clear()}})`;
+  `;Object.assign(out,{stations,byCode,namedStation,headingTo,ttTrains,ttDay,ttNow,ttDate,ttStation,decide,plan,words,clock,trip,LINES,setTT:t=>{TT=t;ttCache={}},feed:(p,a)=>{predictions=p;predAt=a},fresh:()=>{planned=new Map()},forget:()=>{said.clear()}})`;
 const out={},TT=JSON.parse(r('data/timetable.json'));
 const el=()=>({innerHTML:''});
 vm.runInNewContext(src,{out,GEO:geo,Date:Fake,Intl,Math,JSON,URL,AbortSignal,console,setTimeout,LOOK:'modern',$:el,
@@ -128,18 +131,22 @@ function made(truth,at){
   if(mode==='real'){
     // Also: someone who walks out the door the moment the card says Leave Now, do they get to the platform before that
     // train goes? A train showing BRD or ARR at the station is there. Only counts are written out, not WMATA's data.
-    const end=Date.now()+arg*60000,left=[],there=new Map();let looked=0,sampled=0;const odd={};const said=[];let polls=0,fails=0;
+    const end=Date.now()+arg*60000,left=[],there=new Map();let looked=0,sampled=0;const odd={},way={};const said=[];let polls=0,fails=0;
     clockMs=Date.now();await settle();
     // every end of the line whose trains go from l.from to l.to
     const does=l=>[...new Set((out.ttDay().from.get(l.from)||[]).filter(h=>h.trip.line===l.line&&h.trip.stops.slice(h.i+1).some(p=>out.ttStation(p)===l.to)).map(h=>l.from.name+l.line+h.trip.dest.name))];
+    const after=l=>{const h=(out.ttDay().from.get(l.from)||[]).find(h=>h.trip.line===l.line&&h.trip.dest===l.dest&&h.i<h.trip.stops.length-2);if(!h)return null;
+      const st=out.ttStation(h.trip.stops[h.i+1]);return{run:h.trip.times[h.i+1]-h.trip.times[h.i],ks:st===l.to?[st.name+l.line+l.dest.name]:does({...l,from:st})}};
     const runsOf=k=>{const runs=[];for(const t of there.get(k)||[])runs.length&&t-runs.at(-1)[1]<100000?runs.at(-1)[1]=t:runs.push([t,t]);return runs};
     const write=()=>{
       // Trains that would do, whatever name WMATA gives their end: same line, and they reach the stop to get off at.
       // Early or late, a boarding counts only if it is seen after you reach the platform; anything else is a miss,
       // and a station whose list never shows that line boarding is counted apart, not left out quietly.
-      const by={},miss=[],blind=[];
+      const by={},miss=[],blind=[];let ends=0;
       for(const x of left){if(x.dep>Date.now()-25*60000)continue;
-        const runs=x.ks.flatMap(runsOf).sort((a,b)=>a[0]-b[0]),around=runs.filter(v=>Math.abs(v[1]-x.dep)<25*60000);
+        let runs=x.ks.flatMap(runsOf);
+        if(!runs.some(v=>Math.abs(v[1]-x.dep)<25*60000)&&x.then){runs=x.then.ks.flatMap(runsOf).map(v=>v.map(t=>t-x.then.run*60000));ends++} // the end of a line never shows boarding: judged from the next stop
+        runs.sort((a,b)=>a[0]-b[0]);const around=runs.filter(v=>Math.abs(v[1]-x.dep)<25*60000);
         if(!around.length){blind.push(x.name);continue}
         const got=runs.find(v=>v[1]+20000>=x.platform),late=got?(got[1]-x.dep)/60000:99,b=by[x.line]??={n:0,ok:0,wait:[]};b.n++;
         if(late<=5){b.ok++;b.wait.push(Math.max(0,(got[1]-x.platform)/60000))}
@@ -149,7 +156,7 @@ function made(truth,at){
       const bins={};for(const x of said){if(x.dep>Date.now()-10*60000)continue;const l=runsOf(x.k);let b=null;for(const v of l)if(!b||Math.abs(v[1]-x.dep)<Math.abs(b[1]-x.dep))b=v;
         if(!b||Math.abs(b[1]-x.dep)>9*60000)continue;const h=x.ride?'ride':x.ahead<8?'1-8':x.ahead<16?'8-16':'16-30';for(const line of[x.line,'all'])((bins[`${line} ${x.live?'live':'sched'} ${h}`])??=[]).push((b[1]-x.dep)/60000)}
       const table=Object.keys(bins).sort().map(k=>{const v=bins[k].sort((a,b)=>a-b);return`${k}: n ${v.length}, `+[.02,.05,.1,.5,.9,.95].map(q=>v[Math.floor(q*(v.length-1))].toFixed(1)).join(' ')});
-      const text=[`${polls} readings, ${fails} failed`,`Left when told, and on a train within 5 min of the time given: ${sum(b=>b.ok)} of ${sum(b=>b.n)}; ${blind.length} could not be judged${blind.length?' ('+[...new Set(blind.map(x=>x.replace(/ \d+:.*/,'')))].join('; ')+')':''}`,...Object.keys(by).map(l=>`${l}: ${by[l].ok} of ${by[l].n}, middle wait on the platform ${mid(by[l].wait)} min`),...miss,`names not understood: ${JSON.stringify(odd)}`,...table];
+      const text=[`${polls} readings, ${fails} failed`,`Left when told, and on a train within 5 min of the time given: ${sum(b=>b.ok)} of ${sum(b=>b.n)}; ${blind.length} could not be judged; ${ends} judged from the stop after the end of a line${blind.length?' ('+[...new Set(blind.map(x=>x.replace(/ \d+:.*/,'')))].join('; ')+')':''}`,...Object.keys(by).map(l=>`${l}: ${by[l].ok} of ${by[l].n}, middle wait on the platform ${mid(by[l].wait)} min`),...miss,`names not understood: ${JSON.stringify(odd)}`,`WMATA's group against the direction: ${JSON.stringify(way)}`,...table];
       const log=console.log;console.log=(...a)=>text.push(a.join(' '));report();console.log=log;fs.writeFileSync(process.argv[4]||'leavecheck.txt',text.join('\n')+'\n');
     };
     while(Date.now()<end){
@@ -157,7 +164,10 @@ function made(truth,at){
       try{
         const d=await(await fetch('https://metro-planes.jj-willis11.workers.dev/wmata',{headers:{origin:'https://jjwillis111.github.io'},signal:AbortSignal.timeout(12000)})).json();
         if(!Array.isArray(d.predictions))throw 0;const at=Math.min(Date.now(),d.at||Date.now());clockMs=Date.now();out.feed(d.predictions,at);polls++;
-        for(const p of d.predictions)if(p.Min==='BRD'||p.Min==='ARR'){const st=byCode[p.LocationCode],to=byCode[p.DestinationCode]||out.namedStation(p.Line,p.DestinationName||p.Destination);if(!st)continue;if(!to){odd[p.Line+' '+(p.DestinationName||p.Destination)]=(odd[p.Line+' '+(p.DestinationName||p.Destination)]||0)+1;continue}const k=st.name+p.Line+to.name;(there.get(k)||there.set(k,[]).get(k)).push(at)}
+        for(const p of d.predictions){const a=byCode[p.LocationCode],b=byCode[p.DestinationCode]||out.namedStation(p.Line,p.DestinationName||p.Destination),h=a&&b&&out.headingTo(p.Line,a,b);if(h===0||h===1){const k=p.Line+(h===(p.Group==='1'?1:0)?' group fits':' group is backwards');way[k]=(way[k]||0)+1}}
+        for(const p of d.predictions)if(p.Min==='BRD'||p.Min==='ARR'){const st=byCode[p.LocationCode],to=byCode[p.DestinationCode]||out.namedStation(p.Line,p.DestinationName||p.Destination);if(!st)continue;
+          if(!to&&/last/i.test(p.DestinationName||p.Destination)){const ends=new Set((out.ttDay().from.get(st)||[]).filter(h=>h.trip.line===p.Line&&h.trip.dest&&out.headingTo(p.Line,st,h.trip.dest)===(p.Group==='1'?1:0)).map(h=>h.trip.dest.name));for(const e of ends){const k=st.name+p.Line+e;(there.get(k)||there.set(k,[]).get(k)).push(at)}continue}
+          if(!to){odd[p.Line+' '+(p.DestinationName||p.Destination)]=(odd[p.Line+' '+(p.DestinationName||p.Destination)]||0)+1;continue}const k=st.name+p.Line+to.name;(there.get(k)||there.set(k,[]).get(k)).push(at)}
       }catch{fails++}
       if(!sampled||clockMs-sampled>=60000){sampled=clockMs;const now=out.ttNow(),zero=clockMs-now*60000-clockMs%60000;
         for(const st of stations)for(const x of out.ttTrains(st,now+1,now+30))said.push({k:st.name+x.hop.trip.line+x.hop.trip.dest.name,line:x.hop.trip.line,live:x.live,dep:zero+x.dep*60000,ahead:(zero+x.dep*60000-clockMs)/60000});
@@ -167,7 +177,7 @@ function made(truth,at){
       for(const t of TRIPS){const r=state.get(t),b=before.get(t);if(r?.kind!=='train'||b?.kind!=='train'||t.pl.by)continue;
         const now=out.ttNow(),zero=clockMs-now*60000-clockMs%60000,go=x=>x.leave-now-clockMs%60000/60000;
         if(go(r)<1&&!left.some(x=>x.t===t&&Math.abs(x.dep-(zero+r.legs[0].dep*60000))<3*60000)&&b.legs[0].line===r.legs[0].line&&Math.abs(b.legs[0].dep-r.legs[0].dep)<=2&&b.leave-now>=1)
-          left.push({t,name:`${t.name} ${m(r.legs[0].dep)}`,live:r.legs[0].live,line:r.legs[0].line,ks:does(r.legs[0]),dep:zero+r.legs[0].dep*60000,platform:clockMs+(r.walk+r.down)*60000})}
+          left.push({t,name:`${t.name} ${m(r.legs[0].dep)}`,live:r.legs[0].live,line:r.legs[0].line,ks:does(r.legs[0]),then:after(r.legs[0]),dep:zero+r.legs[0].dep*60000,platform:clockMs+(r.walk+r.down)*60000})}
       if(Date.now()-looked>5*60000){looked=Date.now();write()}
       await new Promise(r=>setTimeout(r,Math.max(1000,20000-(Date.now()-t0))));
     }

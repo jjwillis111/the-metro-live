@@ -70,10 +70,10 @@ function findMe(){
 const GAP=4,SOONER=3,SOON=90; // minutes
 // Minutes to be on the platform before the time given for a train: how early 1 train in 20 really comes, by line,
 // for a live time and for the timetable's (tools/leavecheck.js real).
-// Set from two and a half hours of real trains on 2026-12-26 in the evening, during track work.
+// Set from five and a half hours of real trains on the night of 2026-12-26, during track work.
 // LATE: how many minutes past its time a ride ends, at worst, 19 times in 20. "Arrive by" is that late end.
 const LATE={RD:6,GR:7,YL:5,SV:4,OR:3,BL:5};
-const EARLY={RD:[4,5],GR:[4,4],YL:[3,6],SV:[3,5],OR:[4,5],BL:[5,8]},spareOf=(line,live)=>EARLY[line][live?0:1];
+const EARLY={RD:[4,5],GR:[4,4],YL:[3,6],SV:[4,5],OR:[4,5],BL:[5,8]},spareOf=(line,live)=>EARLY[line][live?0:1];
 // Each station's street doors and the minutes from each to each platform come with the timetable.
 const median=a=>a.sort((x,y)=>x-y)[a.length>>1];
 let doorsFor=null;const doorsHad=new Map(); // kept until the timetable changes
