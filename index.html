@@ -4329,7 +4329,7 @@ function setRoute(p){
 }
 function findRoute(p){
   const flight=(p.a.flight||'').trim();if(flight===p.flight){setRoute(p);return}
-  p.flight=flight;p.route=undefined;p.stops=undefined;p.past=past.get(flight);p.pastTried=false;p.origin=p.left=p.arriving=null;p.asked=false;
+  p.flight=flight;p.route=undefined;p.stops=undefined;p.past=past.get(flight);p.pastTried=0;p.origin=p.left=p.arriving=null;p.asked=false;
   stopsFor(flight).then(stops=>{
     if(p.flight!==flight||planes.get(p.a.hex)!==p)return;
     p.stops=stops;setRoute(p);
@@ -4365,7 +4365,7 @@ async function fetchTrack(p){
 function traced(p){p.traced=true;if(planes.get(p.a.hex)===p&&p.marker.isPopupOpen()){p.marker.getPopup().update();drawPath()}}
 // one new flight every few seconds, so the free feed's limit is never near: first its number's past week, then its track
 setInterval(()=>{if(!planesOn||document.hidden)return;const all=[...planes.values()];
-  const q=all.find(p=>p.flight&&!p.past&&!p.pastTried);if(q){q.pastTried=true;findPast(q);return}
+  const q=all.find(p=>p.flight&&!p.past&&!(Date.now()-p.pastTried<60000));if(q){q.pastTried=Date.now();findPast(q);return}
   const p=all.find(p=>!p.asked&&p.stops!==undefined&&p.flight);if(p)fetchTrack(p)},4000);
 map.createPane('flown').style.zIndex=640;
 let flown=null,flownOf=null;

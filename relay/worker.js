@@ -36,9 +36,9 @@ async function track(request, env, url, headers) {
   const hex = url.searchParams.get('hex') || '';
   if (!/^[0-9a-f]{6}$/.test(hex)) return new Response('{"error":"bad hex"}', { status: 400, headers });
   const day = t => new Date(t).toISOString().slice(0, 10);
-  if (flyUsed() >= 18) return new Response('{"error":"busy, live positions come first"}', { status: 429, headers });
+  if (!spare()) return new Response('{"error":"busy, live positions come first"}', { status: 429, headers });
   const get = async d => {
-    flySpent.push(Date.now());
+    extra();
     try {
       const r = await fetch(`https://api.flyitalyadsb.com/v2/history/${hex}/${d}`, { headers: { 'X-Api-Key': env.FLYITALY_KEY, 'user-agent': 'metro-planes-relay' }, signal: AbortSignal.timeout(7000), cf: { cacheTtlByStatus: { '200-299': 60, '404': 60 }, cacheEverything: true } });
       if (!r.ok) return r.status === 404 ? [] : null; // 404: nothing recorded that day
@@ -65,7 +65,7 @@ async function track(request, env, url, headers) {
 }
 
 // The flights seen under one flight number in the past week, with the airports each really left and reached
-// (FlyItalyADSB's observed flights, CC BY-SA 4.0). Kept for six hours: it only changes overnight.
+// (FlyItalyADSB's observed flights, CC BY-SA 4.0). Kept for a day: it only changes overnight.
 const flownBy = new Map();
 async function flights(request, env, url, headers) {
   if (request.headers.get('origin') !== SITE) return new Response('{"error":"not for this caller"}', { status: 403, headers });
@@ -73,9 +73,9 @@ async function flights(request, env, url, headers) {
   const cs = url.searchParams.get('cs') || '';
   if (!/^[A-Z]{3}[0-9A-Z]{1,5}$/.test(cs)) return new Response('{"error":"bad flight"}', { status: 400, headers });
   const kept = flownBy.get(cs);
-  if (kept && Date.now() - kept.when < 216e5) return new Response(kept.body, { headers });
-  if (flyUsed() >= 18) return new Response('{"error":"busy, live positions come first"}', { status: 429, headers });
-  flySpent.push(Date.now());
+  if (kept && Date.now() - kept.when < 864e5) return new Response(kept.body, { headers });
+  if (!spare()) return new Response('{"error":"busy, live positions come first"}', { status: 429, headers });
+  extra();
   try {
     const r = await fetch(`https://api.flyitalyadsb.com/v2/flights/callsign/${cs}?days=7`, { headers: { 'X-Api-Key': env.FLYITALY_KEY, 'user-agent': 'metro-planes-relay' }, signal: AbortSignal.timeout(7000) });
     if (!r.ok) return new Response('{"error":"flight history did not answer"}', { status: 502, headers });
@@ -131,6 +131,15 @@ function flyUsed() {
   while (flySpent.length && flySpent[0] <= Date.now() - 60000) flySpent.shift();
   return flySpent.length;
 }
+// Live positions, asked every 10 seconds nonstop, would take 260,000 of the month's 300,000. So flight paths and
+// past flights also share 1,000 a day (30,000 a month), and stop first. Counted by each copy of the Worker.
+let extraDay, extras = 0;
+const today = () => new Date().toISOString().slice(0, 10);
+function spare() {
+  if (extraDay !== today()) { extraDay = today(); extras = 0; }
+  return flyUsed() < 18 && extras < 1000;
+}
+function extra() { extras++; flySpent.push(Date.now()); }
 
 // adsb.lol allows 500 requests a day from one address without a key and 1,000 with its free key (the
 // secret ADSBLOL_KEY, never in this file), so it is asked only every 2 minutes (720 a day at most, in each
