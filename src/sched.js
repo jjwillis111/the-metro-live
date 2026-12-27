@@ -32,45 +32,10 @@ function ttDay(){
 }
 const ttAfter=(list,t)=>{let lo=0,hi=list.length;while(lo<hi){const m=lo+hi>>1;if(list[m].dep<t)lo=m+1;else hi=m}return lo};
 const ttSwap=(a,b)=>a===b?1:TT.change[a+'>'+b]??4; // minutes to get from one platform to another
-//<track>  (tools/measure.js runs this part as it is, to score it against real arrivals)
-// Every train WMATA lists anywhere up the line, carried forward to a station by the timetable's running time.
-// A station's own list shows only its next few trains; the ones behind them are listed further back.
-// list: [{at (station), line, dest (station or null), min}], pats: the timetable's patterns
-let ttRunPats=null,ttRuns=null;
-function ttRunTimes(pats,stationOf){ // line|from|to -> {run, beyond: stations reached after "to" on that pattern}
-  if(ttRunPats===pats)return ttRuns;ttRunPats=pats;ttRuns=new Map();
-  for(const[line,stops,offs]of pats){const sts=stops.map(stationOf);
-    for(let j=0;j<sts.length-1;j++)for(let i=0;i<=j;i++){
-      const key=line+'|'+sts[i].name+'|'+sts[j].name,o=ttRuns.get(key)||ttRuns.set(key,{runs:[],toward:new Set(),next:sts[j+1].name}).get(key);
-      o.runs.push(offs[j]-offs[i]);for(let k=j+1;k<sts.length;k++)o.toward.add(sts[k].name);
-    }}
-  for(const o of ttRuns.values())o.run=o.runs.sort((a,b)=>a-b)[o.runs.length>>1];
-  return ttRuns;
-}
-function ttTracked(list,st,pats,stationOf){
-  const runs=ttRunTimes(pats,stationOf),found=[];
-  for(const r of list){
-    const o=runs.get(r.line+'|'+r.at.name+'|'+st.name);if(!o||!r.dest||!o.toward.has(r.dest.name))continue;
-    found.push({line:r.line,dest:r.dest.name,next:o.next,min:r.min+o.run,run:o.run});
-  }
-  // the same train is listed at several stations: believe the one nearest
-  const out=[];
-  for(const c of found.sort((a,b)=>a.run-b.run||a.min-b.min))
-    if(!out.some(x=>x.line===c.line&&x.next===c.next&&Math.abs(x.min-c.min)<=(c.run?2.5:0)))out.push(c);
-  return out.sort((a,b)=>a.min-b.min);
-}
-//</track>
-// WMATA's predictions, as ttTracked wants them
-let ttListFor=null,ttList=[];
-function ttListed(){
-  if(ttListFor===predictions)return ttList;ttListFor=predictions;
-  return ttList=predictions.map(p=>{const min=p.Min==='BRD'||p.Min==='ARR'?0:parseInt(p.Min,10);
-    return{at:byCode[p.LocationCode],line:p.Line,dest:byCode[p.DestinationCode]||(LINES[p.Line]&&namedStation(p.Line,p.DestinationName||p.Destination)),min}}).filter(r=>r.at&&LINES[r.line]&&!isNaN(r.min));
-}
 // The trains that can be caught at a station: WMATA's live ones as far as they reach, then the timetable's.
 function ttTrains(st,from,until){
   const day=ttDay(),list=day.from.get(st)||[],now=ttNow(),out=[],used=new Set(),last={};
-  if(official()&&from<now+90)for(const r of ttTracked(ttListed(),st,TT.pats,ttStation)){
+  if(official()&&from<now+60)for(const r of arrivals(st)){
     const at=now+r.min;let best=null,gap=1e9;
     for(let k=ttAfter(list,at-20);k<list.length&&list[k].dep<=at+20;k++){
       const h=list[k];if(used.has(h.trip)||h.trip.line!==r.line)continue;

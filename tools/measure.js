@@ -2,14 +2,14 @@
 // some hours, takes a train showing "boarding" as its real arrival, and scores each way of predicting it.
 // Only the scores are written out; WMATA's data itself is not kept.
 //   node tools/measure.js <hours> <out.json>
+// tools/track.js is the new prediction being tried (branch upstream-predictions has it inside the site).
 const fs=require('fs');process.chdir(__dirname+'/..');
 const hours=+process.argv[2]||5,outFile=process.argv[3]||'measure.json';
-const src=fs.readFileSync('src/sched.js','utf8'),app=fs.readFileSync('src/app.js','utf8');
+const track=fs.readFileSync('tools/track.js','utf8'),app=fs.readFileSync('src/app.js','utf8');
 const geo=JSON.parse(fs.readFileSync('data/geo.json')),TT=JSON.parse(fs.readFileSync('data/timetable.json'));
 const stations=geo.ST.map(s=>({name:s.n,codes:s.c,lines:s.l}));
 const byCode={};stations.forEach(s=>s.codes.forEach(c=>byCode[c]=s));
 const named=app.slice(app.indexOf('const namedStation='),app.indexOf('function arrivals('));
-const track=src.slice(src.indexOf('//<track>'),src.indexOf('//</track>'));
 const lib=new Function('stations',named+track+';return{namedStation,ttTracked}')(stations);
 const stationOf=plat=>byCode[plat.split('_')[1]];
 const LINES=['RD','BL','OR','SV','GR','YL'];
