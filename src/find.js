@@ -34,7 +34,7 @@ function fdScore(q,core,c){
   for(const w of q){let s=0;for(const x of c.w)s=Math.max(s,fdWord(w,x));if(!s&&!FD_SOFT.has(w))return null;score+=s}
   return score/q.length+(c.w[0]?.startsWith(core[0])?1.5:0)-Math.max(0,c.w.length-q.length)*.35;
 }
-async function findPlaces(text,max=5,near=[38.897,-77.026]){
+async function findPlaces(text,max=5,near=[38.897,-77.026],again){
   const q=fdWords(text).filter(w=>!FD_SKIP.has(w));if(!q.length||q.join('').length<2)return[];
   const core=q.filter(w=>!FD_SOFT.has(w)),one=core.length===1&&core[0].length>1?core[0]:'',hits=[],seen=new Set();
   for(const c of fdKnown()){
@@ -59,5 +59,7 @@ async function findPlaces(text,max=5,near=[38.897,-77.026]){
   // a second listing under a main building's own name, somewhere else, is usually out of date
   const mains=hits.filter(h=>h.main),copy=h=>{if(h.main)return false;const w=fdWords(h.name).filter(x=>!FD_SKIP.has(x)&&x!=='us');return w.length>1&&mains.some(m=>w.every(x=>m.main.includes(x)))};
   const same=(o,h)=>o.main&&h.main&&metres(o.ll,h.ll)<200&&h.main.some(w=>o.main.includes(w)); // one building under two of its names
+  // names are filed by their first two letters, so a slip there finds nothing: try those letters swapped back
+  if(!hits.length&&!again){const w=core[0]||q[0];for(const i of [0,1]){if(w.length<4)break;const v=await findPlaces(text.toLowerCase().replace(w,w.slice(0,i)+w[i+1]+w[i]+w.slice(i+2)),max,near,true);if(v.length)return v}}
   return hits.filter(h=>!copy(h)).filter((h,i,hits)=>!hits.slice(0,i).some(o=>same(o,h)||metres(o.ll,h.ll)<(h.name.toLowerCase()===o.name.toLowerCase()?900:250)&&fdWords(h.name).filter(w=>fdWords(o.name).includes(w)).length>=Math.min(2,fdWords(h.name).length))).slice(0,max);
 }
