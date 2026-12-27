@@ -277,5 +277,5 @@ map.on('contextmenu',e=>askSpot(e.latlng));
   for(const n of['touchend','touchcancel'])box.addEventListener(n,drop,{passive:true});
 }
 setInterval(renderLeave,20000);
-showTrip(trip.on);
+setTimeout(()=>showTrip(trip.on)); // once the whole page has run: the card draws with parts that come later in it
 if(last?.panel)setTimeout(()=>openPanel(true));
