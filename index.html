@@ -1754,6 +1754,10 @@ function estimates(st){
   }
   return out.sort((a,b)=>a.min-b.min);
 }
+// WMATA often sends a destination only as a short name ("Shady Grv", "NewCrlton", "MT VERNON SQ"): the station on
+// that line whose name has those letters in that order
+const namedStation=(line,text)=>{const flat=x=>String(x||'').toLowerCase().replace(/[^a-z]/g,''),t=flat(text);if(t.length<4)return null;
+  return stations.filter(s=>s.lines.includes(line)).filter(s=>{const n=flat(s.name);let i=0;for(const ch of n)if(ch===t[i])i++;return n[0]===t[0]&&i===t.length}).sort((a,b)=>a.name.length-b.name.length)[0]||null};
 function arrivals(st){
   const est=estimates(st);
   if(!official())return est;
@@ -1761,8 +1765,8 @@ function arrivals(st){
   for(const p of predictions){
     if(!st.codes.includes(p.LocationCode)||!LINES[p.Line])continue;
     const now=p.Min==='BRD'||p.Min==='ARR',min=now?0:parseInt(p.Min,10);if(isNaN(min))continue;
-    const dir=headingTo(p.Line,st,byCode[p.DestinationCode])??(p.Group==='1'?1:0);
-    out.push({dir,min,here:p.Min==='BRD',word:p.Min==='ARR'?'Arriving':'',line:p.Line,dest:byCode[p.DestinationCode]?.name||p.DestinationName||p.Destination,cars:p.Car});
+    const to=byCode[p.DestinationCode]||namedStation(p.Line,p.DestinationName||p.Destination),dir=headingTo(p.Line,st,to)??(p.Group==='1'?1:0);
+    out.push({dir,min,here:p.Min==='BRD',word:p.Min==='ARR'?'Arriving':'',line:p.Line,dest:to?.name||p.DestinationName||p.Destination,cars:p.Car});
   }
   out.sort((a,b)=>a.min-b.min);
   // WMATA's predictions carry no train number, so pair them with trains on the map in order.
