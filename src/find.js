@@ -24,7 +24,7 @@ let fdTop=null;
 function fdKnown(){
   if(!fdTop){
     const all=[...GEO.KNOWN.map(([name,la,lo,addr,also])=>({name,ll:[la,lo],addr,also})),...SIGHTS.map(s=>({name:s[0],ll:[s[2],s[3]],addr:'',also:FD_ALSO[s[0]]||''}))];
-    fdTop=all.map(p=>{const w=fdWords(p.name).filter(x=>!FD_SKIP.has(x));return{...p,w,short:[...String(p.also).split(',').filter(Boolean),w.filter(x=>x!=='united'&&x!=='states').map(x=>x[0]).join('')]}});
+    fdTop=all.map(p=>{const w=fdWords(p.name).filter(x=>!FD_SKIP.has(x));return{...p,w,short:[...String(p.also).split(',').map(s=>fdWords(s).filter(x=>!FD_SKIP.has(x)&&!FD_SOFT.has(x)).join(' ')).filter(Boolean),w.filter(x=>x!=='united'&&x!=='states').map(x=>x[0]).join('')]}});
   }
   return fdTop;
 }
@@ -58,5 +58,6 @@ async function findPlaces(text,max=5,near=[38.897,-77.026]){
   hits.sort((a,b)=>b.score-a.score||a.name.length-b.name.length);
   // a second listing under a main building's own name, somewhere else, is usually out of date
   const mains=hits.filter(h=>h.main),copy=h=>{if(h.main)return false;const w=fdWords(h.name).filter(x=>!FD_SKIP.has(x)&&x!=='us');return w.length>1&&mains.some(m=>w.every(x=>m.main.includes(x)))};
-  return hits.filter(h=>!copy(h)).filter((h,i,hits)=>!hits.slice(0,i).some(o=>metres(o.ll,h.ll)<(h.name.toLowerCase()===o.name.toLowerCase()?900:250)&&fdWords(h.name).filter(w=>fdWords(o.name).includes(w)).length>=Math.min(2,fdWords(h.name).length))).slice(0,max);
+  const same=(o,h)=>o.main&&h.main&&metres(o.ll,h.ll)<200&&h.main.some(w=>o.main.includes(w)); // one building under two of its names
+  return hits.filter(h=>!copy(h)).filter((h,i,hits)=>!hits.slice(0,i).some(o=>same(o,h)||metres(o.ll,h.ll)<(h.name.toLowerCase()===o.name.toLowerCase()?900:250)&&fdWords(h.name).filter(w=>fdWords(o.name).includes(w)).length>=Math.min(2,fdWords(h.name).length))).slice(0,max);
 }
