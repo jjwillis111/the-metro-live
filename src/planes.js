@@ -424,17 +424,15 @@ async function pollSky(){
       const r=await fetch(RELAY,{cache:'no-store',signal:AbortSignal.timeout(8000)});if(!r.ok)throw new Error(r.status);
       const j=await r.json();if(!Array.isArray(j.ac))throw new Error('unexpected reply');
       if(planesOn){askPressure();noteDialled(j.ac);takePlanes(j.ac,j.feeds);creditSky(j.source);showPlanes(`${planes.size} Planes`)}
-    }catch{if(planesOn){creditSky();if([...planes.values()].every(p=>Date.now()-p.heard>60000))takePlanes([]);showPlanes('No Plane Data')}}
+    }catch{if(planesOn){creditSky();if([...planes.values()].every(p=>Date.now()-p.heard>60000))takePlanes([]);showPlanes('No Data')}}
     skyBusy=false;
   }
   if(planesOn)skyTimer=setTimeout(pollSky,10000);
 }
-const planeBtn=L.DomUtil.create('button','lock-btn plane-btn');
-const Planes=RELAY&&L.Control.extend({options:{position:'bottomright'},onAdd(){L.DomEvent.disableClickPropagation(planeBtn);return planeBtn}});if(RELAY)map.addControl(new Planes());
-const planeSw=RELAY?switchRow('Planes Overhead','Live Flights Around Washington',planesOn,()=>setPlanes(!planesOn)):planeBtn;
+const planeBtn=layerTile('Planes',()=>setPlanes(!planesOn));
 function showPlanes(note){
-  planeBtn.innerHTML=`<svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path d="${PLANE_PATHS.jet}" fill="${planesOn?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`+(planesOn&&note?`<span>${note.replace(/ Planes$/,'<em> Planes</em>')}</span>`:'');
-  planeBtn.title=planeBtn.ariaLabel=planesOn?'Hide Planes':'Show Planes Overhead';planeBtn.setAttribute('aria-pressed',planesOn);planeSw.setAttribute('aria-pressed',planesOn);
+  planeBtn.face.innerHTML=`<svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path d="${PLANE_PATHS.jet}" fill="${planesOn?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`+(planesOn&&note?`<span>${note.replace(/ Planes$/,'<em> Planes</em>')}</span>`:'');
+  planeBtn.title=planeBtn.ariaLabel=planesOn?'Hide Planes':'Show Planes Overhead';planeBtn.setAttribute('aria-pressed',planesOn);
   countLive();
 }
 function setPlanes(on){
@@ -442,7 +440,7 @@ function setPlanes(on){
   if(on){showPlanes('Looking');pollSky()}
   else{clearTimeout(skyTimer);takePlanes([]);creditSky();showPlanes()}
 }
-planeBtn.onclick=()=>setPlanes(!planesOn);
+
 map.on('zoomend',()=>{for(const p of planes.values())dress(p)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollSky()});
 liveLayers.push(()=>planesOn?planes.size:0);

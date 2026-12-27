@@ -364,19 +364,17 @@ async function pollRail(){
     await Promise.all([amtrak,local]);
     railBusy=false;if(!railOn)return;
     const late=sys=>Date.now()-(railGot[sys]||0)>180000,out=['amtrak','marc','vre'].filter(late);
-    railNote=out.length===3?'No Train Data':'';
+    railNote=out.length===3?'No Data':'';
     takeRail();
   }
   clearTimeout(railTimer);railTimer=setTimeout(pollRail,30000);
 }
-const railBtn=L.DomUtil.create('button','lock-btn plane-btn');
-const Rail=L.Control.extend({options:{position:'bottomright'},onAdd(){L.DomEvent.disableClickPropagation(railBtn);return railBtn}});map.addControl(new Rail());
-const railSw=switchRow('Amtrak, MARC and VRE','Live Intercity and Commuter Trains',railOn,()=>setRail(!railOn));
+const railBtn=layerTile('Amtrak, MARC, VRE',()=>setRail(!railOn));
 let railSaid='';
 function showRail(note){
   const h=`<svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path d="M5 25V8Q5 5 8 5H18Q27 8 28 18V25Z" fill="${railOn?'currentColor':'none'}" stroke="currentColor" stroke-width="2.400" stroke-linejoin="round"/><path d="M9 10H18Q21.500 12 22.500 16H9Z" fill="${railOn?'var(--btn)':'none'}" stroke="${railOn?'none':'currentColor'}" stroke-width="2"/><path d="M3 29H29M8 25V29M14 25V29M20 25V29M26 25V29" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`+(railOn&&note?`<span>${note.replace(/ Trains?$/,'<em>$&</em>')}</span>`:'');
-  if(h===railSaid)return;railSaid=h;railBtn.innerHTML=h;
-  railBtn.title=railBtn.ariaLabel=railOn?'Hide Amtrak, MARC and VRE':'Show Amtrak, MARC and VRE';railBtn.setAttribute('aria-pressed',railOn);railSw.setAttribute('aria-pressed',railOn);
+  if(h===railSaid)return;railSaid=h;railBtn.face.innerHTML=h;
+  railBtn.title=railBtn.ariaLabel=railOn?'Hide Amtrak, MARC and VRE':'Show Amtrak, MARC and VRE';railBtn.setAttribute('aria-pressed',railOn);
 }
 // Amtraker's licence (ODC-By) asks to be credited where it is seen, so this stays on the line even when it is shortened
 const RAIL_CREDIT='<span class="cr-keep">Amtrak: <a href="https://amtraker.com" target="_blank" rel="noopener">Amtraker</a></span><span class="cr-x">. MARC: MDOT MTA. VRE: Virginia Railway Express</span>';
@@ -386,7 +384,7 @@ function setRail(on){
   if(on){railNote='';showRail('Looking');startRail();pollRail()}
   else{clearTimeout(railTimer);for(const k in railLists)railLists[k]=[];delete railGot.amtrak;if(railOpen)map.closePopup(railCard);takeRail();startRail();map.getContainer().style.cursor='';showRail()}
 }
-railBtn.onclick=()=>setRail(!railOn);
+
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&railOn)pollRail()});
 setRail(railOn);
 liveLayers.push(()=>railOn?railSeen:0);

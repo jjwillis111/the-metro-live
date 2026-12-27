@@ -68,26 +68,25 @@ function drawAhead(z,w){
   }
 }
 
-const roadSw=switchRow('Road Closures','Events and Street Closings',roadsOn,()=>{roadsOn=!roadsOn;store.set('closures',roadsOn);roadSw.setAttribute('aria-pressed',roadsOn);showRoads();drawLabels()});
-$('roadRows').append(roadSw);
-const aheadSw=switchRow('Upcoming Closures','Next Two Weeks, With Dates',aheadOn&&roadsOn,()=>{
+const roadTile=layerTile('Closures',()=>{roadsOn=!roadsOn;store.set('closures',roadsOn);showRoads();drawLabels()});
+roadTile.face.innerHTML='<svg viewBox="0 0 32 32" width="18" height="18" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="16" cy="16" r="12" stroke-width="2.400"/><path d="M10 16H22" stroke-width="4"/></svg>';
+const aheadSw=switchRow('roadRows','Upcoming Closures','Next Two Weeks, With Dates',aheadOn&&roadsOn,()=>{
   const on=!(aheadOn&&roadsOn);store.set('closuresAhead',on);
-  if(on){aheadOn=aheadNew=true;if(!roadsOn)return roadSw.click();showRoads();drawLabels();return}
+  if(on){aheadOn=aheadNew=true;if(!roadsOn)return roadTile.click();showRoads();drawLabels();return}
   aheadSw.setAttribute('aria-pressed',false);
   document.querySelectorAll('.ahead').forEach(e=>{e.classList.remove('in');e.classList.add('out')}); // fade before going
   setTimeout(()=>{aheadOn=store.get('closuresAhead',false);showRoads();drawLabels()},320);
 });
-$('roadRows').append(aheadSw);
 const roadList=document.createElement('div');$('roadRows').append(roadList);
 const roadChip=document.createElement('button');roadChip.className='alert-chip road-chip';roadChip.hidden=true;document.body.append(roadChip);
-roadChip.onclick=()=>{openPanel(true);openSec('roads',true);setTimeout(()=>$('sec-roads').scrollIntoView({behavior:'smooth',block:'start'}),200)};
+roadChip.onclick=()=>{openPanel('layers');openSec('roads',true);setTimeout(()=>$('sec-roads').scrollIntoView({behavior:'smooth',block:'start'}),200)};
 function pennAve(){ // closed for events more than any other street: its worst closure now, or its next one
   const p=closed.filter(c=>/^pennsylvania ave/i.test(c.street)),rank=c=>(c.src==='permit'?2:0)+(c.soft?1:0);
   const now=p.filter(live).sort((a,b)=>rank(a)-rank(b)||b.t1-a.t1);
   return{now,next:p.filter(c=>c.t0>Date.now()).sort((a,b)=>a.t0-b.t0)};
 }
 function showRoads(){
-  drawClosed();aheadSw.setAttribute('aria-pressed',aheadOn&&roadsOn);
+  drawClosed();roadTile.setAttribute('aria-pressed',roadsOn);roadTile.title=roadTile.ariaLabel=roadsOn?'Hide Street Closures':'Show Street Closures';$('sec-roads').hidden=!roadsOn;aheadSw.setAttribute('aria-pressed',aheadOn&&roadsOn);
   const stale=Date.now()-closedAt>6*36e5,{now,next}=pennAve(),where=c=>stretch(c)+(c.quad==='NW'?'':' '+c.quad);
   const line=c=>`<div class="pa"><b>${esc(stateOfRoad(c))}</b><span>${esc(why(c))}</span><small>${esc(where(c))}</small></div>`;
   const penn=now.length?now.map(line).join(''):next.length?line(next[0]):stale?'<b>Can\'t Check Right Now</b>':'<b>No Closure Listed</b><small>For the Next Two Weeks</small>';
@@ -95,7 +94,7 @@ function showRoads(){
   const groups=new Map();
   for(const c of closed){const k=c.title+c.t0+c.t1+(c.soft||'');groups.has(k)?groups.get(k).push(c):groups.set(k,[c])}
   const rest=[...groups.values()].sort((a,b)=>live(b[0])-live(a[0])||a[0].t0-b[0].t0).slice(0,14);
-  roadList.hidden=!roadsOn;
+  $('say-roads').textContent='Pennsylvania Ave: '+(now.length?stateOfRoad(now[0]):next.length?stateOfRoad(next[0]):stale?'Can\'t Check Right Now':'No Closure Listed');
   roadList.innerHTML=`<div class="sd-card penn${now.some(c=>c.src!=='permit')?' shut':''}"><div class="sd-name">Pennsylvania Ave</div>${penn}</div>`+
     rest.map(g=>`<details class="road"><summary>${noEntry(15,!live(g[0]))}<span>${esc(why(g[0]))}<small>${esc(stateOfRoad(g[0]))}</small></span></summary>${g.map(c=>`<button class="f-st" data-c="${closed.indexOf(c)}"${c.line?'':' disabled'}>${esc(shortSt(c.street))} ${esc(c.quad)}, ${esc(stretch(c))}</button>`).join('')}${g[0].url?`<a class="popup-link" href="${esc(g[0].url)}" target="_blank" rel="noopener">Read the Police Notice ›</a>`:''}</details>`).join('')+
     `<div class="src">${closedAt?`Checked ${dayName(closedAt)==='Today'?'':dayName(closedAt)+' '}${hourOf(closedAt)}. `:''}From <a href="https://mpdc.dc.gov/newsroom" target="_blank" rel="noopener">DC police notices</a> and DDOT event permits. Sudden closures, and ones by the Park or Capitol Police, may not be listed.</div>`;
@@ -104,7 +103,7 @@ function showRoads(){
 }
 roadList.onclick=e=>{
   const c=closed[e.target.closest('[data-c]')?.dataset.c];if(!c?.line)return;
-  if(innerWidth<=600)openPanel(false);
+  if(onPhone())openPanel('');
   map.setView(c.line[c.line.length>>1],Math.max(15,map.getZoom()));
   L.popup({autoPan:false}).setLatLng(c.line[c.line.length>>1]).setContent(roadHtml(c)).openOn(map);
 };

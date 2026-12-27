@@ -17,7 +17,7 @@ function arrivalList(st){
   const rows=arrivals(st);let h='';
   for(const dir of[1,0]){
     if(PATHS.filter(p=>stopOn(p,st)).every(p=>stopOn(p,st)===(dir?p.stops.at(-1):p.stops[0])))continue;
-    const r=rows.filter(x=>x.dir===dir).slice(0,6);
+    const r=rows.filter(x=>x.dir===dir).slice(0,innerHeight<680?2:innerHeight<760?3:4);
     h+=`<h3>${esc(dirLabel(st,dir))}</h3>`+(r.length?'<ul>'+r.map(x=>`<li><b class="${minClass(x)}">${minText(x)}</b>${badge(x.line)}<span>${LINES[x.line].name} to ${esc(shortName(x.dest||''))}</span></li>`).join('')+'</ul>':'<p>No trains on the way.</p>');
   }
   return h+`<p class="src">${official()?'WMATA\'s own predictions':'Estimated from where each train is now'}</p>`;
@@ -35,14 +35,16 @@ function renderFinder(){
 }
 function openFinder(on){
   finder.hidden=!on;document.body.classList.toggle('finding',on);
-  if(on){openPanel(false);map.closePopup();finderWas='';fInput.value='';renderFinder()}
+  if(on){if(panelIsOpen())openPanel('');map.closePopup();finderWas='';fInput.value='';renderFinder()}
+  showView();
 }
-function goToStation(s){
-  found=s;fInput.value='';fInput.blur();finderWas='';stopRide();if(locked)setLock(false);
-  const z=Math.max(15,map.getZoom());renderFinder();
+function goToStation(s,stay){ // stay: it was tapped on the map, so the zoom, and a locked view, are kept
+  found=s;fInput.value='';fInput.blur();finderWas='';stopRide();if(locked&&!stay)setLock(false);
+  const z=stay?map.getZoom():Math.max(15,map.getZoom());renderFinder();fBody.scrollTop=0;if(locked)return;
   // the station is set in the clear part of the map, below the card on a phone and beside it on a wide screen
   const b=finder.getBoundingClientRect(),m=map.getContainer().getBoundingClientRect(),narrow=innerWidth<=600;
   const shift=narrow?L.point(0,-Math.max(0,b.bottom-m.top)/2):L.point(-b.width/2,0);
+  if(stay){const p=map.latLngToContainerPoint(s.pos),r=b.right-m.left,low=b.bottom-m.top;if(narrow?p.y>low+30&&p.y<m.height-30:p.x>r+30||p.y>low+30)return} // already in plain sight
   map.setView(map.unproject(map.project(s.pos,z).add(shift),z),z);
 }
 fInput.oninput=()=>renderFinder();
@@ -54,7 +56,7 @@ fBody.onclick=e=>{
 };
 
 const findBtn=L.DomUtil.create('button','lock-btn find-btn');
-findBtn.innerHTML='<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8.500" cy="8.500" r="5.500"/><path d="M13 13l4.500 4.500"/></svg>';
+findBtn.innerHTML=`<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.500" cy="8.500" r="6"/><path d="M13 13l4.500 4.500"/></svg>`;
 findBtn.title=findBtn.ariaLabel='Find a Station';
 const Find=L.Control.extend({options:{position:'bottomright'},onAdd(){L.DomEvent.disableClickPropagation(findBtn);return findBtn}});map.addControl(new Find());
 findBtn.onclick=()=>openFinder(finder.hidden);
@@ -66,7 +68,7 @@ const chip=document.createElement('button');chip.className='alert-chip alert-ico
 chip.onclick=()=>{found=null;openFinder(true)};
 const outMarks=L.layerGroup();
 function showOutages(){
-  chip.hidden=!incidents.length;chip.textContent='⚠';chip.title=`${incidents.length} Service Alert${incidents.length===1?'':'s'}`;chip.setAttribute('aria-label',chip.title);
+  chip.hidden=!incidents.length;chip.innerHTML='<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2.500L18 17H2zM10 7.800v4.200M10 14.400v.1"/></svg>';chip.title=`${incidents.length} Service Alert${incidents.length===1?'':'s'}`;chip.setAttribute('aria-label',chip.title);
   outMarks.clearLayers();
   for(const s of stations)if(elevatorsAt(s).length)L.marker(s.pos,{alt:'Elevator out at '+s.name,title:'Elevator out at '+s.name,icon:L.divIcon({className:'lift-out',iconSize:[15,15],iconAnchor:[-3,18],
     html:'<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><rect width="16" height="16" rx="3" fill="#c9332a" stroke="#fff"/><path d="M5 6.500L8 3l3 3.500zM5 9.500L8 13l3-3.500z" fill="#fff"/></svg>'})}).on('click',()=>{openFinder(true);goToStation(s)}).addTo(outMarks);

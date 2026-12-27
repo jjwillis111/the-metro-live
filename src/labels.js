@@ -340,9 +340,9 @@ map.on('moveend resize',e=>{if(!edgesReady||e.type==='moveend'&&nudged())return;
   due=requestAnimationFrame(()=>due=requestAnimationFrame(()=>{drawLabels();dc.style.opacity=1;due=requestAnimationFrame(trainStage)}))});
 // the canvas can't ask for a web font until its style sheet is in, so fetch them once the page has loaded, then redraw
 addEventListener('load',()=>Promise.allSettled([T.station.font(14,true),T.station.font(14,false),T.sight.font(13),T.area.font(14),T.water.at(16),T.street.font(12)].map(f=>document.fonts.load(f))).then(()=>drawLabels()));
-for(const[k,name]of[['stations','Station Names'],['areas','Neighborhoods'],['sights','Attractions'],['streets','Streets'],['bars','Bar Districts'],['letters','Line Letters on Trains'],['large','Larger Text']]){
-  const b=document.createElement('button');b.className='line-row';b.setAttribute('aria-pressed',labelsOn[k]);
-  b.innerHTML=`<span class="line-lbl">${name}</span><span class="tog"></span>`;
+for(const[k,name]of[['stations','Stations'],['areas','Neighborhoods'],['sights','Attractions'],['streets','Streets'],['bars','Bar Districts'],['letters','Train Letters'],['large','Larger Text']]){
+  const b=document.createElement('button');b.className='chip-btn';b.setAttribute('aria-pressed',labelsOn[k]);
+  b.innerHTML=`<span class="lbl">${name}</span>`;
   b.onclick=()=>{labelsOn[k]=!labelsOn[k];b.setAttribute('aria-pressed',labelsOn[k]);store.set('labels',labelsOn);styleRoads();drawLabels()};
   $('labelRows').append(b);
 }

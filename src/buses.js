@@ -371,7 +371,7 @@ function nameStops(g,s,o,W,H,taken){ // the stops' names, once there is room for
 // The whole route in view at once. The card would lie across it, so it folds into a strip along the bottom, and the
 // route goes where nothing covers it: as large as it can be with every bit of it clear of the panels and buttons.
 const busStrip=document.createElement('div');busStrip.className='ride-bar bus-strip';busStrip.hidden=true;
-busStrip.innerHTML='<button class="strip-open" title="Show the Bus\'s Details"><b></b><span></span></button><button class="strip-shut" aria-label="Close">×</button>';document.body.append(busStrip);
+busStrip.innerHTML='<button class="strip-open" title="Show the Bus\'s Details"><b></b><span></span></button><button class="strip-shut" aria-label="Close"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.500 4.500l11 11M15.500 4.500l-11 11"/></svg></button>';document.body.append(busStrip);
 function seeWay(){
   if(!busWay)return;if(locked)setLock(false);stopRide();foldCard(true);
   const line=busWay.line,box=map.getContainer().getBoundingClientRect(),W=box.width,H=box.height,step=Math.max(1,Math.floor(line.n/160)),pts=[];
@@ -539,20 +539,18 @@ async function pollBuses(){
       const r=await fetch(RELAY+'buses',{signal:AbortSignal.timeout(9000)});if(!r.ok)throw new Error(r.status);
       const j=await r.json();if(!Array.isArray(j.buses))throw new Error('unexpected reply');
       busList=j.buses;busGot=Date.now();busNote='';
-    }catch{busNote='No Bus Data'} // those on the map stay until their last report is four minutes old
+    }catch{busNote='No Data'} // those on the map stay until their last report is four minutes old
     busBusy=false;if(!busesOn)return;takeBuses();
   }
   clearTimeout(busTimer);busTimer=setTimeout(pollBuses,10000);
 }
-const busBtn=L.DomUtil.create('button','lock-btn plane-btn');
-const Buses=L.Control.extend({options:{position:'bottomright'},onAdd(){L.DomEvent.disableClickPropagation(busBtn);return busBtn}});map.addControl(new Buses());
-const busSw=switchRow('Live Buses','Every Metrobus, Once You Zoom In',busesOn,()=>setBuses(!busesOn));
+const busBtn=layerTile('Buses',()=>setBuses(!busesOn));
 let busSaid='',busSeen=0;
 liveLayers.push(()=>busesOn?busSeen:0);
 function showBuses(note){
-  const h=`<svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path d="M6 7Q6 4 9 4H23Q26 4 26 7V25H6Z" fill="${busesOn?'currentColor':'none'}" stroke="currentColor" stroke-width="2.400" stroke-linejoin="round"/><path d="M9.500 9H22.500V16H9.500Z" fill="${busesOn?'var(--btn)':'none'}" stroke="${busesOn?'none':'currentColor'}" stroke-width="2"/><path d="M9 25V29M23 25V29M10 20.500H12.500M19.500 20.500H22" stroke="${busesOn?'var(--btn)':'currentColor'}" stroke-width="2.400" stroke-linecap="round"/><path d="M9 26V29M23 26V29" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>`+(busesOn&&note?`<span>${note.replace(/ Bus(es)?$/,'<em>$&</em>').replace('Zoom In','<em>Zoom In</em><i>+</i>')}</span>`:'');
-  if(h===busSaid)return;busSaid=h;busBtn.innerHTML=h;
-  busBtn.title=busBtn.ariaLabel=busesOn?'Hide Buses':'Show Live Buses';busBtn.setAttribute('aria-pressed',busesOn);busSw.setAttribute('aria-pressed',busesOn);
+  const h=`<svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path d="M6 7Q6 4 9 4H23Q26 4 26 7V25H6Z" fill="${busesOn?'currentColor':'none'}" stroke="currentColor" stroke-width="2.400" stroke-linejoin="round"/><path d="M9.500 9H22.500V16H9.500Z" fill="${busesOn?'var(--btn)':'none'}" stroke="${busesOn?'none':'currentColor'}" stroke-width="2"/><path d="M9 25V29M23 25V29M10 20.500H12.500M19.500 20.500H22" stroke="${busesOn?'var(--btn)':'currentColor'}" stroke-width="2.400" stroke-linecap="round"/><path d="M9 26V29M23 26V29" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>`+(busesOn&&note?`<span>${note.replace(/ Bus(es)?$/,'<em>$&</em>')}</span>`:'');
+  if(h===busSaid)return;busSaid=h;busBtn.face.innerHTML=h;
+  busBtn.title=busBtn.ariaLabel=busesOn?'Hide Buses':'Show Live Buses';busBtn.setAttribute('aria-pressed',busesOn);
   countLive();
 }
 function setBuses(on){
@@ -561,6 +559,6 @@ function setBuses(on){
   if(on){busNote='';showBuses(busZoom()>0?'Looking':'Zoom In');startBuses();pollBuses()}
   else{clearTimeout(busTimer);busList=[];if(busOpen)map.closePopup(busCard);takeBuses();map.getContainer().style.cursor='';showBuses()}
 }
-busBtn.onclick=()=>setBuses(!busesOn);
+
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&busesOn)pollBuses()});
 if(RELAY)setBuses(busesOn);

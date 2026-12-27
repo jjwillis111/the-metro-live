@@ -136,16 +136,14 @@ if(TOMTOM){
     if(Math.abs(at.x)>room.x*.9||Math.abs(at.y)>room.y*.9)draw();
   });
   map.on('moveend',()=>{draw();gatherSoon()});map.on('resize',gatherSoon);
-  const btn=L.DomUtil.create('button','lock-btn plane-btn'),Traffic=L.Control.extend({options:{position:'bottomright'},onAdd(){L.DomEvent.disableClickPropagation(btn);return btn}});map.addControl(new Traffic());
-  const sw=switchRow('Traffic','Green Is Clear, Red Is Slow',on,()=>setTraffic(!on));
-  $('roadRows').prepend(sw);
+  const btn=layerTile('Traffic',()=>setTraffic(!on));
   function say(bad){if(bad===trouble)return;trouble=bad;show()}
   function show(){
     const words=trouble?'Not Available Right Now':map.getZoom()<10?'Zoom In to See It':'Green Is Clear, Red Is Slow';
-    sw.querySelector('small').textContent=words;sw.setAttribute('aria-pressed',on);btn.setAttribute('aria-pressed',on);
+    btn.setAttribute('aria-pressed',on);
     btn.title=btn.ariaLabel=on?`Hide Traffic (${words})`:'Show Traffic';
     const lit=on?'currentColor':'none';
-    btn.innerHTML=`<svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round"><rect x="10" y="3" width="12" height="26" rx="6"/><circle cx="16" cy="9.500" r="2.200" fill="${lit}"/><circle cx="16" cy="16" r="2.200" fill="${lit}"/><circle cx="16" cy="22.500" r="2.200" fill="${lit}"/></svg>`;
+    btn.face.innerHTML=`<svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round"><rect x="10" y="3" width="12" height="26" rx="6"/><circle cx="16" cy="9.500" r="2.200" fill="${lit}"/><circle cx="16" cy="16" r="2.200" fill="${lit}"/><circle cx="16" cy="22.500" r="2.200" fill="${lit}"/></svg>`+(on&&(trouble||map.getZoom()<10)?`<span>${trouble?'No Data':'Zoom In'}</span>`:'');
   }
   function setTraffic(v){
     on=v;store.set('traffic',on);clearTimeout(off);const pane=map.getPane('traffic');
@@ -154,7 +152,7 @@ if(TOMTOM){
     else{pane.classList.add('out');map.attributionControl.removeAttribution(CREDIT);off=setTimeout(()=>{off=0;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height)},450)} // fades before it goes
     show();
   }
-  btn.onclick=()=>setTraffic(!on);map.on('zoomend',show);setInterval(gather,60000);document.addEventListener('visibilitychange',gather);
+  map.on('zoomend',show);setInterval(gather,60000);document.addEventListener('visibilitychange',gather);
   if(on){map.attributionControl.addAttribution(CREDIT);draw();gather()}
   show();
 }

@@ -51,17 +51,15 @@ async function pollShips(){
       const j=await r.json();if(!Array.isArray(j.features))throw new Error('unexpected reply');
       if(boatsOn){takeShips(j.features);realBoats=true;creditShips(true);showShips(`${ships.size} Boats`)}
     }catch{ // keep what was last heard for a while, then give the drawn boats back
-      if(boatsOn){if([...ships.values()].every(s=>Date.now()-s.heard>1800000)){takeShips([]);realBoats=false;creditShips()}showShips('No Boat Data')}}
+      if(boatsOn){if([...ships.values()].every(s=>Date.now()-s.heard>1800000)){takeShips([]);realBoats=false;creditShips()}showShips('No Data')}}
     aisBusy=false;
   }
   if(boatsOn)aisTimer=setTimeout(pollShips,30000); // the service allows 20 a minute
 }
-const shipBtn=L.DomUtil.create('button','lock-btn plane-btn');
-const Ships=L.Control.extend({options:{position:'bottomright'},onAdd(){L.DomEvent.disableClickPropagation(shipBtn);return shipBtn}});map.addControl(new Ships());
-const shipSw=switchRow('Real Boats','Live Boats on the Potomac and Anacostia',boatsOn,()=>setBoats(!boatsOn));
+const shipBtn=layerTile('Boats',()=>setBoats(!boatsOn));
 function showShips(note){
-  shipBtn.innerHTML=`<svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path d="M3 20H29L24 27H8ZM15 4L25 17H15ZM12 8V17H6Z" fill="${boatsOn?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`+(boatsOn&&note?`<span>${note.replace(/ Boats$/,'<em> Boats</em>')}</span>`:'');
-  shipBtn.title=shipBtn.ariaLabel=boatsOn?'Hide Real Boats':'Show Real Boats';shipBtn.setAttribute('aria-pressed',boatsOn);shipSw.setAttribute('aria-pressed',boatsOn);
+  shipBtn.face.innerHTML=`<svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path d="M3 20H29L24 27H8ZM15 4L25 17H15ZM12 8V17H6Z" fill="${boatsOn?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`+(boatsOn&&note?`<span>${note.replace(/ Boats$/,'<em> Boats</em>')}</span>`:'');
+  shipBtn.title=shipBtn.ariaLabel=boatsOn?'Hide Real Boats':'Show Real Boats';shipBtn.setAttribute('aria-pressed',boatsOn);
   countLive();
 }
 function setBoats(on){
@@ -69,7 +67,7 @@ function setBoats(on){
   if(on){showShips('Looking');pollShips()}
   else{clearTimeout(aisTimer);takeShips([]);realBoats=false;creditShips();showShips()}
 }
-shipBtn.onclick=()=>setBoats(!boatsOn);
+
 map.on('zoomend',()=>{for(const s of ships.values())wear(s,shipIcon(s))});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollShips()});
 liveLayers.push(()=>boatsOn?ships.size:0); // real boats only: the drawn ones are decoration

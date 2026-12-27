@@ -148,16 +148,14 @@ function wxDraw(force){
 }
 
 // ── The switch, the button and the line that says how old the reading is ──
-const wxBtn=L.DomUtil.create('button','lock-btn plane-btn wx-btn');
-const Weather=L.Control.extend({options:{position:'bottomright'},onAdd(){L.DomEvent.disableClickPropagation(wxBtn);return wxBtn}});map.addControl(new Weather());
-const wxSw=switchRow('Live Weather','As Measured at Reagan National',wxOn,()=>setWeather(!wxOn));
+const wxBtn=layerTile('Weather',()=>setWeather(!wxOn));
 const wxChip=document.createElement('div');wxChip.className='wx-chip';wxChip.setAttribute('role','status');document.body.append(wxChip);
 let wxSaid='',wxFailed=false;
 function showWeather(){
   const w=wxNow,temp=w&&w.temp!==null?w.temp+'°':'';
   const h=`<svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><g stroke="currentColor" stroke-width="2.200" stroke-linecap="round"><path d="M21 3v3M29 11h-3M27 5l-2.200 2.200M14 6l1.800 1.800" fill="none"/><path d="M16.500 11.500a5 5 0 0 1 8.500 3.500" fill="none"/><path d="M9 27Q3 27 3 21.500Q3 17 8 16.500Q10 11 15.500 11.500Q21 12 21.500 17.500Q27 17.500 27 22.500Q27 27 21 27Z" fill="${wxOn?'currentColor':'none'}" stroke-linejoin="round"/></g></svg>`+(wxOn&&temp?`<span>${temp}</span>`:'');
-  if(h!==wxSaid){wxSaid=h;wxBtn.innerHTML=h}
-  wxBtn.title=wxBtn.ariaLabel=wxOn?'Hide the Weather':'Show the Weather';wxBtn.setAttribute('aria-pressed',wxOn);wxSw.setAttribute('aria-pressed',wxOn);
+  if(h!==wxSaid){wxSaid=h;wxBtn.face.innerHTML=h}
+  wxBtn.title=wxBtn.ariaLabel=wxOn?'Hide the Weather':'Show the Weather';wxBtn.setAttribute('aria-pressed',wxOn);
   wxChip.classList.toggle('on',wxOn);if(!wxOn)return;
   const mins=w?Math.max(0,Math.round((Date.now()-w.at)/60000)):0;
   wxChip.innerHTML=w?`<b>${esc((temp?temp+' ':'')+w.word)}</b><small><span>Reagan National, </span>${mins<1?'Just Now':mins+' min ago'}</small>`:`<b>${wxFailed?'No Weather Data':'Looking at the Sky'}</b>`;
@@ -187,7 +185,7 @@ function setWeather(on){
   if(on&&wxNow&&Date.now()-wxNow.at>WX_OLD)wxNow=null;
   wxDraw();showWeather();clearTimeout(wxTimer);if(on)pollWeather();
 }
-wxBtn.onclick=()=>setWeather(!wxOn);
+
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&wxOn){if(Date.now()-wxAt>240000)pollWeather();showWeather()}});
 setInterval(()=>{if(wxOn&&!document.hidden){if(wxNow&&Date.now()-wxNow.at>WX_OLD){wxNow=null;wxFailed=true;wxDraw()}showWeather()}},15000);
 setWeather(wxOn);

@@ -13,7 +13,7 @@ Add `?map=modern`, `?map=pictorial`, `?map=survey` or `?map=fifties` to the addr
 
 ## How it works
 
-The whole site is `index.html`. Train positions come from the server behind WMATA's own train map, which is undocumented and may change. Arrival times are estimated from those positions. If you save a free key from [developer.wmata.com](https://developer.wmata.com/) in the menu, the site uses WMATA's own predictions instead. The key stays in your browser and is sent only to WMATA.
+The whole site is `index.html`. Train positions come from the server behind WMATA's own train map, which is undocumented and may change. Arrival times are WMATA's own predictions, by way of the relay, and are estimated from train positions if that drops out.
 
 To change the site, edit `src/`, then run `npm install` and `npm run build`.
 
@@ -37,3 +37,6 @@ Street closures: `.github/workflows/closures.yml` runs `tools/closures.py` twice
 Amtrak, MARC and VRE trains (`src/rail.js`, off until switched on): Amtrak's positions come from [Amtraker](https://amtraker.com), an unofficial service (ODC-By), MARC's and VRE's from their own GTFS-realtime feeds by way of the relay's `/rail` route. They ride the tracks in `data/rail.json` (`tools/rail.py`). Positions are never guessed ahead of the latest report.
 
 A tapped train's card names where it started, its last and next stops and where it ends (`data/trips.json`, `tools/trips.py`), and the map draws its way along the track: solid behind, dotted ahead.
+
+
+The menu: one panel (`openPanel` in `src/app.js`) with four parts, Layers, Style, Go To and Menu. Screens up to 600 px wide show them one at a time from the bar along the bottom; wider ones use the Map and Menu buttons in the top bar. A new layer gets a tile with `layerTile`. `node tools/centercheck.js` measures whether what is on every button is in its middle.

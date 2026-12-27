@@ -113,7 +113,7 @@ let key=PREVIEW?'':store.get('key','');
 let trainsOn=store.get('trains',true),showTrains=()=>{};
 const trainShown=t=>trainsOn&&visible[t.line],liveLayers=[];
 let riding=null; // the train being followed (extras.js); a remembered view can move trains before that file runs
-let mode='',trains=new Map(),predictions=null,predAt=0,keyError='',alerts={},selected=null,feedTime=0,movedAt=0;
+let mode='',trains=new Map(),predictions=null,predAt=0,keyError='',alerts={},feedTime=0,movedAt=0;
 
 // ── Map ───────────────────────────────────────────────────────────
 // Nothing on the page should pop in or vanish: this fades an element in, or out and then calls back
@@ -168,7 +168,7 @@ map._animateZoom=function(center,zoom){
   map.latLngToLayerPoint=function(c){return zooming()?this.project(L.latLng(c)).subtract(this.getPixelOrigin()):point.call(this,c)};
   L.Marker.include({update(){if(this._icon&&this._map){const p=this._map.latLngToLayerPoint(this._latlng);this._setPos(zooming()?p:p.round())}return this}});
 }
-L.control.zoom({position:'bottomright'}).addTo(map);
+L.control.zoom({position:'bottomright',zoomInText:'<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" aria-hidden="true"><path d="M4 10h12M10 4v12"/></svg>',zoomOutText:'<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" aria-hidden="true"><path d="M4 10h12"/></svg>'}).addTo(map);
 
 // A finger's touch belongs to whatever it came down on. If that is redrawn or taken away under it (a plane, a boat, a
 // closure sign), the page never hears the finger move or lift, and the map would be left stuck halfway through a pinch.
@@ -247,7 +247,7 @@ map.on('zoomend',()=>requestAnimationFrame(layAll));
 stations.forEach(s=>{
   s.marker=L.marker(s.pos,{zIndexOffset:-100,title:'',alt:s.name,icon:L.divIcon({className:'',html:`<div class="stop-hit"><div class="stop-dot${s.lines.length>1&&s.codes.length>1||s.name==='Rosslyn'?' xfer':''}"></div></div>`,iconSize:[20,20],iconAnchor:[10,10]})});
   s.marker.bindTooltip(()=>`<div class="tt-name">${esc(s.name)}</div>${arrivalsHtml(s,3)}`,{className:'stop-tooltip',direction:'auto',offset:[8,0],opacity:1});
-  s.marker.on('click',()=>{s.marker.closeTooltip();select(s);openPanel(true);openSec('station',true);setTimeout(()=>$('sec-station').scrollIntoView({behavior:'smooth',block:'start'}),200)});
+  s.marker.on('click',()=>{s.marker.closeTooltip();openFinder(true);goToStation(s,true)});
 });
 function showStations(){stations.forEach(s=>{const on=s.lines.some(l=>visible[l]);on?s.marker.addTo(map):s.marker.remove()});markWatched()}
 function markWatched(){stations.forEach(s=>s.marker.getElement()?.querySelector('.stop-dot').classList.toggle('watched',slots.some(x=>x.st===s)))}
@@ -518,12 +518,12 @@ function countLive(){
   showTrains(n);
 }
 function refreshView(){
-  updateAlerts();renderLeave();trains.forEach(drawTrain);moveTrains(true);renderSlots();renderStation();
+  updateAlerts();renderLeave();trains.forEach(drawTrain);moveTrains(true);renderSlots();
   stations.forEach(s=>{if(s.marker.isTooltipOpen())s.marker.getTooltip().update()});
   countLive();
   $('dot').className='pulse-dot'+(mode==='down'?' off':mode==='sample'?' sample':'');
-  $('updated').textContent=mode==='sample'?'Sample Data':feedTime?new Date(feedTime).toLocaleTimeString('en-US',{timeZone:'America/New_York'}):'';
-  $('keyState').textContent=keyError||(official()?'Arrival times are WMATA\'s own predictions.':key&&mode!=='sample'?'Waiting for WMATA\'s predictions.':'Arrival times are estimated from where each train is now. Add a free WMATA key to use WMATA\'s own predictions.');
+  $('updated').textContent=mode==='sample'?'These are sample trains.':feedTime?'Trains last heard from at '+new Date(feedTime).toLocaleTimeString('en-US',{timeZone:'America/New_York'}):'';
+  $('keyState').textContent=keyError||(official()?'Arrival times are WMATA\'s own predictions.':key&&mode!=='sample'?'Waiting for WMATA\'s predictions.':'Arrival times are estimated from where each train is now.');
 }
 
 // ── Feeds ─────────────────────────────────────────────────────────
@@ -640,19 +640,49 @@ function notice(){
   $('noticeBtn').textContent=wantSample?'Go Live':'Show Sample Trains';
 }
 $('noticeBtn').onclick=()=>{wantSample=!wantSample;predictions=null;fails=0;if(!wantSample){clearTrains();mode='';refreshView();pollPredictions()}poll()};
-$('refresh').onclick=()=>{poll();pollPredictions()};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){poll();pollPredictions()}});
 
 // ── Panel ─────────────────────────────────────────────────────────
-function openPanel(on){$('panel').classList.toggle('hidden',!on);document.body.classList.toggle('panel-open',on);$('panelBtn').classList.toggle('active',on);$('panelBtn').setAttribute('aria-expanded',on)}
-const panelIsOpen=()=>!$('panel').classList.contains('hidden');
-$('panelBtn').onclick=()=>openPanel(!panelIsOpen());$('closeBtn').onclick=()=>openPanel(false);
+// One panel with four parts. A computer shows Layers, Style and Go To together under Map, and Menu by itself; a phone
+// shows one at a time, picked from the bar along the bottom (page.html .tab and .bar decide which is seen).
+const onPhone=()=>matchMedia('(max-width:600px)').matches,panelIsOpen=()=>!$('panel').classList.contains('hidden'),panelView=()=>panelIsOpen()&&$('panel').dataset.view;
+function openPanel(view){
+  const p=$('panel'),was=panelIsOpen()&&onPhone()&&view?p.offsetHeight:0;
+  if(view){p.dataset.view=view;openFinder(false);if(onPhone())map.closePopup()}
+  p.classList.toggle('hidden',!view);document.body.classList.toggle('panel-open',!!view);
+  if(was&&!calm&&p.offsetHeight!==was)p.animate({height:[was+'px',p.offsetHeight+'px']},{duration:280,easing:'ease'}); // from one part to the next
+  if(view)document.querySelector('.panel-scroll').scrollTop=0;
+  showView();
+}
+function showView(){
+  const v=panelView();
+  for(const[b,on]of[[$('panelBtn'),v==='menu'],[$('mapsBtn'),v&&v!=='menu']]){b.classList.toggle('active',!!on);b.setAttribute('aria-expanded',!!on)}
+  for(const b of $('bar').children){const on=b.dataset.view===(v||(document.body.classList.contains('finding')?'search':''));b.classList.toggle('active',on);b.setAttribute('aria-expanded',on)}
+}
+$('panelBtn').onclick=()=>openPanel(panelView()==='menu'?'':'menu');
+$('mapsBtn').onclick=()=>openPanel(panelIsOpen()&&panelView()!=='menu'?'':'layers');
+$('closeBtn').onclick=()=>openPanel('');
+$('bar').onclick=e=>{const v=e.target.closest('button')?.dataset.view;if(!v)return;if(v==='search')openFinder(finder.hidden);else openPanel(panelView()===v?'':v)};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&panelIsOpen())openPanel('')});
+map.on('click popupopen',()=>{if(onPhone()&&panelIsOpen())openPanel('')}); // a tapped train's card would open behind the sheet
+{ // the sheet can be pulled down by its handle
+  const grip=document.querySelector('.panel-drag'),p=$('panel');let y0=0,dy=0;
+  grip.onpointerdown=e=>{y0=e.clientY;dy=0;grip.setPointerCapture(e.pointerId);p.style.transition='none'};
+  grip.onpointermove=e=>{if(!y0)return;dy=Math.max(0,e.clientY-y0);p.style.translate=`0 ${dy}px`};
+  grip.onpointerup=grip.onpointercancel=()=>{if(!y0)return;y0=0;p.style.transition='';p.style.translate='';if(!calm&&dy)p.animate({translate:[`0 ${dy}px`,'0 0']},{duration:280,easing:'ease'});if(dy>60||dy<4)openPanel('')};
+}
+// A layer's tile: its drawing and count go in .face, which the layer repaints; the name stays put
+const LAYERS=['Metro','Buses','Amtrak, MARC, VRE','Planes','Boats','Traffic','Closures','Weather'];
+function layerTile(name,click){
+  const b=document.createElement('button');b.className='tile';b.innerHTML=`<span class="face"></span><span class="lbl">${name}</span>`;b.face=b.firstChild;b.n=LAYERS.indexOf(name);b.onclick=click;
+  $('tiles').insertBefore(b,[...$('tiles').children].find(o=>o.n>b.n)||null);return b;
+}
 function openSec(k,on){const b=document.querySelector(`[data-sec=${k}]`);b.setAttribute('aria-expanded',on);$('body-'+k).hidden=!on}
 document.querySelectorAll('[data-sec]').forEach(b=>b.onclick=()=>openSec(b.dataset.sec,b.getAttribute('aria-expanded')!=='true'));
 
 for(const[l,c]of Object.entries(LINES)){
-  const b=document.createElement('button');b.className='line-row';b.setAttribute('aria-pressed',visible[l]);
-  b.innerHTML=`<span class="swatch" style="background:linear-gradient(90deg,${c.shade[0]} 50%,${c.shade[1]} 50%)"></span><span class="line-lbl">${c.name}<small>${c.ends[0]} to ${c.ends[1]}</small></span><span class="tog"></span>`;
+  const b=document.createElement('button');b.className='chip-btn';b.title=`${c.ends[0]} to ${c.ends[1]}`;b.setAttribute('aria-pressed',visible[l]);
+  b.innerHTML=`<i style="background:linear-gradient(90deg,${c.shade[0]} 50%,${c.shade[1]} 50%)"></i><span class="lbl">${c.name.replace(' Line','')}</span>`;
   b.onclick=()=>{visible[l]=!visible[l];b.setAttribute('aria-pressed',visible[l]);store.set('lines',visible);fadeLines();showStations();refreshView();drawLabels()};
   $('lineRows').append(b);
 }
@@ -671,13 +701,6 @@ function stationSearch(label,onPick){
   document.addEventListener('click',e=>{if(!w.contains(e.target))drop.hidden=true});
   w.input=inp;return w;
 }
-const sdSearch=stationSearch('Search Any Station',s=>select(s));$('sdSearch').append(sdSearch);
-function select(s){selected=s;sdSearch.input.value=s.name;if(!locked)map.panTo(s.pos,{duration:.5});renderStation()}
-function renderStation(){
-  if(!selected){$('sdResult').innerHTML='';return}
-  $('sdResult').innerHTML=`<div class="sd-card"><div class="sd-name">${esc(selected.name)}</div><div class="sd-badges">${selected.lines.map(badge).join('')}</div>${arrivalsHtml(selected,6)}<div class="src">${mode==='sample'?'Sample Data':mode!=='live'?'':official()?'Times from WMATA':'Estimated from train positions'}</div></div>`;
-}
-
 const saveSlots=()=>store.set('slots',slots.map(s=>({name:s.st?.name,dirs:s.dirs})));
 slots.forEach((s,i)=>{ // built once and updated in place, so typing is never interrupted by a refresh
   const el=document.createElement('div');el.className='alert-slot';
@@ -698,7 +721,7 @@ slots.forEach((s,i)=>{ // built once and updated in place, so typing is never in
   };
   $('slots').append(el);
 });
-function renderSlots(){slots.forEach(s=>s.render())}
+function renderSlots(){slots.forEach(s=>s.render());const on=slots.filter(s=>s.st);$('say-alerts').textContent=on.length?on.map(s=>s.st.name).join(', '):'Mark Trains Nearing a Station You Pick'}
 
 function showTiming(){$('sy').value=timing.y;$('sr').value=timing.r;$('vy').textContent=`≤ ${timing.y} min`;$('vr').textContent=`≤ ${timing.r} min`}
 $('sy').oninput=()=>{const y=+$('sy').value;timing={y,r:Math.min(timing.r,y-1)};retime()};
@@ -709,8 +732,6 @@ function retime(){store.set('timing',timing);showTiming();refreshView()}
 /*WALK*/
 /*FIND*/
 /*LEAVE*/
-$('sec-key').hidden=PREVIEW;$('keyInput').value=key;
-$('keyForm').onsubmit=e=>{e.preventDefault();key=$('keyInput').value.trim();store.set('key',key);predictions=null;keyError='';circuits=null;refreshView();pollPredictions()};
 /*ART*/
 /*LANDMARKS*/
 /*BARS*/
@@ -720,21 +741,18 @@ $('keyForm').onsubmit=e=>{e.preventDefault();key=$('keyInput').value.trim();stor
 /*PLANES*/
 /*BOATLIVE*/
 /*BUSES*/
-const trainBtn=L.DomUtil.create('button','lock-btn plane-btn');
-const Trains=L.Control.extend({options:{position:'bottomright'},onAdd(){L.DomEvent.disableClickPropagation(trainBtn);return trainBtn}});map.addControl(new Trains());
-const trainSw=switchRow('Metro Trains','Every Train on the Lines',trainsOn,()=>setTrains(!trainsOn));
+const trainBtn=layerTile('Metro',()=>setTrains(!trainsOn));
 let trainSaid='';
 showTrains=n=>{
   const h=`<svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path d="M6 15Q6 4 16 4T26 15V22Q26 25 23 25H9Q6 25 6 22Z" fill="${trainsOn?'currentColor':'none'}" stroke="currentColor" stroke-width="2.400" stroke-linejoin="round"/><path d="M10.500 12H21.500V17H10.500Z" fill="${trainsOn?'var(--btn)':'none'}" stroke="${trainsOn?'none':'currentColor'}" stroke-width="2"/><path d="M11 21H13M19 21H21" stroke="${trainsOn?'var(--btn)':'currentColor'}" stroke-width="2.600" stroke-linecap="round"/><path d="M11 26L7 30M21 26L25 30M10 28.500H22" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></svg>`+(trainsOn?`<span>${!mode?'…':mode==='down'&&!n?'No Data':n}<em> Train${n===1&&mode?'':'s'}</em></span>`:'');
-  if(h===trainSaid)return;trainSaid=h;trainBtn.innerHTML=h;
-  trainBtn.title=trainBtn.ariaLabel=trainsOn?'Hide Metro Trains':'Show Metro Trains';trainBtn.setAttribute('aria-pressed',trainsOn);trainSw.setAttribute('aria-pressed',trainsOn);
+  if(h===trainSaid)return;trainSaid=h;trainBtn.face.innerHTML=h;
+  trainBtn.title=trainBtn.ariaLabel=trainsOn?'Hide Metro Trains':'Show Metro Trains';trainBtn.setAttribute('aria-pressed',trainsOn);
 };
 function setTrains(on){
   trainsOn=on;store.set('trains',on);
   if(!on)stopRide();
   trains.forEach(drawTrain);moveTrains(true);countLive();
 }
-trainBtn.onclick=()=>setTrains(!trainsOn);
 countLive();
 /*RAIL*/
 /*BEASTS*/
@@ -744,5 +762,4 @@ countLive();
 /*WEATHER*/
 
 // ── Start ─────────────────────────────────────────────────────────
-openPanel(false);
 showTiming();styleRoads();layAll();drawLines();trainStage();drawLabels();(function loop(now){tick(now||performance.now());requestAnimationFrame(loop)})();showStations();refreshView();poll();pollPredictions();

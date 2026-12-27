@@ -1,21 +1,20 @@
 // ── Choosing a map ────────────────────────────────────────────────
 $('mapPicks').innerHTML=LOOKS.map(([k,n,d])=>`<button class="pick p-${k}" data-k="${k}" aria-pressed="${k===LOOK}"><i></i><b>${n}</b><small>${d}</small></button>`).join('');
-function reopen(){try{sessionStorage.setItem('metroLive.view',JSON.stringify({c:map.getCenter(),z:map.getZoom(),panel:panelIsOpen()}))}catch{}}
+function reopen(){try{sessionStorage.setItem('metroLive.view',JSON.stringify({c:map.getCenter(),z:map.getZoom(),panel:panelView()}))}catch{}}
 $('mapPicks').onclick=e=>{const k=e.target.closest('.pick')?.dataset.k;if(!k||k===LOOK)return;store.set('look',k);reopen();const q=new URLSearchParams(location.search);q.set('map',k);location.search=q};
-$('mapsBtn').onclick=()=>{const up=panelIsOpen()&&document.querySelector('.panel-scroll').scrollTop<40;openPanel(!up);openSec('maps',true);document.querySelector('.panel-scroll').scrollTop=0};
-function switchRow(name,note,on,click){const b=document.createElement('button');b.className='line-row plain';b.setAttribute('aria-pressed',on);b.innerHTML=`<span class="line-lbl">${name}<small>${note}</small></span><span class="tog"></span>`;b.onclick=()=>click(b);$('mapExtras').append(b);return b}
-switchRow(LOOK==='modern'?'Dark Mode':'Night Version','Black Background, for OLED Screens',NIGHT,()=>{store.set('night',!NIGHT);reopen();location.reload()});
+function switchRow(where,name,note,on,click){const b=document.createElement('button');b.className='line-row plain';b.setAttribute('aria-pressed',on);b.innerHTML=`<span class="line-lbl">${name}<small>${note}</small></span><span class="tog"></span>`;b.onclick=()=>click(b);$(where).append(b);return b}
+switchRow('styleRows',LOOK==='modern'?'Dark Mode':'Night Version','Black Background, for OLED Screens',NIGHT,()=>{store.set('night',!NIGHT);reopen();location.reload()});
 
 // ── Views, and a lock that holds the map still ───────────────────
 const lockBtn=L.DomUtil.create('button','lock-btn'),lockIcon=on=>`<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="9" width="12" height="8" rx="1.500" ${on?'fill="currentColor"':''}/><path d="${on?'M6.500 9V6.500a3.500 3.500 0 0 1 7 0V9':'M6.500 9V5.500a3.500 3.500 0 0 1 6.800-1.200'}"/></svg>`;
 const Lock=L.Control.extend({options:{position:'bottomright'},onAdd(){L.DomEvent.disableClickPropagation(lockBtn);return lockBtn}});map.addControl(new Lock());
-const lockSw=switchRow('Lock This View','Holds the map still, even after a reload',!!locked,()=>setLock(!locked));
+const lockSw=switchRow('menuRows','Lock This View','Holds the map still, even after a reload',!!locked,()=>setLock(!locked));
 function setLock(on){
   locked=on?{c:map.getCenter(),z:map.getZoom()}:null;store.set('locked',locked);showLock();
 }
 function showLock(){
   const on=!!locked;for(const h of['dragging','touchZoom','doubleClickZoom','scrollWheelZoom','boxZoom','keyboard'])map[h]?.[on?'disable':'enable']();
-  document.body.classList.toggle('locked',on);lockBtn.innerHTML=lockIcon(on)+(on?'<span>Locked</span>':'');lockBtn.title=lockBtn.ariaLabel=on?'Unlock the View':'Lock This View';lockBtn.setAttribute('aria-pressed',on);lockSw.setAttribute('aria-pressed',on);
+  document.body.classList.toggle('locked',on);lockBtn.hidden=!on;lockBtn.innerHTML=lockIcon(on)+'<span class="lbl">Locked</span>';lockBtn.title=lockBtn.ariaLabel=on?'Unlock the View':'Lock This View';lockBtn.setAttribute('aria-pressed',on);lockSw.setAttribute('aria-pressed',on);
   document.querySelectorAll('#viewPicks button').forEach(b=>b.disabled=on);
 }
 lockBtn.onclick=()=>setLock(!locked);
@@ -23,7 +22,7 @@ lockBtn.onclick=()=>setLock(!locked);
 const barBtn=L.DomUtil.create('button','lock-btn bar-btn');
 const Bar=L.Control.extend({options:{position:'bottomright'},onAdd(){L.DomEvent.disableClickPropagation(barBtn);return barBtn}});map.addControl(new Bar());
 function setBar(hide,keep){
-  if(keep)store.set('nobar',hide);document.documentElement.classList.toggle('nobar',hide);if(hide)openPanel(false);
+  if(keep)store.set('nobar',hide);document.documentElement.classList.toggle('nobar',hide);if(hide&&panelIsOpen())openPanel('');
   barBtn.innerHTML=`<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${hide?'M8 3v5H3M12 3v5h5M8 17v-5H3M12 17v-5h5':'M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4'}"/></svg>`;
   barBtn.title=barBtn.ariaLabel=hide?'Show the Top Bar':'Full Screen';barBtn.setAttribute('aria-pressed',hide);
   map.invalidateSize();
@@ -32,9 +31,9 @@ barBtn.onclick=()=>setBar(!document.documentElement.classList.contains('nobar'),
 setBar(!!store.get('nobar',false));
 const VIEWS={Downtown:[[38.8800,-77.0530],[38.9060,-77.0030]],City:[[38.8450,-77.1000],[38.9500,-76.9500]],'All Lines':[[38.6650,-77.4950],[39.1250,-76.5650]]};
 for(const k in VIEWS){const b=document.createElement('button');b.className='small-btn';b.textContent=k;b.onclick=()=>{
-  const wide=innerWidth>760,o={paddingTopLeft:[wide?150:0,0],paddingBottomRight:[wide&&panelIsOpen()?300:0,0]},c=L.latLngBounds(VIEWS[k]);
+  const wide=innerWidth>760,o={paddingTopLeft:[wide?150:0,0],paddingBottomRight:[wide&&panelIsOpen()?$('panel').offsetWidth:0,0]},c=L.latLngBounds(VIEWS[k]);
   if(k==='Downtown'){const z=Math.max(14,map.getBoundsZoom(c,false,L.point(o.paddingTopLeft[0]+o.paddingBottomRight[0],0)));map.setView(map.unproject(map.project(c.getCenter(),z).add([(o.paddingBottomRight[0]-o.paddingTopLeft[0])/2,0]),z),z)}else map.fitBounds(c,o);
-  if(innerWidth<=600)openPanel(false)};$('viewPicks').append(b)}
+  if(onPhone())openPanel('')};$('viewPicks').append(b)}
 showLock();
 
 // ── When to leave: how long until you walk out the door, for each saved place ──
@@ -44,9 +43,8 @@ delete trip.name;delete trip.walk;delete trip.dirs;trip.places||=[];
 const keepTrip=()=>store.set('trip',trip);
 let here=null,gpsState='',tripForm=null,tripPick=null;
 let quick=null,openTrip=null,drawnTrip=false; // a place looked up once; the card that is open; whether its walks are on the map
-const tripSw=switchRow('When to Leave','Your Places, Top Right',trip.on,()=>showTrip(!trip.on));
-function showTrip(on){trip.on=on;keepTrip();$('leave').hidden=!on;for(const b of[tripSw,$('leaveBtn')])b.setAttribute('aria-pressed',on);$('leaveBtn').classList.toggle('active',on);if(on){findMe();renderLeave()}else drawTrip()}
-$('leaveBtn').onclick=()=>showTrip(!trip.on);
+function showTrip(on){trip.on=on;keepTrip();$('leave').hidden=!on;$('leaveBtn').setAttribute('aria-pressed',on);$('leaveBtn').classList.toggle('active',on);if(on){findMe();renderLeave()}else drawTrip()}
+$('leaveBtn').onclick=()=>{const under=onPhone()&&(panelIsOpen()||!finder.hidden);if(under){openPanel('');openFinder(false)}showTrip(under||!trip.on)}; // under a sheet, it brings the card back into view
 
 const origin0=()=>trip.useGps&&here?here:trip.from?.ll||null;
 function findMe(){
@@ -290,4 +288,4 @@ map.on('contextmenu',e=>askSpot(e.latlng));
 }
 setInterval(renderLeave,20000);
 setTimeout(()=>showTrip(trip.on)); // once the whole page has run: the card draws with parts that come later in it
-if(last?.panel)setTimeout(()=>openPanel(true));
+if(last?.panel)setTimeout(()=>openPanel(last.panel===true?'layers':last.panel));
