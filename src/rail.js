@@ -122,7 +122,6 @@ function setRider(r){ // a new report
   let key=null,at=null;
   if(r.key&&mine.includes(r.key)){const s=snap(trackLines[r.key],q.x,q.y);if(s.off<60){key=r.key;at=s}} // stays on its line where lines share track
   if(!key)for(const k of mine){const s=snap(trackLines[k],q.x,q.y);if(s.off<250&&(!at||s.off<at.off)){key=k;at=s}}
-  if(r.set)riderSpot(r);
   const far=r.set?Math.hypot(q.x-r.x,q.y-r.y)*WORLD:0,since=r.set?Math.max(0,(r.heard-r.was)/1000):0;
   const jump=far>Math.max(5000,since*70); // faster than any train here: somewhere else altogether
   if(jump)fadeAcross(r);
@@ -139,7 +138,7 @@ function setRider(r){ // a new report
     r.key=key;r.at=at.d;r.stop=stopAhead(r,t);
     const goal=runOn(r,Date.now());
     // carry on from where it is drawn; only one drawn a long way from the truth is faded across to it
-    if(from===null||Math.abs(goal-from)>2500){fadeAcross(r);r.d=goal}else r.d=from;
+    if(from===null||tooFar((goal-from)*r.way)){fadeAcross(r);r.d=goal}else r.d=from;
   }else{ // off the track we have: from its last report to its newest, and no further
     r.takes=r.set&&!jump?Math.max(8000,Math.min(240000,since*1000)):0;r.left=now;
     r.x0=r.takes?r.x:q.x;r.y0=r.takes?r.y:q.y;r.x1=q.x;r.y1=q.y;r.key=null;
@@ -149,6 +148,9 @@ function setRider(r){ // a new report
 }
 // moved a long way at once: the drawing where it was fades out as the train fades in where it is, so nothing blinks
 function fadeAcross(r){if(r.set&&r.show>0)ridersGone.add({...r,tag:null});r.show=0}
+// Drawn too far out to make up by changing pace. Ahead of the truth it can only wait or crawl, so that is given up on
+// sooner than being behind, which it makes up by running faster.
+const tooFar=gap=>gap<-4000||gap>6000;
 const RUN_ON=300; // seconds a train is run on past a report; after that it waits, and its card says the report is old
 // the first station it calls at beyond its last report, as metres along its line: it is never run past that
 function stopAhead(r,t){
@@ -160,23 +162,39 @@ function stopAhead(r,t){
   }
   return best;
 }
+// How far an Amtrak train gets in t seconds with its stop `room` metres on: it holds its speed, then slows evenly into
+// the stop. Its reports are minutes apart, and running it in at full speed drew it kilometres ahead of where it was,
+// to be put back by the next one. BRAKE and the .95 above are fitted to recorded reports (2026-12-27).
+const BRAKE=.1; // metres a second, each second
+function runIn(v,room,t){
+  if(!v)return 0;
+  const need=v*v/(2*BRAKE);
+  if(room>need){
+    const cruise=(room-need)/v;if(t<=cruise)return v*t;
+    const u=Math.min(t-cruise,v/BRAKE);return room-need+v*u-BRAKE*u*u/2;
+  }
+  const b=v*v/(2*room||1),u=Math.min(t,v/b);return Math.min(room,v*u-b*u*u/2); // already close in: it must slow harder
+}
 // where it should be by now, going by its last report
 function runOn(r,now){
   if(r.still||!r.sure)return r.at;
-  let ahead=r.pace*Math.max(0,Math.min(RUN_ON,(now-r.heard)/1000));
-  if(r.stop!==null)ahead=Math.min(ahead,Math.max(0,(r.stop-r.at)*r.way));
+  const t=Math.max(0,Math.min(RUN_ON,(now-r.heard)/1000)),room=r.stop===null?null:Math.max(0,(r.stop-r.at)*r.way);
+  let ahead=r.pace*t;
+  if(r.sys==='amtrak'&&room!==null)ahead=runIn(r.pace*.95,room,t);
+  else if(room!==null)ahead=Math.min(ahead,room);
   return Math.max(0,Math.min(trackLines[r.key].d[trackLines[r.key].n-1],r.at+r.way*ahead));
 }
 function riderSpot(r){ // where its engine is, in pixels of the whole world at zoom 0
   const now=performance.now();
   if(r.key){
     const dt=Math.max(0,Math.min(1,(now-r.drawn)/1000)),wall=Date.now(),goal=runOn(r,wall),gap=(goal-r.d)*r.way;r.drawn=now;
-    const running=Math.abs(goal-runOn(r,wall-1000))>.5; // false once it is stopped, at its next stop, or too long unheard
-    // It keeps the reported speed, a little over or under to close on where it should be, and never rolls backwards.
-    // Coming to a standstill it slows into it.
-    const pace=running?Math.max(0,Math.min(r.pace*1.6+10,r.pace+gap/20)):gap>0?Math.min(Math.max(r.pace,15),Math.max(3,gap/5)):0;
-    const step=running?pace*dt:Math.min(Math.max(0,gap),pace*dt);
-    if(gap>2500){fadeAcross(r);r.d=goal;[r.x,r.y]=along(trackLines[r.key],goal)}else r.d+=r.way*step; // back after a long while unseen: fade in where it is now
+    const speed=Math.abs(goal-runOn(r,wall-1000)),running=speed>.5; // false once it is stopped, at its next stop, or too long unheard
+    // It keeps the speed it should have just now, a little over or under to close on where it should be. It never rolls
+    // backwards, and one drawn ahead crawls on rather than standing still. Coming to a standstill it slows into it.
+    const pace=running?Math.max(speed*.3,Math.min(speed*1.6+10,speed+gap/20)):gap>0?Math.min(Math.max(r.pace,15),Math.max(3,gap/5)):0;
+    let step=running?pace*dt:Math.min(Math.max(0,gap),pace*dt);
+    if(r.stop!==null&&(r.stop-r.d)*r.way>=0)step=Math.min(step,(r.stop-r.d)*r.way); // crawling never takes it past its stop
+    if(tooFar(gap)){fadeAcross(r);r.d=goal}else r.d+=r.way*step;
     r.d=Math.max(0,Math.min(trackLines[r.key].d[trackLines[r.key].n-1],r.d));
     if(dt)r.going=step/dt>1;
     [r.x,r.y]=along(trackLines[r.key],r.d);
@@ -358,7 +376,7 @@ function placeWord(r){
   if(r.stop!==null&&Math.abs(r.d-r.stop)<30&&Math.abs(r.at-r.stop)>30)return['Waiting at Next Stop','No report from there yet'];
   if(Date.now()-r.heard>RUN_ON*1000)return['Not Moving It Further','No new report, so it may be elsewhere'];
   if((r.d<1||r.d>trackLines[r.key].d[trackLines[r.key].n-1]-1)&&Math.abs(r.d-r.at)>30)return['At the End of Our Track',''];
-  return['Estimated','Moved along the track at that speed'];
+  return['Estimated',r.sys==='amtrak'?'Moved on from that speed, slowing for its stop':'Moved along the track at that speed'];
 }
 // wide enough that a long station name keeps to two lines
 const railCard=L.popup({sheet:true,autoPan:false,offset:[0,-6],minWidth:Math.min(270,innerWidth-64)});
