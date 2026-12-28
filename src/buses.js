@@ -299,8 +299,9 @@ function drawBuses(){
   for(const k of[busInk,pickInk]){k.setTransform(dpr,0,0,dpr,0,0);k.clearRect(0,0,W,H)}
   const dt=Math.min(.2,(busDrawn-busVeiled)/1000),box=unionOn(busOrigin);busVeiled=busDrawn;
   const tagged=z>=15.75;
-  if(far)drawFarBuses(s,o,W,H,dpr,a);
-  for(const b of[...busGone,...[...buses.values()].filter(b=>b!==busOpen),...(busOpen?[busOpen]:[])]){
+  if(far&&!folded)drawFarBuses(s,o,W,H,dpr,a);
+  const fleet=folded?(busOpen?[busOpen]:[]):[...busGone,...[...buses.values()].filter(b=>b!==busOpen),...(busOpen?[busOpen]:[])];
+  for(const b of fleet){
     if(!b.set||!b.show||!a&&b!==busOpen)continue;
     const x=b.x*s-o.x,y=b.y*s-o.y;if(x<-40||y<-40||x>W+40||y>H+40)continue;
     // Over a name it eases to see-through; behind Union Station it goes on the lower sheet. While the map is being
@@ -328,7 +329,7 @@ function drawBuses(){
     if(taken.some(q=>Math.abs(q[0]-cx)<(q[2]+bw)/2+1&&Math.abs(q[1]-cy)<bh+1))continue;taken.push([cx,cy,bw]);
     g.globalAlpha=b.alpha*on;g.beginPath();g.roundRect(cx-bw/2,cy-bh/2,bw,bh,3);g.fillStyle=BUS_COLOR.line==='#000'?'#16100c':BUS_COLOR.line;g.fill();g.strokeStyle=BUS_COLOR.trim;g.stroke();g.fillStyle='#fff6e0';g.fillText(b.route,cx,cy+.5);
   }
-  if(busWay&&z>=16)nameStops(busInk,s,o,W,H,taken);
+  if(!folded&&busWay&&z>=16)nameStops(busInk,s,o,W,H,taken);
   busInk.globalAlpha=pickInk.globalAlpha=1;
 }
 let busTick=0,busCardAt='';
@@ -440,7 +441,9 @@ function seeWay(){
   if(!busWay)return;if(locked)setLock(false);stopRide();foldCard(true);
   const line=busWay.line,box=map.getContainer().getBoundingClientRect(),W=box.width,H=box.height,step=Math.max(1,Math.floor(line.n/160)),pts=[];
   for(let i=0;i<line.n;i+=step)pts.push([line.x[i],line.y[i]]);pts.push([line.x[line.n-1],line.y[line.n-1]]);
-  const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  // Sampling is enough for avoiding controls, but even a short spur must fit.
+  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+  for(let i=0;i<line.n;i++){x0=Math.min(x0,line.x[i]);x1=Math.max(x1,line.x[i]);y0=Math.min(y0,line.y[i]);y1=Math.max(y1,line.y[i])}
   const inWay=[busStrip,...document.querySelectorAll('#leave:not([hidden]),#panel:not(.hidden),.alert-chip:not([hidden]),.leaflet-bottom.leaflet-right .leaflet-control:not(.leaflet-control-attribution),.title-block')].map(e=>e.getBoundingClientRect()).filter(q=>q.width&&q.height).map(q=>[q.left-box.left-12,q.top-box.top-12,q.right-box.left+12,q.bottom-box.top+12]);
   const M=26,low=map.getMinZoom();let at=null;
   for(let z=16;z>low&&!at?.clear;z-=.5){
@@ -458,7 +461,7 @@ let folded=false;
 function foldCard(on){
   const el=busCard.getElement();if(folded===on)return;folded=on;
   const from=el?.firstChild.getBoundingClientRect();
-  if(on)tellStrip();busStrip.hidden=!on;document.body.classList.toggle('way-open',on);if(!el||!busCard.isOpen())return;
+  if(on)tellStrip();busStrip.hidden=!on;document.body.classList.toggle('way-open',on);if(busesOn){drawBuses();drawWay()}if(!el||!busCard.isOpen())return;
   if(on)document.body.classList.remove('sheet-open');
   else{el.classList.remove('docked','folded');if(el.parentNode!==map.getPane('popupPane'))map.getPane('popupPane').append(el);busCard.setLatLng(map.unproject([busOpen.x,busOpen.y],0));dockPopup(busCard)}
   const card=on?from:el.firstChild.getBoundingClientRect(),bar=busStrip.getBoundingClientRect();
@@ -586,7 +589,7 @@ map.on('popupclose',e=>{if(e.popup===busCard){foldCard(false);busCard.getElement
 map.getContainer().addEventListener('click',e=>{if(e.target.closest('.bus-fit'))seeWay()});
 setInterval(()=>{if(busOpen&&!document.hidden){const el=busCard.getElement()?.querySelector('.bus-rows'),h=busRows(busOpen);if(el&&el.innerHTML!==h)el.innerHTML=h;if(folded)tellStrip();if(busCard.isOpen())replace()}},1000);
 function busUnder(e){
-  if(!busesOn)return null;const mouse=e.originalEvent?.pointerType==='mouse'||matchMedia('(hover:hover)').matches;let best=null,near=mouse?15:22;
+  if(!busesOn||folded)return null;const mouse=e.originalEvent?.pointerType==='mouse'||matchMedia('(hover:hover)').matches;let best=null,near=mouse?15:22;
   if(busZoom()<.5){
     near=mouse?9:16;
     for(const d of farBuses.values()){if(d.gone||!d.show)continue;const p=busPoint(farXY(d)),far=Math.hypot(p.x-e.containerPoint.x,p.y-e.containerPoint.y);if(far<near){near=far;best=d}}

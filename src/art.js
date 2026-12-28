@@ -236,7 +236,7 @@ function drawTrains(){
 }
 // a tap on a tag opens its train's card, ahead of the station and the building under it
 map.getContainer().addEventListener('click',e=>{
-  if(!metroTags.length||e.target.closest?.('.leaflet-control,.leaflet-popup')||$('leave').classList.contains('picking'))return;
+  if(document.body.classList.contains('way-open')||!metroTags.length||e.target.closest?.('.leaflet-control,.leaflet-popup')||$('leave').classList.contains('picking'))return;
   const r=map.getContainer().getBoundingClientRect(),p=map.containerPointToLayerPoint([e.clientX-r.left,e.clientY-r.top]);
   const hit=metroTags.find(([x,y,w])=>p.x>=x-2&&p.x<=x+w+2&&p.y>=y-5&&p.y<=y+21);
   if(!hit||!hit[3].marker)return;

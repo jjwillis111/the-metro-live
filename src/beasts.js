@@ -320,6 +320,11 @@ function besidePopup(popup,el){
 }
 function dockPopup(popup){
   const el=popup.getElement();if(!el||!popup.isOpen()||el.classList.contains('folded'))return;
+  if(popup._source?.options.pane==='planes'){
+    const m=map.getContainer();el.classList.remove('side','wide');el.classList.add('docked');
+    if(el.parentNode!==m)m.append(el);
+    return;
+  }
   if(!el.classList.contains('docked')&&!(popup.options.sheet&&innerWidth<600)&&besidePopup(popup,el))return; // a long card on a phone goes straight to the bottom
   const m=map.getContainer();el.classList.remove('side');el.classList.add('docked');if(el.parentNode!==m)m.append(el);
   document.body.classList.add('sheet-open');

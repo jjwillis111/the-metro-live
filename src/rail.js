@@ -418,7 +418,7 @@ function choose(list,station,at,first){ // several things under one finger: ask 
 let railDown=null;
 map.getContainer().addEventListener('pointerdown',e=>railDown=[e.clientX,e.clientY],true);
 map.getContainer().addEventListener('click',e=>{
-  if(!railOn||e.target.closest?.('.leaflet-control,.leaflet-popup')||$('leave').classList.contains('picking'))return;
+  if(document.body.classList.contains('way-open')||!railOn||e.target.closest?.('.leaflet-control,.leaflet-popup')||$('leave').classList.contains('picking'))return;
   if(railDown&&Math.hypot(e.clientX-railDown[0],e.clientY-railDown[1])>8)return; // the end of a drag
   const box=map.getContainer().getBoundingClientRect(),x=e.clientX-box.left,y=e.clientY-box.top,list=ridersAt(x,y,fine(e)?5:13);
   const lp=map.containerPointToLayerPoint([x,y]),tag=railTags.find(([a,b,w])=>lp.x>=a-2&&lp.x<=a+w+2&&Math.abs(lp.y-b)<=10); // a train inside Union Station
@@ -436,7 +436,7 @@ map.getContainer().addEventListener('click',e=>{
   const station=stations.find(s=>{const p=map.latLngToContainerPoint(s.marker.getLatLng());return Math.hypot(p.x-x,p.y-y)<(fine(e)?9:15)});
   if(list.length===1&&!station)openRider(list[0]);else choose(list,station,map.containerPointToLatLng([x,y]));
 },true);
-map.on('mousemove',e=>{if(railOn&&ridersAt(e.containerPoint.x,e.containerPoint.y,5).length)map.getContainer().style.cursor='pointer'});
+map.on('mousemove',e=>{if(!document.body.classList.contains('way-open')&&railOn&&ridersAt(e.containerPoint.x,e.containerPoint.y,5).length)map.getContainer().style.cursor='pointer'});
 
 // ── The feeds and the switch ──
 async function pollRail(){

@@ -268,6 +268,14 @@ map.on('zoom',tieEnd);
 function clearPath(){flown?.forEach(l=>fade(l.getElement(),0,()=>l.remove()));flown=null;flownOf=null}
 map.on('popupopen',e=>{const p=[...planes.values()].find(p=>p.marker===e.popup._source);if(!p)return;clearPath();flownOf=p;findPast(p);fetchTrack(p);drawPath()});
 map.on('popupclose',e=>{if(flownOf&&e.popup._source===flownOf.marker)clearPath()});
+map.getContainer().addEventListener('click',e=>{
+  const btn=e.target.closest?.('.flight-toggle');
+  if(!btn||!flownOf)return;
+  e.stopPropagation();
+  flownOf.details=btn.getAttribute('aria-expanded')!=='true';
+  const popup=flownOf.marker.getPopup();popup.update();
+  popup.getElement()?.querySelector('.flight-toggle')?.focus({preventScroll:true});
+},true);
 function planeIcon(p){
   const s=Math.round(planeSize(p.a)),tag=p.route?.to&&p.route.from&&(p.route.seenFrom||p.route.seenTo)&&!grounded(p.a)&&map.getZoom()>=12?`<b>${esc(p.route.from.short)} › ${esc(p.route.to.short)}</b>`:'';
   return L.divIcon({className:'plane',iconSize:[s,s],iconAnchor:[s/2,s/2],popupAnchor:[0,-s/2],
@@ -299,7 +307,8 @@ const heightOf=a=>{const f=Math.round(feet(a)/25)*25;return f<100?'Under 100 ft'
 function planeHtml(p){
   const a=p.a,flight=(a.flight||'').trim(),type=a.desc||a.t,named=flight||a.r,kind=type||(isCopter(a)?'Helicopter':KINDS[a.category]);
   const row=(k,v)=>`<div class="popup-row"><span>${k}</span><span>${esc(String(v))}</span></div>`,climb=a.baro_rate>200?', Climbing':a.baro_rate<-200?', Descending':'';
-  return`<div class="popup-title">${esc(named||kind||'Unidentified Aircraft')}</div>`+(named?'':`<div class="popup-note">No flight or tail number is being sent.${/^tisb/.test(a.type||'')?' Its position comes from FAA ground stations.':''}</div>`)+(p.route?.either?row('Route',`${p.route.either[0].name} and ${p.route.either[1].name}, Direction Unknown`):p.route?row('From',p.route.from?.name||'Not Known')+row('To',p.route.to?.name||'Not Known'):p.route===null&&flight?row('Route','Not Known'):'')+(type&&named?row('Aircraft',type):'')+(a.r?row('Tail Number',a.r):'')+
+  const expanded=p.details??(innerWidth>600&&innerHeight>510);
+  return`<div class="popup-title"><button type="button" class="flight-toggle" aria-expanded="${expanded}">${esc(named||kind||'Unidentified Aircraft')}<span>${expanded?'Minimize':'Details'}</span></button></div>`+(named?'':`<div class="popup-note">No flight or tail number is being sent.${/^tisb/.test(a.type||'')?' Its position comes from FAA ground stations.':''}</div>`)+(p.route?.either?row('Route',`${p.route.either[0].name} and ${p.route.either[1].name}, Direction Unknown`):p.route?row('From',p.route.from?.name||'Not Known')+row('To',p.route.to?.name||'Not Known'):p.route===null&&flight?row('Route','Not Known'):'')+(type&&named?row('Aircraft',type):'')+(a.r?row('Tail Number',a.r):'')+
     (grounded(a)?row('Altitude','On the Ground'):'')+(Number.isFinite(a.alt_baro)?row('Altitude',heightOf(a)+climb):'')+(a.gs?row('Speed',Math.round(a.gs*1.15078)+' mph'):'')+(!p.traced?row('Path','Loading'):pathOf(p).length>1?row('Path',p.track?.length&&(p.heard??Date.now())/1000-p.track.at(-1)[0]<=1200?'This Flight So Far':'Since You Opened the Site'):'')+
     // private and charter flights file plans that only the trackers publish
     (p.route===null&&(a.flight||a.r)?`<a class="popup-link" href="https://www.flightaware.com/live/flight/${encodeURIComponent((a.flight||a.r).trim())}" target="_blank" rel="noopener">Look It Up on FlightAware ›</a>`:'');
@@ -474,7 +483,7 @@ function takePlanes(list,feeds){
       if(p.log.length<2)trail.length=0; // the way between isn't known, so no line is drawn through it
       if(trail.at(-1)?.[1]!==a.lat||trail.at(-1)?.[2]!==a.lon){trail.push([q.raw/1000,a.lat,a.lon]);if(trail.length>500)trail.shift()}
     }
-    if(fresh){current(p);p.marker=L.marker(planeAt(p),{pane:'planes',icon:planeIcon(p),alt:'Plane'}).bindPopup(()=>planeHtml(p),{autoPan:false}).addTo(map);dress(p);fade(p.marker.getElement(),1)}
+    if(fresh){current(p);p.marker=L.marker(planeAt(p),{pane:'planes',icon:planeIcon(p),alt:'Plane'}).bindPopup(()=>planeHtml(p),{autoPan:false,className:'flight-card'}).addTo(map);dress(p);fade(p.marker.getElement(),1)}
     findRoute(p);
   }
   // One missing from the list is gone, but at the airport the feeds come and go:

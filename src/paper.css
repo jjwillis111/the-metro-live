@@ -493,3 +493,13 @@ body.finding .leave{opacity:0;visibility:hidden;}
 .about p{margin:0 0 10px;}.about a{color:var(--accent);}
 .about-now{color:var(--mut);}.about-now:not(:has(span:not(:empty))){display:none;}
 .about .panel-shut{top:12px;right:12px;}
+
+/* Full bus route is a temporary view. Leave layer switches and incoming data alone. */
+body.way-open .leaflet-map-pane>.leaflet-pane:not(.leaflet-tile-pane,.leaflet-river-pane,.leaflet-decor-pane,.leaflet-busway-pane,.leaflet-buspicked-pane,.leaflet-popup-pane){display:none!important}
+.leaflet-popup.docked.flight-card{right:auto;left:12px!important;margin:0!important;width:min(320px,calc(100% - 24px))!important;bottom:calc(var(--foot) + 26px)!important}
+.flight-card .leaflet-popup-content-wrapper{overflow:auto;max-height:min(48dvh,420px);overscroll-behavior:contain}
+.flight-card .popup-title{margin:0 32px 0 0}
+.flight-toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;background:none;color:inherit;border:0;padding:0;width:100%;min-height:28px;cursor:pointer;font:inherit;text-align:left;overflow-wrap:anywhere}
+.flight-toggle span{font:600 12px system-ui;text-decoration:underline}
+.flight-card .leaflet-popup-content:has(.flight-toggle[aria-expanded=false])>:not(.popup-title){display:none}
+@media(max-width:600px){.leaflet-popup.docked.flight-card{bottom:calc(var(--foot) + 26px)!important;width:min(300px,calc(100% - 76px))!important}}

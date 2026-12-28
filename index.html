@@ -1304,6 +1304,16 @@ body.finding .leave{opacity:0;visibility:hidden;}
 .about p{margin:0 0 10px;}.about a{color:var(--accent);}
 .about-now{color:var(--mut);}.about-now:not(:has(span:not(:empty))){display:none;}
 .about .panel-shut{top:12px;right:12px;}
+
+/* Full bus route is a temporary view. Leave layer switches and incoming data alone. */
+body.way-open .leaflet-map-pane>.leaflet-pane:not(.leaflet-tile-pane,.leaflet-river-pane,.leaflet-decor-pane,.leaflet-busway-pane,.leaflet-buspicked-pane,.leaflet-popup-pane){display:none!important}
+.leaflet-popup.docked.flight-card{right:auto;left:12px!important;margin:0!important;width:min(320px,calc(100% - 24px))!important;bottom:calc(var(--foot) + 26px)!important}
+.flight-card .leaflet-popup-content-wrapper{overflow:auto;max-height:min(48dvh,420px);overscroll-behavior:contain}
+.flight-card .popup-title{margin:0 32px 0 0}
+.flight-toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;background:none;color:inherit;border:0;padding:0;width:100%;min-height:28px;cursor:pointer;font:inherit;text-align:left;overflow-wrap:anywhere}
+.flight-toggle span{font:600 12px system-ui;text-decoration:underline}
+.flight-card .leaflet-popup-content:has(.flight-toggle[aria-expanded=false])>:not(.popup-title){display:none}
+@media(max-width:600px){.leaflet-popup.docked.flight-card{bottom:calc(var(--foot) + 26px)!important;width:min(300px,calc(100% - 76px))!important}}
 </style>
 </head>
 <body>
@@ -3233,7 +3243,7 @@ function drawTrains(){
 }
 // a tap on a tag opens its train's card, ahead of the station and the building under it
 map.getContainer().addEventListener('click',e=>{
-  if(!metroTags.length||e.target.closest?.('.leaflet-control,.leaflet-popup')||$('leave').classList.contains('picking'))return;
+  if(document.body.classList.contains('way-open')||!metroTags.length||e.target.closest?.('.leaflet-control,.leaflet-popup')||$('leave').classList.contains('picking'))return;
   const r=map.getContainer().getBoundingClientRect(),p=map.containerPointToLayerPoint([e.clientX-r.left,e.clientY-r.top]);
   const hit=metroTags.find(([x,y,w])=>p.x>=x-2&&p.x<=x+w+2&&p.y>=y-5&&p.y<=y+21);
   if(!hit||!hit[3].marker)return;
@@ -4714,6 +4724,14 @@ map.on('zoom',tieEnd);
 function clearPath(){flown?.forEach(l=>fade(l.getElement(),0,()=>l.remove()));flown=null;flownOf=null}
 map.on('popupopen',e=>{const p=[...planes.values()].find(p=>p.marker===e.popup._source);if(!p)return;clearPath();flownOf=p;findPast(p);fetchTrack(p);drawPath()});
 map.on('popupclose',e=>{if(flownOf&&e.popup._source===flownOf.marker)clearPath()});
+map.getContainer().addEventListener('click',e=>{
+  const btn=e.target.closest?.('.flight-toggle');
+  if(!btn||!flownOf)return;
+  e.stopPropagation();
+  flownOf.details=btn.getAttribute('aria-expanded')!=='true';
+  const popup=flownOf.marker.getPopup();popup.update();
+  popup.getElement()?.querySelector('.flight-toggle')?.focus({preventScroll:true});
+},true);
 function planeIcon(p){
   const s=Math.round(planeSize(p.a)),tag=p.route?.to&&p.route.from&&(p.route.seenFrom||p.route.seenTo)&&!grounded(p.a)&&map.getZoom()>=12?`<b>${esc(p.route.from.short)} › ${esc(p.route.to.short)}</b>`:'';
   return L.divIcon({className:'plane',iconSize:[s,s],iconAnchor:[s/2,s/2],popupAnchor:[0,-s/2],
@@ -4745,7 +4763,8 @@ const heightOf=a=>{const f=Math.round(feet(a)/25)*25;return f<100?'Under 100 ft'
 function planeHtml(p){
   const a=p.a,flight=(a.flight||'').trim(),type=a.desc||a.t,named=flight||a.r,kind=type||(isCopter(a)?'Helicopter':KINDS[a.category]);
   const row=(k,v)=>`<div class="popup-row"><span>${k}</span><span>${esc(String(v))}</span></div>`,climb=a.baro_rate>200?', Climbing':a.baro_rate<-200?', Descending':'';
-  return`<div class="popup-title">${esc(named||kind||'Unidentified Aircraft')}</div>`+(named?'':`<div class="popup-note">No flight or tail number is being sent.${/^tisb/.test(a.type||'')?' Its position comes from FAA ground stations.':''}</div>`)+(p.route?.either?row('Route',`${p.route.either[0].name} and ${p.route.either[1].name}, Direction Unknown`):p.route?row('From',p.route.from?.name||'Not Known')+row('To',p.route.to?.name||'Not Known'):p.route===null&&flight?row('Route','Not Known'):'')+(type&&named?row('Aircraft',type):'')+(a.r?row('Tail Number',a.r):'')+
+  const expanded=p.details??(innerWidth>600&&innerHeight>510);
+  return`<div class="popup-title"><button type="button" class="flight-toggle" aria-expanded="${expanded}">${esc(named||kind||'Unidentified Aircraft')}<span>${expanded?'Minimize':'Details'}</span></button></div>`+(named?'':`<div class="popup-note">No flight or tail number is being sent.${/^tisb/.test(a.type||'')?' Its position comes from FAA ground stations.':''}</div>`)+(p.route?.either?row('Route',`${p.route.either[0].name} and ${p.route.either[1].name}, Direction Unknown`):p.route?row('From',p.route.from?.name||'Not Known')+row('To',p.route.to?.name||'Not Known'):p.route===null&&flight?row('Route','Not Known'):'')+(type&&named?row('Aircraft',type):'')+(a.r?row('Tail Number',a.r):'')+
     (grounded(a)?row('Altitude','On the Ground'):'')+(Number.isFinite(a.alt_baro)?row('Altitude',heightOf(a)+climb):'')+(a.gs?row('Speed',Math.round(a.gs*1.15078)+' mph'):'')+(!p.traced?row('Path','Loading'):pathOf(p).length>1?row('Path',p.track?.length&&(p.heard??Date.now())/1000-p.track.at(-1)[0]<=1200?'This Flight So Far':'Since You Opened the Site'):'')+
     // private and charter flights file plans that only the trackers publish
     (p.route===null&&(a.flight||a.r)?`<a class="popup-link" href="https://www.flightaware.com/live/flight/${encodeURIComponent((a.flight||a.r).trim())}" target="_blank" rel="noopener">Look It Up on FlightAware ›</a>`:'');
@@ -4920,7 +4939,7 @@ function takePlanes(list,feeds){
       if(p.log.length<2)trail.length=0; // the way between isn't known, so no line is drawn through it
       if(trail.at(-1)?.[1]!==a.lat||trail.at(-1)?.[2]!==a.lon){trail.push([q.raw/1000,a.lat,a.lon]);if(trail.length>500)trail.shift()}
     }
-    if(fresh){current(p);p.marker=L.marker(planeAt(p),{pane:'planes',icon:planeIcon(p),alt:'Plane'}).bindPopup(()=>planeHtml(p),{autoPan:false}).addTo(map);dress(p);fade(p.marker.getElement(),1)}
+    if(fresh){current(p);p.marker=L.marker(planeAt(p),{pane:'planes',icon:planeIcon(p),alt:'Plane'}).bindPopup(()=>planeHtml(p),{autoPan:false,className:'flight-card'}).addTo(map);dress(p);fade(p.marker.getElement(),1)}
     findRoute(p);
   }
   // One missing from the list is gone, but at the airport the feeds come and go:
@@ -5344,8 +5363,9 @@ function drawBuses(){
   for(const k of[busInk,pickInk]){k.setTransform(dpr,0,0,dpr,0,0);k.clearRect(0,0,W,H)}
   const dt=Math.min(.2,(busDrawn-busVeiled)/1000),box=unionOn(busOrigin);busVeiled=busDrawn;
   const tagged=z>=15.75;
-  if(far)drawFarBuses(s,o,W,H,dpr,a);
-  for(const b of[...busGone,...[...buses.values()].filter(b=>b!==busOpen),...(busOpen?[busOpen]:[])]){
+  if(far&&!folded)drawFarBuses(s,o,W,H,dpr,a);
+  const fleet=folded?(busOpen?[busOpen]:[]):[...busGone,...[...buses.values()].filter(b=>b!==busOpen),...(busOpen?[busOpen]:[])];
+  for(const b of fleet){
     if(!b.set||!b.show||!a&&b!==busOpen)continue;
     const x=b.x*s-o.x,y=b.y*s-o.y;if(x<-40||y<-40||x>W+40||y>H+40)continue;
     // Over a name it eases to see-through; behind Union Station it goes on the lower sheet. While the map is being
@@ -5373,7 +5393,7 @@ function drawBuses(){
     if(taken.some(q=>Math.abs(q[0]-cx)<(q[2]+bw)/2+1&&Math.abs(q[1]-cy)<bh+1))continue;taken.push([cx,cy,bw]);
     g.globalAlpha=b.alpha*on;g.beginPath();g.roundRect(cx-bw/2,cy-bh/2,bw,bh,3);g.fillStyle=BUS_COLOR.line==='#000'?'#16100c':BUS_COLOR.line;g.fill();g.strokeStyle=BUS_COLOR.trim;g.stroke();g.fillStyle='#fff6e0';g.fillText(b.route,cx,cy+.5);
   }
-  if(busWay&&z>=16)nameStops(busInk,s,o,W,H,taken);
+  if(!folded&&busWay&&z>=16)nameStops(busInk,s,o,W,H,taken);
   busInk.globalAlpha=pickInk.globalAlpha=1;
 }
 let busTick=0,busCardAt='';
@@ -5485,7 +5505,9 @@ function seeWay(){
   if(!busWay)return;if(locked)setLock(false);stopRide();foldCard(true);
   const line=busWay.line,box=map.getContainer().getBoundingClientRect(),W=box.width,H=box.height,step=Math.max(1,Math.floor(line.n/160)),pts=[];
   for(let i=0;i<line.n;i+=step)pts.push([line.x[i],line.y[i]]);pts.push([line.x[line.n-1],line.y[line.n-1]]);
-  const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  // Sampling is enough for avoiding controls, but even a short spur must fit.
+  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+  for(let i=0;i<line.n;i++){x0=Math.min(x0,line.x[i]);x1=Math.max(x1,line.x[i]);y0=Math.min(y0,line.y[i]);y1=Math.max(y1,line.y[i])}
   const inWay=[busStrip,...document.querySelectorAll('#leave:not([hidden]),#panel:not(.hidden),.alert-chip:not([hidden]),.leaflet-bottom.leaflet-right .leaflet-control:not(.leaflet-control-attribution),.title-block')].map(e=>e.getBoundingClientRect()).filter(q=>q.width&&q.height).map(q=>[q.left-box.left-12,q.top-box.top-12,q.right-box.left+12,q.bottom-box.top+12]);
   const M=26,low=map.getMinZoom();let at=null;
   for(let z=16;z>low&&!at?.clear;z-=.5){
@@ -5503,7 +5525,7 @@ let folded=false;
 function foldCard(on){
   const el=busCard.getElement();if(folded===on)return;folded=on;
   const from=el?.firstChild.getBoundingClientRect();
-  if(on)tellStrip();busStrip.hidden=!on;document.body.classList.toggle('way-open',on);if(!el||!busCard.isOpen())return;
+  if(on)tellStrip();busStrip.hidden=!on;document.body.classList.toggle('way-open',on);if(busesOn){drawBuses();drawWay()}if(!el||!busCard.isOpen())return;
   if(on)document.body.classList.remove('sheet-open');
   else{el.classList.remove('docked','folded');if(el.parentNode!==map.getPane('popupPane'))map.getPane('popupPane').append(el);busCard.setLatLng(map.unproject([busOpen.x,busOpen.y],0));dockPopup(busCard)}
   const card=on?from:el.firstChild.getBoundingClientRect(),bar=busStrip.getBoundingClientRect();
@@ -5631,7 +5653,7 @@ map.on('popupclose',e=>{if(e.popup===busCard){foldCard(false);busCard.getElement
 map.getContainer().addEventListener('click',e=>{if(e.target.closest('.bus-fit'))seeWay()});
 setInterval(()=>{if(busOpen&&!document.hidden){const el=busCard.getElement()?.querySelector('.bus-rows'),h=busRows(busOpen);if(el&&el.innerHTML!==h)el.innerHTML=h;if(folded)tellStrip();if(busCard.isOpen())replace()}},1000);
 function busUnder(e){
-  if(!busesOn)return null;const mouse=e.originalEvent?.pointerType==='mouse'||matchMedia('(hover:hover)').matches;let best=null,near=mouse?15:22;
+  if(!busesOn||folded)return null;const mouse=e.originalEvent?.pointerType==='mouse'||matchMedia('(hover:hover)').matches;let best=null,near=mouse?15:22;
   if(busZoom()<.5){
     near=mouse?9:16;
     for(const d of farBuses.values()){if(d.gone||!d.show)continue;const p=busPoint(farXY(d)),far=Math.hypot(p.x-e.containerPoint.x,p.y-e.containerPoint.y);if(far<near){near=far;best=d}}
@@ -6120,7 +6142,7 @@ function choose(list,station,at,first){ // several things under one finger: ask 
 let railDown=null;
 map.getContainer().addEventListener('pointerdown',e=>railDown=[e.clientX,e.clientY],true);
 map.getContainer().addEventListener('click',e=>{
-  if(!railOn||e.target.closest?.('.leaflet-control,.leaflet-popup')||$('leave').classList.contains('picking'))return;
+  if(document.body.classList.contains('way-open')||!railOn||e.target.closest?.('.leaflet-control,.leaflet-popup')||$('leave').classList.contains('picking'))return;
   if(railDown&&Math.hypot(e.clientX-railDown[0],e.clientY-railDown[1])>8)return; // the end of a drag
   const box=map.getContainer().getBoundingClientRect(),x=e.clientX-box.left,y=e.clientY-box.top,list=ridersAt(x,y,fine(e)?5:13);
   const lp=map.containerPointToLayerPoint([x,y]),tag=railTags.find(([a,b,w])=>lp.x>=a-2&&lp.x<=a+w+2&&Math.abs(lp.y-b)<=10); // a train inside Union Station
@@ -6138,7 +6160,7 @@ map.getContainer().addEventListener('click',e=>{
   const station=stations.find(s=>{const p=map.latLngToContainerPoint(s.marker.getLatLng());return Math.hypot(p.x-x,p.y-y)<(fine(e)?9:15)});
   if(list.length===1&&!station)openRider(list[0]);else choose(list,station,map.containerPointToLatLng([x,y]));
 },true);
-map.on('mousemove',e=>{if(railOn&&ridersAt(e.containerPoint.x,e.containerPoint.y,5).length)map.getContainer().style.cursor='pointer'});
+map.on('mousemove',e=>{if(!document.body.classList.contains('way-open')&&railOn&&ridersAt(e.containerPoint.x,e.containerPoint.y,5).length)map.getContainer().style.cursor='pointer'});
 
 // ── The feeds and the switch ──
 async function pollRail(){
@@ -6500,6 +6522,11 @@ function besidePopup(popup,el){
 }
 function dockPopup(popup){
   const el=popup.getElement();if(!el||!popup.isOpen()||el.classList.contains('folded'))return;
+  if(popup._source?.options.pane==='planes'){
+    const m=map.getContainer();el.classList.remove('side','wide');el.classList.add('docked');
+    if(el.parentNode!==m)m.append(el);
+    return;
+  }
   if(!el.classList.contains('docked')&&!(popup.options.sheet&&innerWidth<600)&&besidePopup(popup,el))return; // a long card on a phone goes straight to the bottom
   const m=map.getContainer();el.classList.remove('side');el.classList.add('docked');if(el.parentNode!==m)m.append(el);
   document.body.classList.add('sheet-open');
