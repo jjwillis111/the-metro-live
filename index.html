@@ -1428,7 +1428,7 @@ body.finding .leave{opacity:0;visibility:hidden;}
     <p>Amtrak positions come from <a href="https://amtraker.com" target="_blank" rel="noopener">Amtraker</a>, an unofficial service, about every three minutes. MARC and VRE positions come from their own live feeds, about every minute. A report is a little old by the time it arrives, so a moving train is carried on along the track at its reported speed, no further than its next stop and for no more than five minutes. Its card says when it was last reported and whether the spot on the map is an estimate. MARC and VRE stop times are the timetable plus the current delay. The VRE feed has not yet been checked against a real train.</p>
 
     <h3>Buses</h3>
-    <p>Positions come from Metro and are typically 15 to 45 seconds old. A bus's route comes from today's schedule, with some gaps filled from OpenStreetMap. Detours are not known.</p>
+    <p>Positions come from Metro and are typically 15 to 45 seconds old. A bus's route comes from today's schedule, with some gaps filled from OpenStreetMap. Detours are not known. Zoomed out, each bus is a small marker that glides between its reported positions, not traced along its street.</p>
 
     <h3>Boats</h3>
     <p>Positions are what boats broadcast, passed on by <a href="https://openwaters.io/ais/" target="_blank" rel="noopener">Open Waters</a>. Mostly larger boats broadcast, so kayaks and many small boats never show.</p>
@@ -4964,8 +4964,8 @@ liveLayers.push(()=>boatsOn?ships.size:0); // real boats only: the drawn ones ar
 setBoats(boatsOn);
 
 // ── Live Metrobuses, off until switched on ────────────────────────
-// Every bus WMATA can see, by way of relay/worker.js. There are hundreds, so they show only from zoom 14 in, faded up
-// by 14.5. Over a name or a landmark a bus turns see-through; it passes behind Union Station. WMATA hears from each bus
+// Every bus WMATA can see, by way of relay/worker.js. There are hundreds, so farther out than zoom 14 each is only a
+// small chip where it last reported (see farTake), changing into the drawn bus by 14.5. Over a name or a landmark a bus turns see-through; it passes behind Union Station. WMATA hears from each bus
 // every 20 to 30 seconds, long enough to turn a corner, so a bus runs along its route's own line from one report to
 // the next instead of cutting across blocks. That line is laid onto the streets as this map draws them (layLine), so
 // a bus always sits on its street and points along it.
@@ -5001,6 +5001,46 @@ function busPic(l,dpr){ // inked once at each size, then stamped
   g.lineWidth=3.2;for(const[f,p,flat]of BUS_ART)if(!flat)g.stroke(p); // a firm edge, to stand clear of the streets
   g.lineWidth=l<24?.8:1.1;for(const[f,p,flat]of BUS_ART){if(f){g.fillStyle=f;g.fill(p)}if(!flat)g.stroke(p)}
   busPics.set(key,c);return c;
+}
+
+// ── Farther out ──
+// A chip for every bus, under Metro's lines. No route lines are fetched for these: each glides from one reported
+// position to the next, which at this scale is within a few pixels of its street.
+const farBuses=new Map();
+function farTake(){
+  const now=Date.now(),t=performance.now(),seen=new Set();
+  if(busesOn)for(const[id,lat,lng,route,,,,,age]of busList){
+    if(now-busGot+age*1000>240000)continue;
+    seen.add(id);const q=map.project([lat,lng],0);let d=farBuses.get(id);
+    if(d&&Math.hypot(q.x-d.bx,q.y-d.by)*WORLD>1500){farBuses.set(id+' was',{...d,gone:true});d=null} // somewhere else altogether
+    if(!d)farBuses.set(id,d={id,ax:q.x,ay:q.y,bx:q.x,by:q.y,t0:t,takes:1,g:0,show:0});
+    else if(q.x!==d.bx||q.y!==d.by){
+      const[x,y]=farSpot(d,t),heard=busGot-age*1000;
+      if(Math.hypot(q.x-d.bx,q.y-d.by)*WORLD>25)d.g=Math.atan2(q.y-d.by,q.x-d.bx);
+      Object.assign(d,{ax:x,ay:y,bx:q.x,by:q.y,t0:t,takes:Math.max(8000,Math.min(32000,heard-d.heard||20000))});
+    }
+    d.route=route;d.ll=[lat,lng];d.heard=busGot-age*1000;d.gone=false;
+  }
+  for(const[id,d]of farBuses)if(!seen.has(id))d.gone=true;
+}
+function farSpot(d,now){const u=Math.min(1,(now-d.t0)/d.takes);return[d.ax+(d.bx-d.ax)*u,d.ay+(d.by-d.ay)*u]}
+const farPics=new Map();
+function farPic(k,dpr){ // a little bus side, k times 10 by 7 pixels
+  const key=k+' '+dpr;let c=farPics.get(key);if(c)return c;
+  const n=k*dpr*2;c=document.createElement('canvas');c.width=Math.ceil(14*n);c.height=Math.ceil(11*n);
+  const g=c.getContext('2d');g.scale(n,n);g.translate(7,5.5);
+  g.beginPath();g.roundRect(-5,-3.3,10,6.6,2);g.fillStyle=BUS_COLOR.body;g.fill();g.lineWidth=1.3;g.strokeStyle=BUS_COLOR.line;g.stroke();
+  g.fillStyle=BUS_COLOR.glass;g.fillRect(-3.2,-1.6,6.6,1.9);
+  farPics.set(key,c);return c;
+}
+function drawFarBuses(s,o,W,H,dpr,a){
+  const z=map.getZoom(),k=z>=13?1:z>=12?.85:z>=11?.7:.55,pic=farPic(k,dpr),pw=14*k,ph=11*k,now=performance.now();
+  for(const d of farBuses.values()){
+    const b=buses.get(d.id);if(!d.show||busOpen?.id===d.id&&busOpen.set)continue;
+    const alpha=soft(d.show)*(1-a*(b?.set?soft(b.show):0));if(alpha<.02)continue;
+    const[wx,wy]=farSpot(d,now),x=wx*s-o.x,y=wy*s-o.y;if(x<-9||y<-9||x>W+9||y>H+9)continue;
+    busInk.save();busInk.globalAlpha=alpha;busInk.translate(x,y);busInk.rotate(d.g);busInk.scale(1,Math.cos(d.g)<0?-1:1);busInk.drawImage(pic,-pw/2,-ph/2,pw,ph);busInk.restore();
+  }
 }
 
 // ── The line each route follows ──
@@ -5183,6 +5223,7 @@ function moveBus(b,s){
   b.px=b.nx;b.py=b.ny;const k=Math.exp(-s*2.5);b.ox=(b.ox||0)*k;b.oy=(b.oy||0)*k;b.x=b.nx+b.ox;b.y=b.ny+b.oy;
 }
 function takeBuses(){ // only those in view or just outside it are followed
+  farTake();
   const near=map.getBounds().pad(.35),now=Date.now(),seen=new Set();
   const close=busZoom()>0;if(busesOn&&(close||busOpen)){gatherStreets();busLook++}
   if(busesOn)for(const[id,lat,lng,route,sign,late,trip,dir,age]of busList){
@@ -5202,16 +5243,19 @@ const busInView=b=>{const s=map.getSize(),p=busPoint(b);return p.x>0&&p.y>0&&p.x
 const busPoint=b=>map.latLngToContainerPoint(map.unproject([b.x,b.y],0));
 function countBuses(){
   if(!busesOn)return;
-  let n=0;for(const b of buses.values())if(b.set&&busInView(b))n++;
-  busSeen=busZoom()>0?n:0;
-  showBuses(busZoom()<=0?'Zoom In':busNote||(busQueue.length&&!n?'Looking':`${n} ${n===1?"Bus":"Buses"}`));
+  let n=0,looking=!busGot;
+  if(busZoom()<1){const box=map.getBounds();for(const d of farBuses.values())if(!d.gone&&box.contains(d.ll))n++}
+  else{for(const b of buses.values())if(b.set&&busInView(b))n++;looking=busQueue.length&&!n}
+  busSeen=n;
+  showBuses(busNote||(looking?'Looking':`${n} ${n===1?"Bus":"Buses"}`));
 }
 
 // ── Drawing ──
 let busOrigin=null,busDrawn=0,busVeiled=0,busFaded=false,busOpen=null;
 function drawBuses(){
-  const z=map.getZoom(),a=soft(busZoom()),size=map.getSize();busDrawn=performance.now();
-  if(!a&&!busOpen||!size.x||!buses.size&&!busGone.size){if(!busFaded){busFaded=true;for(const[k,c]of[[busInk,busCv],[pickInk,pickCv]]){k.setTransform(1,0,0,1,0,0);k.clearRect(0,0,c.width,c.height)}}return}
+  const z=map.getZoom(),a=soft(busZoom()),size=map.getSize(),far=a<1&&farBuses.size;busDrawn=performance.now();
+  map.getPane('buses').style.zIndex=a?440:383; // the chips go under Metro's lines
+  if(!size.x||!far&&(!a&&!busOpen||!buses.size&&!busGone.size)){if(!busFaded){busFaded=true;for(const[k,c]of[[busInk,busCv],[pickInk,pickCv]]){k.setTransform(1,0,0,1,0,0);k.clearRect(0,0,c.width,c.height)}}return}
   busFaded=false;
   const room=lineRoom(),W=size.x+2*room.x,H=size.y+2*room.y,dpr=Math.min(devicePixelRatio||1,2),w=Math.round(W*dpr),h=Math.round(H*dpr);
   busOrigin=map.containerPointToLayerPoint([-room.x,-room.y]);
@@ -5220,6 +5264,7 @@ function drawBuses(){
   for(const k of[busInk,pickInk]){k.setTransform(dpr,0,0,dpr,0,0);k.clearRect(0,0,W,H)}
   const dt=Math.min(.2,(busDrawn-busVeiled)/1000),box=unionOn(busOrigin);busVeiled=busDrawn;
   const tagged=z>=15.75;
+  if(far)drawFarBuses(s,o,W,H,dpr,a);
   for(const b of[...busGone,...[...buses.values()].filter(b=>b!==busOpen),...(busOpen?[busOpen]:[])]){
     if(!b.set||!b.show||!a&&b!==busOpen)continue;
     const x=b.x*s-o.x,y=b.y*s-o.y;if(x<-40||y<-40||x>W+40||y>H+40)continue;
@@ -5253,18 +5298,20 @@ function drawBuses(){
 }
 let busTick=0,busCardAt='';
 function runBuses(now){
-  if(busesOn||busGone.size||buses.size)requestAnimationFrame(runBuses);else busTick=0;
-  runWay(now);if(zooming()||!busZoom()&&busFaded&&!busOpen)return;
+  if(busesOn||busGone.size||buses.size||farBuses.size)requestAnimationFrame(runBuses);else busTick=0;
+  runWay(now);if(zooming()||!busZoom()&&busFaded&&!busOpen&&!farBuses.size)return;
   // up close they cross a few pixels a second, farther out hardly one, so they are redrawn only as often as shows
   const z=map.getZoom(),dt=now-busDrawn;let quick=busGone.size>0;
+  if(!quick&&busZoom()<1)for(const d of farBuses.values())if(d.gone||d.show<1){quick=true;break}
   if(!quick)for(const b of buses.values())if(b.set&&(b.show<1||Math.abs(turnOf(b))>.02||Math.abs(b.ox)+Math.abs(b.oy)>1e-5||Math.abs((b.veil||0)-(b.veiled||0))>.02)){quick=true;break}
-  if(dt<(quick?15:calm?1000:Math.max(28,Math.min(110,WORLD/2**z/9*300))))return;
+  if(dt<(quick?15:calm?1000:!busZoom()?200:Math.max(28,Math.min(110,WORLD/2**z/9*300))))return;
   layLines(4);stepBuses(Math.min(dt,250)/1000);drawBuses();
   if(busOpen){if(buses.get(busOpen.id)!==busOpen)map.closePopup(busCard);else{const p=map.unproject([busOpen.x,busOpen.y],0),q=map.latLngToLayerPoint(p).round()+'';if(q!==busCardAt){busCardAt=q;busCard.setLatLng(p);replace()}}}
 }
 const turnOf=b=>b.want===undefined?0:((b.want-b.g)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI;
 function stepBuses(s){
   for(const b of busGone){b.show=ease(b.show,0,s/.7);if(!b.show)busGone.delete(b)}
+  for(const[id,d]of farBuses){d.show=ease(d.show,d.gone?0:1,s/.7);if(d.gone&&!d.show)farBuses.delete(id)}
   for(const b of buses.values()){
     if(!b.set)continue;moveBus(b,s);
     if(b.g===undefined||!b.show)b.g=b.want||0;else{const t=turnOf(b);b.g+=Math.sign(t)*Math.min(Math.abs(t),s*3.5)}
@@ -5277,7 +5324,7 @@ map.on('move',()=>{ // draw again before a drag brings the sheet's edge into vie
   if(!busesOn||!busOrigin||zooming())return;const room=lineRoom(),at=map.containerPointToLayerPoint([-room.x,-room.y]).subtract(busOrigin);
   if(Math.abs(at.x)>room.x*.9||Math.abs(at.y)>room.y*.9){drawBuses();drawWay()}
 });
-map.on('moveend',()=>{if(!busesOn)return;takeBuses();drawBuses();drawWay();if(busZoom()>0&&Date.now()-busAt>9000)pollBuses()});
+map.on('moveend',()=>{if(!busesOn)return;takeBuses();drawBuses();drawWay();if(Date.now()-busAt>9000)pollBuses()});
 
 // ── The route of the bus that was tapped, with its stops ──
 // Drawn on its own sheet under the names. What is behind the bus is fainter than what is still ahead. It waits until the
@@ -5504,18 +5551,33 @@ map.on('popupclose',e=>{if(e.popup===busCard){foldCard(false);busCard.getElement
 map.getContainer().addEventListener('click',e=>{if(e.target.closest('.bus-fit'))seeWay()});
 setInterval(()=>{if(busOpen&&!document.hidden){const el=busCard.getElement()?.querySelector('.bus-rows'),h=busRows(busOpen);if(el&&el.innerHTML!==h)el.innerHTML=h;if(folded)tellStrip();if(busCard.isOpen())replace()}},1000);
 function busUnder(e){
-  if(!busesOn||busZoom()<.5)return null;let best=null,near=e.originalEvent?.pointerType==='mouse'||matchMedia('(hover:hover)').matches?15:22;
+  if(!busesOn)return null;const mouse=e.originalEvent?.pointerType==='mouse'||matchMedia('(hover:hover)').matches;let best=null,near=mouse?15:22;
+  if(busZoom()<.5){
+    near=mouse?9:16;
+    for(const d of farBuses.values()){if(d.gone||!d.show)continue;const p=busPoint(farXY(d)),far=Math.hypot(p.x-e.containerPoint.x,p.y-e.containerPoint.y);if(far<near){near=far;best=d}}
+    return best;
+  }
   for(const b of buses.values()){if(!b.set||!b.show)continue;const p=busPoint(b),d=Math.hypot(p.x-e.containerPoint.x,p.y-e.containerPoint.y);if(d<near){near=d;best=b}}
   return best;
 }
 let busPicking=false;map.on('preclick',()=>busPicking=$('leave').classList.contains('picking')); // that tap is choosing a place
-map.on('click',e=>{const b=!busPicking&&busUnder(e);if(!b)return;busOpen=b;busCard.setLatLng(map.unproject([b.x,b.y],0)).setContent(busHtml(b)).openOn(map);busOpen=b;openWay(b)});
+const farXY=d=>{const[x,y]=farSpot(d,performance.now());return{x,y}};
+let farAsked=null;
+async function openFar(d){ // a tapped chip: its route is fetched first, then it is a bus like any other
+  farAsked=d.id;askRoute(d.route);
+  for(let i=0;i<60&&!busRoutes.get(d.route);i++)await new Promise(r=>setTimeout(r,100));
+  if(farAsked!==d.id||!busesOn||!busRoutes.get(d.route))return;
+  map.closePopup(busCard);
+  const b=buses.get(d.id)||{id:d.id,show:0};buses.set(d.id,b);busOpen=b;takeBuses();if(!b.set){busOpen=null;return}
+  b.show=1;busCard.setLatLng(map.unproject([b.x,b.y],0)).setContent(busHtml(b)).openOn(map);busOpen=b;openWay(b);drawBuses();
+}
+map.on('click',e=>{farAsked=null;const b=!busPicking&&busUnder(e);if(!b)return;if(busZoom()<.5)return openFar(b);busOpen=b;busCard.setLatLng(map.unproject([b.x,b.y],0)).setContent(busHtml(b)).openOn(map);busOpen=b;openWay(b)});
 map.on('mousemove',e=>{if(busesOn)map.getContainer().style.cursor=busUnder(e)?'pointer':''});
 
 // ── The feed and the switch ──
 async function pollBuses(){
   clearTimeout(busTimer);if(!busesOn)return;
-  if(!document.hidden&&(busZoom()>0||busOpen)&&!busBusy){
+  if(!document.hidden&&!busBusy){
     busBusy=true;busAt=Date.now();
     try{
       const r=await fetch(RELAY+'buses',{signal:AbortSignal.timeout(9000)});if(!r.ok)throw new Error(r.status);
@@ -5538,7 +5600,7 @@ function showBuses(note){
 function setBuses(on){
   busesOn=on;store.set('buses',on);
   if(on!==busCredit){busCredit=on;map.attributionControl[on?'addAttribution':'removeAttribution']('Buses: WMATA')}
-  if(on){busNote='';showBuses(busZoom()>0?'Looking':'Zoom In');startBuses();pollBuses()}
+  if(on){busNote='';showBuses('Looking');startBuses();pollBuses()}
   else{clearTimeout(busTimer);busList=[];if(busOpen)map.closePopup(busCard);takeBuses();map.getContainer().style.cursor='';showBuses()}
 }
 
