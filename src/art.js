@@ -46,7 +46,7 @@ function paint(g,name,x,y,size){ // a dark edge keeps each drawing clear of the 
 map.createPane('trains').style.cssText+='z-index:640;pointer-events:none';
 const tcv=map.getPane('trains').appendChild(document.createElement('canvas')),screen_=tcv.getContext('2d');
 let tx=screen_; // lent to a car's picture while it is being inked, then handed back
-let origin=null,tdpr=1,carL=15,carW=10,mpp=15;
+let origin=null,tdpr=1,carL=15,carW=10,mpp=15,trainView=null;
 // ── Inside Union Station ──
 // A train standing at Union Station goes inside: it fades away as it arrives, a small tag by the doors stands for it, and
 // it fades back as it leaves. Only its distance along the track from the station counts, so one on the way to or from
@@ -78,6 +78,7 @@ function trainStage(){
   tdpr=Math.min(devicePixelRatio||1,2);const w=Math.floor(W*tdpr),h=Math.floor(H*tdpr); // a canvas given the same size again is still thrown away and made anew
   if(tcv.width!==w||tcv.height!==h){tcv.width=w;tcv.height=h;tcv.style.width=W+'px';tcv.style.height=H+'px'}
   origin=map.containerPointToLayerPoint([-px,-py]);L.DomUtil.setPosition(tcv,origin);
+  trainView={corner:map.layerPointToLatLng(origin),z};
   PATHS.forEach(p=>p.lp=p.xy.map(c=>{const q=map.latLngToLayerPoint(c);return[q.x-origin.x,q.y-origin.y]}));
   [carL,carW]=z<=10?[6,5]:z<=11?[8,6.5]:z<=12?[11,8.5]:z<=13?[14,10.5]:z<14?[16,12]:z<15?[22,16]:z<16?[27,19]:[32,23];if(T.carScale){carL*=T.carScale;carW*=T.carScale}
   mpp=156543*Math.cos(38.9*Math.PI/180)/2**z;tcv.style.opacity=1;drawTrains();
@@ -249,3 +250,11 @@ map.on('move',()=>{
   if(Math.abs(at.x)>room.x*.8||Math.abs(at.y)>room.y*.8)trainStage();
 });
 map.on('zoomstart',()=>{metroTags=[];tcv.style.opacity=0;bcv.style.opacity=0;lc.style.opacity=0});
+map.on('zoom',()=>{
+  if(!trainView||tcv.style.opacity!=='0')return;
+  const p=map.latLngToLayerPoint(trainView.corner),scale=map.getZoomScale(map.getZoom(),trainView.z);
+  for(const c of [tcv,bcv]){
+    c.style.transformOrigin='0 0';
+    L.DomUtil.setTransform(c,p,scale);
+  }
+});

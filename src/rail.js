@@ -457,7 +457,7 @@ map.getContainer().addEventListener('click',e=>{
   if(tag?.[3]){e.stopPropagation();e.preventDefault();openRider(tag[3]);return}
   if(tag){e.stopPropagation();e.preventDefault();choose(railTags.hidden,stations.find(s=>s.name==='Union Station'),map.containerPointToLatLng([x,y]),true);return}
   // The facade and Red Line stop now have independent, geographic targets.
-  if(e.target.closest?.('.union-hit'))return;
+  if(e.target.closest?.('.union-hit')&&!list.length)return;
   if(!list.length)return;
   e.stopPropagation();e.preventDefault();
   const station=stations.find(s=>{const p=map.latLngToContainerPoint(s.marker.getLatLng());return Math.hypot(p.x-x,p.y-y)<(fine(e)?9:15)});

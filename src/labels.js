@@ -125,14 +125,43 @@ function* riverNames({g,z,at,W,H,view,test,mark}){
 }
 // Keep the Metro stop on the Red Line. The facade has its own tap target.
 const unionStation=stations.find(s=>s.name==='Union Station');
-let unionHit=null;
+// Set the illustration's size independently of the short distance between tracks.
+const unionWidth=z=>{
+  const widths=[46,66,92,112,138,164],i=Math.max(0,Math.min(5,z-12)),k=Math.floor(i);
+  return Math.round((widths[k]+((widths[k+1]??widths[k])-widths[k])*(i-k))*(innerWidth<600?.9:1));
+};
+const unionSite=SIGHTS.find(s=>s[0]==='Union Station').slice(2,4);
+const facadePane=map.createPane('facade');
+facadePane.style.cssText+='z-index:425;pointer-events:none';
+const facade=facadePane.appendChild(document.createElement('canvas'));
+facade.hidden=true;
+let unionHit=null,facadeSize='';
+function placeFacade(){
+  if(facade.hidden)return;
+  const z=map.getZoom(),w=unionWidth(z),pad=6,side=w+2*pad,dpr=Math.min(devicePixelRatio||1,3);
+  const key=w+'/'+dpr;
+  if(key!==facadeSize){
+    facadeSize=key;
+    facade.width=facade.height=Math.ceil(side*dpr);
+    facade.style.width=facade.style.height=side+'px';
+    const g=facade.getContext('2d');g.scale(facade.width/side,facade.width/side);
+    paintBig(g,'station',side/2,side/2,w);
+  }
+  const p=map.latLngToLayerPoint(unionSite).subtract([side/2,pad+.94*w+8]);
+  L.DomUtil.setPosition(facade,zooming()?p:p.round());
+}
+map.on('zoom viewreset',placeFacade);
+map.on('zoomstart',()=>{if(unionHit?._icon)unionHit._icon.style.pointerEvents='none'});
 function fitUnion(box){
-  if(!box?.pinned){unionHit?.remove();unionHit=null;return}
-  const w=Math.max(26,Math.round(box.w)),h=Math.max(24,Math.round(box.w*.84));
-  const icon=L.divIcon({className:'union-hit',iconSize:[w,h],iconAnchor:[w/2,Math.max(h/2,h-box.w*.43)]});
-  if(!unionHit)unionHit=L.marker(box.ll,{icon,title:'Union Station',alt:'Union Station',zIndexOffset:1200})
+  facade.hidden=!box?.pinned;
+  if(facade.hidden){unionHit?.remove();unionHit=null;return}
+  placeFacade();
+  const w=Math.round(box.w),h=Math.round(box.w*.84);
+  const icon=L.divIcon({className:'union-hit',iconSize:[w,h],iconAnchor:[w/2,h/2]});
+  if(!unionHit)unionHit=L.marker(box.ll,{icon,title:'Union Station',alt:'Union Station',zIndexOffset:100})
     .on('click',()=>openUnion()).addTo(map);
   else unionHit.setLatLng(box.ll).setIcon(icon);
+  if(unionHit._icon)unionHit._icon.style.pointerEvents='';
 }
 // Where the names and icons are, on a coarse grid read once from each new lettering, so a bus can tell it is over one
 const CELL=3,nameCv=document.createElement('canvas'),nameInk=nameCv.getContext('2d',{willReadFrequently:true});
@@ -252,6 +281,7 @@ function* labelling(){
     else if(!beside(o.s[0],x,y,r+(near?1:T.ribbon?9:5),fs,T.sight.color,o.held?1e6:26,T.ribbon,o.pinned||o.held&&o.s[0]==='Washington Monument',near)&&!o.held)return;
     mark(x-r,y-r,x+r,y+r,2);placed.sights++;
     if(!o.pinned&&o.s[0]==='Union Station')unionNext={ll:map.containerPointToLatLng([x-px,y-py]),w:icon,z};
+    if(o.pinned)return; // The facade is drawn under both fleets.
     BIG[o.s[1]]&&(icon>=30||!ART[o.s[1]])?paintBig(lx,o.s[1],x,y,icon):paint(lx,ART[o.s[1]]?o.s[1]:'museum',x,y,icon);
   };
   // the best-known sights hold their spot before any station name is placed
@@ -268,10 +298,8 @@ function* labelling(){
     // Anchor the front steps to the landmark, independently of the stop.
     const pinned=o.pinned=o.s[0]==='Union Station';
     if(pinned){
-      const metro=at(...unionStation.pos),rail=at(...GEO.RAIL.lines.penn[0]);
-      const span=Math.abs(rail[0]-metro[0]);
-      o.unionWidth=Math.min(big(o),Math.max(15,span*.74));
-      o.p[1]-=.44*o.unionWidth+Math.max(0,13-span*.28);
+      o.unionWidth=unionWidth(z);
+      o.p[1]-=.44*o.unionWidth+8;
       const half=o.unionWidth/2;
       mark(o.p[0]-half-3,o.p[1]-half,o.p[0]+half+3,o.p[1]+half,2);
       o.held=true;continue;
@@ -362,10 +390,17 @@ function* labelling(){
   lc=spare;spare=old;lx=spare.getContext('2d');
   lc.style.width=W+'px';lc.style.height=H+'px';
   L.DomUtil.setPosition(lc,o);lc.style.opacity=1;old.replaceWith(lc);
-  if(fadeIn&&!calm)lc.animate([{opacity:0},{opacity:1}],{duration:300,easing:'ease'});
-  lastLettering={o,z,W,H};readNames();
+  if(fadeIn&&!calm)lc.animate([{opacity:0},{opacity:1}],{duration:155,easing:'ease'});
+  lastLettering={o,z,W,H,corner};readNames();
 }
 map.on('zoomstart',()=>{lc.getAnimations?.().forEach(a=>a.cancel());lettering++;midLetters=false;cancelAnimationFrame(due)}); // what was half lettered belongs to the old zoom
+// The outgoing labels must stay attached to their map coordinates while fading.
+map.on('zoom',()=>{
+  const v=lastLettering;
+  if(!v||lc.style.opacity!=='0')return;
+  lc.style.transformOrigin='0 0';
+  L.DomUtil.setTransform(lc,map.latLngToLayerPoint(v.corner),map.getZoomScale(map.getZoom(),v.z));
+});
 map.on('zoomend',styleRoads);
 // A small nudge of the map is still well inside what's already drawn, so there is nothing to redraw
 const nudged=()=>{const v=drawnView,s=map.getSize(),z=map.getZoom();return!midLetters&&!!v&&v.z===z&&v.w===s.x&&v.h===s.y&&map.project(map.getCenter(),z).distanceTo(v.at)<Math.min(s.x,s.y)*.12&&lc.style.opacity!=='0'};

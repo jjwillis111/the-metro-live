@@ -177,18 +177,69 @@ map.createPane('casing').style.cssText+='z-index:390;pointer-events:none';
 // lines swell and then snap back. Here the map really passes through every zoom in between, a frame at a time, the
 // way a pinch does, so the lines can be drawn right for each one.
 const zooming=()=>!!(map._animatingZoom||map.touchZoom?._zooming&&map.touchZoom._moved);
-const glideEase=t=>{let a=0,b=1;for(let i=0;i<14;i++){const u=(a+b)/2;.75*u*u*(1-u)+u*u*u<t?a=u:b=u}return a*a*(3-2*a)}; // cubic-bezier(0,0,.25,1)
-map._animateZoom=function(center,zoom){
-  const c0=this.project(this.getCenter(),0),c1=this.project(center,0),s0=2**this._zoom,s1=2**zoom;let start=0;
-  this._animatingZoom=true;lookAhead(center,zoom);
+// One camera animation owns the current view. Retarget from the last painted
+// frame instead of letting Leaflet discard wheel events during the glide.
+let glide=null;
+map._animateZoom=function(center,zoom,fromLeaflet,snap,wheel=false){
+  if(glide)cancelAnimationFrame(glide.frame);
+  const startZ=this.getZoom(),from=this.project(this.getCenter(),0),to=this.project(center,0);
+  const dz=zoom-startZ,ratio=2**(-dz);
+  const duration=calm?0:Math.min(245,125+Math.abs(dz)*57);
+  const motion=glide={zoom,wheel,start:performance.now(),frame:0};
+  this._animatingZoom=true;
+  inkAhead=null;
   const step=now=>{
-    start||=now;const t=(now-start)/250;
-    if(t>=1){this._animatingZoom=false;this._move(center,zoom,{pinch:true});this._moveEnd(true);return}
-    const f=glideEase(t),s=s0+(s1-s0)*f;
-    this._move(this.unproject(c0.multiplyBy(s0*(1-f)/s).add(c1.multiplyBy(s1*f/s)),0),Math.log2(s),{pinch:true});
-    requestAnimationFrame(step);
+    if(glide!==motion)return;
+    const elapsed=Math.max(0,now-motion.start);
+    if(elapsed>=duration){
+      glide=null;this._animatingZoom=false;
+      this._move(center,zoom,{pinch:true});this._moveEnd(true);return;
+    }
+    const f=1-(1-elapsed/duration)**2.3,z=startZ+dz*f;
+    // Interpolate in log zoom, preserving the geographic point under the cursor.
+    const mix=Math.abs(dz)<1e-7?f:(1-2**(startZ-z))/(1-ratio);
+    const c=from.add(to.subtract(from).multiplyBy(mix));
+    this._move(this.unproject(c,0),z,{pinch:true});
+    motion.frame=requestAnimationFrame(step);
+    // Do not prepare a succession of obsolete maps in a wheel burst.
+    if(!motion.prepared&&(!wheel||elapsed>=54)){
+      motion.prepared=true;lookAhead(center,zoom);
+    }
   };
-  requestAnimationFrame(step);
+  motion.frame=requestAnimationFrame(step);
+};
+// Keep Leaflet's wheel normalization, debounce, lock switch and zoom limits.
+const mapWheel=map.scrollWheelZoom;
+const defaultWheel=mapWheel._performZoom;
+let wheelRemainder=0;
+mapWheel._performZoom=function(){
+  if(!this.enabled()||map.touchZoom?._zooming){this._delta=0;this._startTime=null;return}
+  if(!map._zoomAnimated||calm)return defaultWheel.call(this);
+  const delta=this._delta,point=this._lastMousePos;
+  this._delta=0;this._startTime=null;
+  if(!delta)return;
+  map._stop();
+  const current=map.getZoom(),dir=Math.sign(delta),snap=map.options.zoomSnap;
+  const raw=4*Math.log2(2/(1+Math.exp(-Math.abs(delta)/(4*map.options.wheelPxPerZoomLevel))));
+  const onward=glide?.wheel&&Math.sign(glide.zoom-current)===dir;
+  // Trackpad inertia can deliver many tiny deltas. Do not round each tail
+  // event up to another half level while the previous step is in flight.
+  if(!onward||raw>=snap)wheelRemainder=0;
+  let amount=snap?Math.ceil(raw/snap)*snap:raw;
+  if(onward&&raw<snap){
+    wheelRemainder+=raw;
+    if(wheelRemainder<snap)return;
+    wheelRemainder-=snap;amount=snap;
+  }
+  const base=onward?glide.zoom:current;
+  const target=map._limitZoom(current+dir*Math.min(3,Math.abs(base-current)+amount));
+  if(onward&&target===glide.zoom||!glide&&target===current)return;
+  const mid=map.getSize().divideBy(2);
+  const offset=point.subtract(mid).multiplyBy(1-2**(current-target));
+  const c=map.options.scrollWheelZoom==='center'?map.getCenter():map.containerPointToLatLng(mid.add(offset));
+  const center=map._limitCenter(c,target,map.options.maxBounds);
+  if(!glide)map._moveStart(true,false);
+  map._animateZoom(center,target,true,snap,true);
 };
 { // Leaflet puts everything on whole pixels, each thing on its own, so they all trembled against each other in a zoom
   const origin=map._getNewPixelOrigin,point=map.latLngToLayerPoint;

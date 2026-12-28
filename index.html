@@ -1790,18 +1790,69 @@ map.createPane('casing').style.cssText+='z-index:390;pointer-events:none';
 // lines swell and then snap back. Here the map really passes through every zoom in between, a frame at a time, the
 // way a pinch does, so the lines can be drawn right for each one.
 const zooming=()=>!!(map._animatingZoom||map.touchZoom?._zooming&&map.touchZoom._moved);
-const glideEase=t=>{let a=0,b=1;for(let i=0;i<14;i++){const u=(a+b)/2;.75*u*u*(1-u)+u*u*u<t?a=u:b=u}return a*a*(3-2*a)}; // cubic-bezier(0,0,.25,1)
-map._animateZoom=function(center,zoom){
-  const c0=this.project(this.getCenter(),0),c1=this.project(center,0),s0=2**this._zoom,s1=2**zoom;let start=0;
-  this._animatingZoom=true;lookAhead(center,zoom);
+// One camera animation owns the current view. Retarget from the last painted
+// frame instead of letting Leaflet discard wheel events during the glide.
+let glide=null;
+map._animateZoom=function(center,zoom,fromLeaflet,snap,wheel=false){
+  if(glide)cancelAnimationFrame(glide.frame);
+  const startZ=this.getZoom(),from=this.project(this.getCenter(),0),to=this.project(center,0);
+  const dz=zoom-startZ,ratio=2**(-dz);
+  const duration=calm?0:Math.min(245,125+Math.abs(dz)*57);
+  const motion=glide={zoom,wheel,start:performance.now(),frame:0};
+  this._animatingZoom=true;
+  inkAhead=null;
   const step=now=>{
-    start||=now;const t=(now-start)/250;
-    if(t>=1){this._animatingZoom=false;this._move(center,zoom,{pinch:true});this._moveEnd(true);return}
-    const f=glideEase(t),s=s0+(s1-s0)*f;
-    this._move(this.unproject(c0.multiplyBy(s0*(1-f)/s).add(c1.multiplyBy(s1*f/s)),0),Math.log2(s),{pinch:true});
-    requestAnimationFrame(step);
+    if(glide!==motion)return;
+    const elapsed=Math.max(0,now-motion.start);
+    if(elapsed>=duration){
+      glide=null;this._animatingZoom=false;
+      this._move(center,zoom,{pinch:true});this._moveEnd(true);return;
+    }
+    const f=1-(1-elapsed/duration)**2.3,z=startZ+dz*f;
+    // Interpolate in log zoom, preserving the geographic point under the cursor.
+    const mix=Math.abs(dz)<1e-7?f:(1-2**(startZ-z))/(1-ratio);
+    const c=from.add(to.subtract(from).multiplyBy(mix));
+    this._move(this.unproject(c,0),z,{pinch:true});
+    motion.frame=requestAnimationFrame(step);
+    // Do not prepare a succession of obsolete maps in a wheel burst.
+    if(!motion.prepared&&(!wheel||elapsed>=54)){
+      motion.prepared=true;lookAhead(center,zoom);
+    }
   };
-  requestAnimationFrame(step);
+  motion.frame=requestAnimationFrame(step);
+};
+// Keep Leaflet's wheel normalization, debounce, lock switch and zoom limits.
+const mapWheel=map.scrollWheelZoom;
+const defaultWheel=mapWheel._performZoom;
+let wheelRemainder=0;
+mapWheel._performZoom=function(){
+  if(!this.enabled()||map.touchZoom?._zooming){this._delta=0;this._startTime=null;return}
+  if(!map._zoomAnimated||calm)return defaultWheel.call(this);
+  const delta=this._delta,point=this._lastMousePos;
+  this._delta=0;this._startTime=null;
+  if(!delta)return;
+  map._stop();
+  const current=map.getZoom(),dir=Math.sign(delta),snap=map.options.zoomSnap;
+  const raw=4*Math.log2(2/(1+Math.exp(-Math.abs(delta)/(4*map.options.wheelPxPerZoomLevel))));
+  const onward=glide?.wheel&&Math.sign(glide.zoom-current)===dir;
+  // Trackpad inertia can deliver many tiny deltas. Do not round each tail
+  // event up to another half level while the previous step is in flight.
+  if(!onward||raw>=snap)wheelRemainder=0;
+  let amount=snap?Math.ceil(raw/snap)*snap:raw;
+  if(onward&&raw<snap){
+    wheelRemainder+=raw;
+    if(wheelRemainder<snap)return;
+    wheelRemainder-=snap;amount=snap;
+  }
+  const base=onward?glide.zoom:current;
+  const target=map._limitZoom(current+dir*Math.min(3,Math.abs(base-current)+amount));
+  if(onward&&target===glide.zoom||!glide&&target===current)return;
+  const mid=map.getSize().divideBy(2);
+  const offset=point.subtract(mid).multiplyBy(1-2**(current-target));
+  const c=map.options.scrollWheelZoom==='center'?map.getCenter():map.containerPointToLatLng(mid.add(offset));
+  const center=map._limitCenter(c,target,map.options.maxBounds);
+  if(!glide)map._moveStart(true,false);
+  map._animateZoom(center,target,true,snap,true);
 };
 { // Leaflet puts everything on whole pixels, each thing on its own, so they all trembled against each other in a zoom
   const origin=map._getNewPixelOrigin,point=map.latLngToLayerPoint;
@@ -3057,7 +3108,7 @@ function paint(g,name,x,y,size){ // a dark edge keeps each drawing clear of the 
 map.createPane('trains').style.cssText+='z-index:640;pointer-events:none';
 const tcv=map.getPane('trains').appendChild(document.createElement('canvas')),screen_=tcv.getContext('2d');
 let tx=screen_; // lent to a car's picture while it is being inked, then handed back
-let origin=null,tdpr=1,carL=15,carW=10,mpp=15;
+let origin=null,tdpr=1,carL=15,carW=10,mpp=15,trainView=null;
 // ── Inside Union Station ──
 // A train standing at Union Station goes inside: it fades away as it arrives, a small tag by the doors stands for it, and
 // it fades back as it leaves. Only its distance along the track from the station counts, so one on the way to or from
@@ -3089,6 +3140,7 @@ function trainStage(){
   tdpr=Math.min(devicePixelRatio||1,2);const w=Math.floor(W*tdpr),h=Math.floor(H*tdpr); // a canvas given the same size again is still thrown away and made anew
   if(tcv.width!==w||tcv.height!==h){tcv.width=w;tcv.height=h;tcv.style.width=W+'px';tcv.style.height=H+'px'}
   origin=map.containerPointToLayerPoint([-px,-py]);L.DomUtil.setPosition(tcv,origin);
+  trainView={corner:map.layerPointToLatLng(origin),z};
   PATHS.forEach(p=>p.lp=p.xy.map(c=>{const q=map.latLngToLayerPoint(c);return[q.x-origin.x,q.y-origin.y]}));
   [carL,carW]=z<=10?[6,5]:z<=11?[8,6.5]:z<=12?[11,8.5]:z<=13?[14,10.5]:z<14?[16,12]:z<15?[22,16]:z<16?[27,19]:[32,23];if(T.carScale){carL*=T.carScale;carW*=T.carScale}
   mpp=156543*Math.cos(38.9*Math.PI/180)/2**z;tcv.style.opacity=1;drawTrains();
@@ -3260,6 +3312,14 @@ map.on('move',()=>{
   if(Math.abs(at.x)>room.x*.8||Math.abs(at.y)>room.y*.8)trainStage();
 });
 map.on('zoomstart',()=>{metroTags=[];tcv.style.opacity=0;bcv.style.opacity=0;lc.style.opacity=0});
+map.on('zoom',()=>{
+  if(!trainView||tcv.style.opacity!=='0')return;
+  const p=map.latLngToLayerPoint(trainView.corner),scale=map.getZoomScale(map.getZoom(),trainView.z);
+  for(const c of [tcv,bcv]){
+    c.style.transformOrigin='0 0';
+    L.DomUtil.setTransform(c,p,scale);
+  }
+});
 
 // ── Close-up landmark drawings, in a 100 by 100 box standing on y = 94, painted back to front ──
 const box=(x,y,w,h)=>`M${x} ${y}h${w}v${h}h${-w}Z`;
@@ -4140,14 +4200,43 @@ function* riverNames({g,z,at,W,H,view,test,mark}){
 }
 // Keep the Metro stop on the Red Line. The facade has its own tap target.
 const unionStation=stations.find(s=>s.name==='Union Station');
-let unionHit=null;
+// Set the illustration's size independently of the short distance between tracks.
+const unionWidth=z=>{
+  const widths=[46,66,92,112,138,164],i=Math.max(0,Math.min(5,z-12)),k=Math.floor(i);
+  return Math.round((widths[k]+((widths[k+1]??widths[k])-widths[k])*(i-k))*(innerWidth<600?.9:1));
+};
+const unionSite=SIGHTS.find(s=>s[0]==='Union Station').slice(2,4);
+const facadePane=map.createPane('facade');
+facadePane.style.cssText+='z-index:425;pointer-events:none';
+const facade=facadePane.appendChild(document.createElement('canvas'));
+facade.hidden=true;
+let unionHit=null,facadeSize='';
+function placeFacade(){
+  if(facade.hidden)return;
+  const z=map.getZoom(),w=unionWidth(z),pad=6,side=w+2*pad,dpr=Math.min(devicePixelRatio||1,3);
+  const key=w+'/'+dpr;
+  if(key!==facadeSize){
+    facadeSize=key;
+    facade.width=facade.height=Math.ceil(side*dpr);
+    facade.style.width=facade.style.height=side+'px';
+    const g=facade.getContext('2d');g.scale(facade.width/side,facade.width/side);
+    paintBig(g,'station',side/2,side/2,w);
+  }
+  const p=map.latLngToLayerPoint(unionSite).subtract([side/2,pad+.94*w+8]);
+  L.DomUtil.setPosition(facade,zooming()?p:p.round());
+}
+map.on('zoom viewreset',placeFacade);
+map.on('zoomstart',()=>{if(unionHit?._icon)unionHit._icon.style.pointerEvents='none'});
 function fitUnion(box){
-  if(!box?.pinned){unionHit?.remove();unionHit=null;return}
-  const w=Math.max(26,Math.round(box.w)),h=Math.max(24,Math.round(box.w*.84));
-  const icon=L.divIcon({className:'union-hit',iconSize:[w,h],iconAnchor:[w/2,Math.max(h/2,h-box.w*.43)]});
-  if(!unionHit)unionHit=L.marker(box.ll,{icon,title:'Union Station',alt:'Union Station',zIndexOffset:1200})
+  facade.hidden=!box?.pinned;
+  if(facade.hidden){unionHit?.remove();unionHit=null;return}
+  placeFacade();
+  const w=Math.round(box.w),h=Math.round(box.w*.84);
+  const icon=L.divIcon({className:'union-hit',iconSize:[w,h],iconAnchor:[w/2,h/2]});
+  if(!unionHit)unionHit=L.marker(box.ll,{icon,title:'Union Station',alt:'Union Station',zIndexOffset:100})
     .on('click',()=>openUnion()).addTo(map);
   else unionHit.setLatLng(box.ll).setIcon(icon);
+  if(unionHit._icon)unionHit._icon.style.pointerEvents='';
 }
 // Where the names and icons are, on a coarse grid read once from each new lettering, so a bus can tell it is over one
 const CELL=3,nameCv=document.createElement('canvas'),nameInk=nameCv.getContext('2d',{willReadFrequently:true});
@@ -4267,6 +4356,7 @@ function* labelling(){
     else if(!beside(o.s[0],x,y,r+(near?1:T.ribbon?9:5),fs,T.sight.color,o.held?1e6:26,T.ribbon,o.pinned||o.held&&o.s[0]==='Washington Monument',near)&&!o.held)return;
     mark(x-r,y-r,x+r,y+r,2);placed.sights++;
     if(!o.pinned&&o.s[0]==='Union Station')unionNext={ll:map.containerPointToLatLng([x-px,y-py]),w:icon,z};
+    if(o.pinned)return; // The facade is drawn under both fleets.
     BIG[o.s[1]]&&(icon>=30||!ART[o.s[1]])?paintBig(lx,o.s[1],x,y,icon):paint(lx,ART[o.s[1]]?o.s[1]:'museum',x,y,icon);
   };
   // the best-known sights hold their spot before any station name is placed
@@ -4283,10 +4373,8 @@ function* labelling(){
     // Anchor the front steps to the landmark, independently of the stop.
     const pinned=o.pinned=o.s[0]==='Union Station';
     if(pinned){
-      const metro=at(...unionStation.pos),rail=at(...GEO.RAIL.lines.penn[0]);
-      const span=Math.abs(rail[0]-metro[0]);
-      o.unionWidth=Math.min(big(o),Math.max(15,span*.74));
-      o.p[1]-=.44*o.unionWidth+Math.max(0,13-span*.28);
+      o.unionWidth=unionWidth(z);
+      o.p[1]-=.44*o.unionWidth+8;
       const half=o.unionWidth/2;
       mark(o.p[0]-half-3,o.p[1]-half,o.p[0]+half+3,o.p[1]+half,2);
       o.held=true;continue;
@@ -4377,10 +4465,17 @@ function* labelling(){
   lc=spare;spare=old;lx=spare.getContext('2d');
   lc.style.width=W+'px';lc.style.height=H+'px';
   L.DomUtil.setPosition(lc,o);lc.style.opacity=1;old.replaceWith(lc);
-  if(fadeIn&&!calm)lc.animate([{opacity:0},{opacity:1}],{duration:300,easing:'ease'});
-  lastLettering={o,z,W,H};readNames();
+  if(fadeIn&&!calm)lc.animate([{opacity:0},{opacity:1}],{duration:155,easing:'ease'});
+  lastLettering={o,z,W,H,corner};readNames();
 }
 map.on('zoomstart',()=>{lc.getAnimations?.().forEach(a=>a.cancel());lettering++;midLetters=false;cancelAnimationFrame(due)}); // what was half lettered belongs to the old zoom
+// The outgoing labels must stay attached to their map coordinates while fading.
+map.on('zoom',()=>{
+  const v=lastLettering;
+  if(!v||lc.style.opacity!=='0')return;
+  lc.style.transformOrigin='0 0';
+  L.DomUtil.setTransform(lc,map.latLngToLayerPoint(v.corner),map.getZoomScale(map.getZoom(),v.z));
+});
 map.on('zoomend',styleRoads);
 // A small nudge of the map is still well inside what's already drawn, so there is nothing to redraw
 const nudged=()=>{const v=drawnView,s=map.getSize(),z=map.getZoom();return!midLetters&&!!v&&v.z===z&&v.w===s.x&&v.h===s.y&&map.project(map.getCenter(),z).distanceTo(v.at)<Math.min(s.x,s.y)*.12&&lc.style.opacity!=='0'};
@@ -6205,7 +6300,7 @@ map.getContainer().addEventListener('click',e=>{
   if(tag?.[3]){e.stopPropagation();e.preventDefault();openRider(tag[3]);return}
   if(tag){e.stopPropagation();e.preventDefault();choose(railTags.hidden,stations.find(s=>s.name==='Union Station'),map.containerPointToLatLng([x,y]),true);return}
   // The facade and Red Line stop now have independent, geographic targets.
-  if(e.target.closest?.('.union-hit'))return;
+  if(e.target.closest?.('.union-hit')&&!list.length)return;
   if(!list.length)return;
   e.stopPropagation();e.preventDefault();
   const station=stations.find(s=>{const p=map.latLngToContainerPoint(s.marker.getLatLng());return Math.hypot(p.x-x,p.y-y)<(fine(e)?9:15)});
