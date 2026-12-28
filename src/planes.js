@@ -131,30 +131,41 @@ function findPast(p){
 // ── Where it has been ──
 // The relay passes on FlyItalyADSB's recorded track for the flight under way. It confirms where the flight
 // took off from, and draws the path when a plane is tapped. Without it, the path is what has been seen here.
-let trackOff=false;
+// The history feed is optional. A busy relay or missing key must not disable tracks for the whole tab.
+let trackHold=0,trackBusy=null;
+const canTrack=p=>!trackBusy&&Date.now()>=trackHold&&Date.now()-(p.trackAt||0)>=60000;
 async function fetchTrack(p){
-  if(trackOff){p.traced=true;return}if(Date.now()-(p.trackAt||0)<60000)return;p.trackAt=Date.now();p.asked=true;
+  if(!canTrack(p)){if(trackBusy!==p&&!p.traced)traced(p);return}
+  p.trackAt=Date.now();p.asked=true;trackBusy=p;
+  const hex=p.a.hex;
   try{
-    const r=await fetch(RELAY+'track?hex='+encodeURIComponent(p.a.hex),{signal:AbortSignal.timeout(9000)});
-    if(!r.ok){trackOff=r.status===503||r.status===403;traced(p);return}
-    const j=await r.json();if(!Array.isArray(j.points)){trackOff=true;traced(p);return} // a relay without this route
-    // It must reach the present. When today's record can't be had, a relay can answer with an earlier flight
-    // (yesterday's), which drew a line off across the map to wherever that one was last heard.
-    const last=j.points.at(-1);
-    if(last&&Date.now()/1000-last[0]>1200){traced(p);return} // keep any good one from before
-    p.track=j.points;
-    const first=j.points[0]; // a track that begins on the ground or just above it began at an airport
-    if(first&&(first[3]==='ground'||first[3]<2500))p.origin=[first[1],first[2]];
-    if(planes.get(p.a.hex)===p)setRoute(p);
-  }catch{}
-  traced(p);
+    const r=await fetch(RELAY+'track?hex='+encodeURIComponent(hex),{signal:AbortSignal.timeout(9000)});
+    if(!r.ok){
+      if(r.status===429)trackHold=Date.now()+30000;
+      else if(r.status===503||r.status===403)trackHold=Date.now()+120000;
+      else if(r.status>=500)trackHold=Date.now()+15000;
+      return;
+    }
+    const j=await r.json();if(!Array.isArray(j.points)){trackHold=Date.now()+120000;return}
+    // Do not let an old or empty reply overwrite a good track. The live trail remains available.
+    const points=j.points.filter(q=>Array.isArray(q)&&q.length>=3&&q.slice(0,3).every(Number.isFinite));
+    const last=points.at(-1);
+    if(!last||Date.now()/1000-last[0]>1200||planes.get(hex)!==p)return;
+    p.track=points;
+    const first=points[0];
+    if(first[3]==='ground'||Number.isFinite(first[3])&&first[3]<2500)p.origin=[first[1],first[2]];
+    setRoute(p);
+  }catch{trackHold=Date.now()+15000}
+  finally{trackBusy=null;traced(p)}
 }
 // the recorded track has answered, one way or the other: now the path can be drawn once, in its right shape
 function traced(p){p.traced=true;if(planes.get(p.a.hex)===p&&p.marker.isPopupOpen()){p.marker.getPopup().update();drawPath()}}
 // one new flight every few seconds, so the free feed's limit is never near: first its number's past week, then its track
 setInterval(()=>{if(!planesOn||document.hidden)return;const all=[...planes.values()];
+  // An open aircraft takes priority. Retry when the relay recovers rather than leaving a partial path forever.
+  if(flownOf&&planes.get(flownOf.a.hex)===flownOf&&recent(flownOf).length<2&&canTrack(flownOf)){fetchTrack(flownOf);return}
   const q=all.find(p=>p.flight&&!p.past&&!(Date.now()-p.pastTried<60000));if(q){q.pastTried=Date.now();findPast(q);return}
-  const p=all.find(p=>!p.asked&&p.stops!==undefined&&p.flight);if(p)fetchTrack(p)},4000);
+  const p=all.find(p=>!p.asked&&p.stops!==undefined&&p.flight&&canTrack(p));if(p)fetchTrack(p)},4000);
 map.createPane('flown').style.zIndex=640;
 let flown=null,flownOf=null;
 // does going on to c mean turning back the way a to b came, over a short hop?
@@ -309,7 +320,7 @@ function planeHtml(p){
   const row=(k,v)=>`<div class="popup-row"><span>${k}</span><span>${esc(String(v))}</span></div>`,climb=a.baro_rate>200?', Climbing':a.baro_rate<-200?', Descending':'';
   const expanded=p.details??(innerWidth>600&&innerHeight>510);
   return`<div class="popup-title"><button type="button" class="flight-toggle" aria-expanded="${expanded}">${esc(named||kind||'Unidentified Aircraft')}<span>${expanded?'Minimize':'Details'}</span></button></div>`+(named?'':`<div class="popup-note">No flight or tail number is being sent.${/^tisb/.test(a.type||'')?' Its position comes from FAA ground stations.':''}</div>`)+(p.route?.either?row('Route',`${p.route.either[0].name} and ${p.route.either[1].name}, Direction Unknown`):p.route?row('From',p.route.from?.name||'Not Known')+row('To',p.route.to?.name||'Not Known'):p.route===null&&flight?row('Route','Not Known'):'')+(type&&named?row('Aircraft',type):'')+(a.r?row('Tail Number',a.r):'')+
-    (grounded(a)?row('Altitude','On the Ground'):'')+(Number.isFinite(a.alt_baro)?row('Altitude',heightOf(a)+climb):'')+(a.gs?row('Speed',Math.round(a.gs*1.15078)+' mph'):'')+(!p.traced?row('Path','Loading'):pathOf(p).length>1?row('Path',p.track?.length&&(p.heard??Date.now())/1000-p.track.at(-1)[0]<=1200?'This Flight So Far':'Since You Opened the Site'):'')+
+    (grounded(a)?row('Altitude','On the Ground'):'')+(Number.isFinite(a.alt_baro)?row('Altitude',heightOf(a)+climb):'')+(a.gs?row('Speed',Math.round(a.gs*1.15078)+' mph'):'')+(!p.traced?row('Path','Loading'):recent(p).length>1?row('Path','Recorded Flight Track'):pathOf(p).length>1?row('Path','Observed on This Map'):row('Path','History Not Available'))+
     // private and charter flights file plans that only the trackers publish
     (p.route===null&&(a.flight||a.r)?`<a class="popup-link" href="https://www.flightaware.com/live/flight/${encodeURIComponent((a.flight||a.r).trim())}" target="_blank" rel="noopener">Look It Up on FlightAware ›</a>`:'');
 }

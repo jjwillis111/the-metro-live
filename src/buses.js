@@ -42,8 +42,13 @@ function busPic(l,dpr){ // inked once at each size, then stamped
 // A chip for every bus, under Metro's lines. No route lines are fetched for these: each glides from one reported
 // position to the next, which at this scale is within a few pixels of its street.
 const farBuses=new Map();
+let farTaken=null,farOn=false,farTakenAt=0;
 function farTake(){
-  const now=Date.now(),t=performance.now(),seen=new Set();
+  const now=Date.now();
+  // Panning and zooming call takeBuses too, but the far fleet does not depend on the view.
+  if(farTaken===busList&&farOn===busesOn&&now-farTakenAt<15000)return;
+  farTaken=busList;farOn=busesOn;farTakenAt=now;
+  const t=performance.now(),seen=new Set();
   if(busesOn)for(const[id,lat,lng,route,,,,,age]of busList){
     if(now-busGot+age*1000>240000)continue;
     seen.add(id);const q=map.project([lat,lng],0);let d=farBuses.get(id);
@@ -71,7 +76,7 @@ function farPic(k,dpr){ // a little bus side, k times 10 by 7 pixels
 function drawFarBuses(s,o,W,H,dpr,a){
   const z=map.getZoom(),k=z>=13?1:z>=12?.85:z>=11?.7:.55,pic=farPic(k,dpr),pw=14*k,ph=11*k,now=performance.now();
   for(const d of farBuses.values()){
-    const b=buses.get(d.id);if(!d.show||busOpen?.id===d.id&&busOpen.set)continue;
+    const b=buses.get(d.id);if(!d.show||folded&&d.route!==busOpen?.route||busOpen?.id===d.id&&busOpen.set)continue;
     const alpha=soft(d.show)*(1-a*(b?.set?soft(b.show):0));if(alpha<.02)continue;
     const[wx,wy]=farSpot(d,now),x=wx*s-o.x,y=wy*s-o.y;if(x<-9||y<-9||x>W+9||y>H+9)continue;
     busInk.save();busInk.globalAlpha=alpha;busInk.translate(x,y);busInk.rotate(d.g);busInk.scale(1,Math.cos(d.g)<0?-1:1);busInk.drawImage(pic,-pw/2,-ph/2,pw,ph);busInk.restore();
@@ -299,10 +304,11 @@ function drawBuses(){
   for(const k of[busInk,pickInk]){k.setTransform(dpr,0,0,dpr,0,0);k.clearRect(0,0,W,H)}
   const dt=Math.min(.2,(busDrawn-busVeiled)/1000),box=unionOn(busOrigin);busVeiled=busDrawn;
   const tagged=z>=15.75;
-  if(far&&!folded)drawFarBuses(s,o,W,H,dpr,a);
-  const fleet=folded?(busOpen?[busOpen]:[]):[...busGone,...[...buses.values()].filter(b=>b!==busOpen),...(busOpen?[busOpen]:[])];
+  // In route overview retain other buses with the selected route number, not the whole network.
+  if(far)drawFarBuses(s,o,W,H,dpr,a);
+  const fleet=[...busGone,...[...buses.values()].filter(b=>b!==busOpen),...(busOpen?[busOpen]:[])];
   for(const b of fleet){
-    if(!b.set||!b.show||!a&&b!==busOpen)continue;
+    if(!b.set||!b.show||folded&&b.route!==busOpen?.route||!a&&b!==busOpen)continue;
     const x=b.x*s-o.x,y=b.y*s-o.y;if(x<-40||y<-40||x>W+40||y>H+40)continue;
     // Over a name it eases to see-through; behind Union Station it goes on the lower sheet. While the map is being
     // lettered anew it stays as it was.
@@ -324,7 +330,7 @@ function drawBuses(){
   for(const k of[busInk,pickInk]){k.font=`700 ${fs}px ${F}`;k.textAlign='center';k.textBaseline='middle';k.lineWidth=1}
   tags.sort((p,q)=>(q[0]===busOpen)-(p[0]===busOpen));
   for(const[b,x,y]of tags){
-    const on=b===busOpen?1:t;if(!on)continue;g=b===busOpen||!b.behind?pickInk:busInk;
+    const on=b===busOpen?1:folded?0:t;if(!on)continue;g=b===busOpen||!b.behind?pickInk:busInk;
     const bw=g.measureText(b.route).width+8,bh=fs+4,cx=x,cy=y-l*(.3+.2*Math.abs(Math.sin(b.g)))-bh/2-1;
     if(taken.some(q=>Math.abs(q[0]-cx)<(q[2]+bw)/2+1&&Math.abs(q[1]-cy)<bh+1))continue;taken.push([cx,cy,bw]);
     g.globalAlpha=b.alpha*on;g.beginPath();g.roundRect(cx-bw/2,cy-bh/2,bw,bh,3);g.fillStyle=BUS_COLOR.line==='#000'?'#16100c':BUS_COLOR.line;g.fill();g.strokeStyle=BUS_COLOR.trim;g.stroke();g.fillStyle='#fff6e0';g.fillText(b.route,cx,cy+.5);
@@ -338,8 +344,8 @@ function runBuses(now){
   runWay(now);if(zooming()||!busZoom()&&busFaded&&!busOpen&&!farBuses.size)return;
   // up close they cross a few pixels a second, farther out hardly one, so they are redrawn only as often as shows
   const z=map.getZoom(),dt=now-busDrawn;let quick=busGone.size>0;
-  if(!quick&&busZoom()<1)for(const d of farBuses.values())if(d.gone||d.show<1){quick=true;break}
-  if(!quick)for(const b of buses.values())if(b.set&&(b.show<1||Math.abs(turnOf(b))>.02||Math.abs(b.ox)+Math.abs(b.oy)>1e-5||Math.abs((b.veil||0)-(b.veiled||0))>.02)){quick=true;break}
+  if(!quick&&busZoom()<1)for(const d of farBuses.values())if((!folded||d.route===busOpen?.route)&&(d.gone||d.show<1)){quick=true;break}
+  if(!quick)for(const b of buses.values())if((!folded||b.route===busOpen?.route)&&b.set&&(b.show<1||Math.abs(turnOf(b))>.02||Math.abs(b.ox)+Math.abs(b.oy)>1e-5||Math.abs((b.veil||0)-(b.veiled||0))>.02)){quick=true;break}
   if(dt<(quick?15:calm?1000:!busZoom()?200:Math.max(28,Math.min(110,WORLD/2**z/9*300))))return;
   layLines(panning?1:4);stepBuses(Math.min(dt,250)/1000);drawBuses();
   if(busOpen){if(buses.get(busOpen.id)!==busOpen)map.closePopup(busCard);else{const p=map.unproject([busOpen.x,busOpen.y],0),q=map.latLngToLayerPoint(p).round()+'';if(q!==busCardAt){busCardAt=q;busCard.setLatLng(p);replace()}}}
