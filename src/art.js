@@ -48,17 +48,48 @@ const tcv=map.getPane('trains').appendChild(document.createElement('canvas')),sc
 let tx=screen_; // lent to a car's picture while it is being inked, then handed back
 let origin=null,tdpr=1,carL=15,carW=10,mpp=15,trainView=null;
 // ── Inside Union Station ──
-// A train standing at Union Station goes inside: it fades away as it arrives, a small tag by the doors stands for it, and
-// it fades back as it leaves. Only its distance along the track from the station counts, so one on the way to or from
-// NoMa is never hidden.
-let unionBox=null; // where labels.js last drew the building: {ll: its middle, w: its width, z}
-const UNION_SHAPE=[[-.5,.5,.06,.43],[-.245,.245,-.145,.43],[-.19,.27,-.36,-.145]]; // the arcades, the tall front, the flags: BIG.station in landmarks.js
-const unionOn=o=>{if(!unionBox||unionBox.z!==map.getZoom())return null;const p=map.latLngToLayerPoint(unionBox.ll);return{x:p.x-o.x,y:p.y-o.y,w:unionBox.w,caption:unionBox.caption||0}};
-function unionShow(v,away){ // how much of a train to draw, 0 to 1; away: metres of track between it and the station
+// A train standing inside Union Station is represented by a small tag. A moving train, instead,
+// is occluded only by the actual pixels of the building it passes behind.
+let unionBox=null; // where labels.js last drew the caption and tap target
+const UNION_SHAPE=[[-.5,.5,.06,.43],[-.245,.245,-.145,.43],[-.19,.27,-.36,-.145]];
+const unionOn=o=>{
+  if(!unionBox?.pinned||facade.hidden||!labelsOn.sights)return null;
+  // Read the facade's actual position and size, including intermediate wheel/pinch frames.
+  const side=parseFloat(facade.style.width),p=L.DomUtil.getPosition(facade);
+  if(!p||!side)return null;
+  return{x:p.x-o.x+side/2,y:p.y-o.y+side/2,w:side-12,side,caption:unionBox.caption||0};
+};
+function unionShow(v,away,box){ // the whole-train fade is just for the immediate station stop
   const now=performance.now(),dt=Math.min(.1,(now-(v.clearAt||now))/1000);v.clearAt=now;
   const z=map.getZoom(),range=Math.min(180,72*121800/2**z);
-  const want=z>=13&&labelsOn.sights&&unionBox?.z===z?soft(Math.max(0,Math.min(1,(away/range-1/3)*1.5))):1;
+  if(!box||z<13||away>range+30)return v.clear=1;
+  const want=soft(Math.max(0,Math.min(1,(away/range-1/3)*1.5)));
   return v.clear=v.clear===undefined||!dt?want:ease(v.clear,want,dt/.25);
+}
+// Do not move either fleet underneath the whole landmark layer. On a small map the artwork approaches NoMa.
+// Instead mask just an overlapping train, using the real facade alpha (including the flags, shadows and outlines)
+// on a small reusable canvas. The mask eases out well before NoMa, about 1.1 km from Union Station.
+const unionCoverStrength=away=>soft(Math.max(0,Math.min(1,(850-away)/350)));
+let unionScratch=null;
+function unionMask(out,box,cars,reach,away){
+  if(!box||!Number.isFinite(away))return null;
+  const strength=unionCoverStrength(away);
+  if(!strength)return null;
+  const half=box.side/2;
+  if(!cars.some(c=>Math.abs(c.x-box.x)<half+reach&&Math.abs(c.y-box.y)<half+reach))return null;
+  const left=Math.floor(Math.min(...cars.map(c=>c.x))-reach),top=Math.floor(Math.min(...cars.map(c=>c.y))-reach);
+  const width=Math.ceil(Math.max(...cars.map(c=>c.x))+reach-left),height=Math.ceil(Math.max(...cars.map(c=>c.y))+reach-top);
+  const dpr=out.getTransform().a,pw=Math.ceil(width*dpr),ph=Math.ceil(height*dpr);
+  const c=unionScratch??=document.createElement('canvas');
+  if(c.width<pw||c.height<ph){c.width=Math.max(pw,c.width);c.height=Math.max(ph,c.height)}
+  const g=c.getContext('2d');g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.clearRect(0,0,c.width,c.height);
+  g.setTransform(dpr,0,0,dpr,-left*dpr,-top*dpr);
+  return{ink:g,finish(){
+    // The facade is already underneath the train pane; removing its alpha here reveals that very same artwork.
+    g.save();g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='destination-out';g.globalAlpha=strength;
+    g.drawImage(facade,(box.x-half-left)*dpr,(box.y-half-top)*dpr,box.side*dpr,box.side*dpr);g.restore();
+    out.save();out.globalAlpha=1;out.drawImage(c,0,0,pw,ph,left,top,pw/dpr,ph/dpr);out.restore();
+  }};
 }
 const unionCovers=(box,x,y,r)=>UNION_SHAPE.some(([a,b,t,u])=>x+r>box.x+a*box.w&&x-r<box.x+b*box.w&&y+r>box.y+t*box.w&&y-r<box.y+u*box.w);
 // Keep train identifiers below the name, on their respective sides.
@@ -203,11 +234,13 @@ function drawTrains(){
       cars.push({x:(a[0]+b[0])/2-Math.sin(g)*side,y:(a[1]+b[1])/2+Math.cos(g)*side,g,nose:!i,tail:i===n-1});
     }
     const door=t.line==='RD'&&(t.path.union??=t.path.stops.find(q=>q.st.name==='Union Station')??null);
-    const clear=door?unionShow(t,Math.abs(t.shown-door.d)):1,hid=clear<.5;
+    const away=door?Math.abs(t.shown-door.d):Infinity,clear=door?unionShow(t,away,box):(t.clear=1),hid=clear<.5;
     if(t.marker?._icon&&t.hid!==hid){t.hid=hid;t.marker._icon.style.pointerEvents=hid?'none':''} // the building takes the taps
     if(clear<1&&!ghosts.has(t))inside.push([t,seen*(1-clear)]);
-    seen*=clear;if(seen<.01)continue;tx.globalAlpha=seen;
+    seen*=clear;if(seen<.01)continue;
     if(z>=12.5&&labelsOn.letters)tags.push([t.line,cars[1],w,seen]);
+    const out=tx,mask=door?unionMask(out,box,cars,3*Math.max(l,w)+12,away):null;
+    if(mask)tx=mask.ink;tx.globalAlpha=seen;
     { // a soft shadow under each train by day; on the printed maps at night, a glow in its line's colour
       const dark=NIGHT&&LOOK!=='modern',d=l*.34,[p,q]=[cars[0],cars[1]].map((c,i)=>{const k=i?-d:d;return[c.x+Math.cos(c.g)*k,c.y+Math.sin(c.g)*k]});
       const long=Math.hypot(p[0]-q[0],p[1]-q[1]),sprite=shade(dark?color:null,Math.round(long),w),pad=w*1.5;
@@ -221,7 +254,7 @@ function drawTrains(){
     }
     const roll=rollOf(t,Math.atan2(cars[0].y-cars[1].y,cars[0].x-cars[1].x));
     const each=f=>{for(const c of cars){tx.save();tx.translate(c.x,c.y);tx.rotate(c.g);tx.scale(1,roll);f(c);tx.restore()}};
-    if(T.car){T.car(each,l,w,color,ring,beat,z,t);continue}
+    if(T.car){T.car(each,l,w,color,ring,beat,z,t);if(mask){mask.finish();tx=out}continue}
     if(z>=14)each(c=>{if(!c.nose)return;const r=w*2.3,h=tx.createLinearGradient(l/2,0,l/2+r,0);h.addColorStop(0,'rgba(255,240,180,.6)');h.addColorStop(1,'rgba(255,240,180,0)');tx.fillStyle=h;tx.beginPath();tx.moveTo(l/2-1,w*.05);tx.lineTo(l/2+r,-w*.55);tx.lineTo(l/2+r,w*.75);tx.lineTo(l/2-1,w*.3);tx.fill()});
     each(c=>{carShape(l,w,c.nose,c.tail);tx.lineJoin='round';alertRing(ring,beat,t);if(!ring||t.glow<1){tx.strokeStyle='#000';tx.lineWidth=3;tx.stroke()}});
     each(c=>{stamp([color,c.nose,c.tail],l,w,()=>{
@@ -236,6 +269,7 @@ function drawTrains(){
     });
       if(t.open>0)doors(l,w,-w*.36,w*.3,t.open);
     });
+    if(mask){mask.finish();tx=out}
   }
   // line letters, so nobody has to tell the lines apart by color alone
   const h=z>=15?17:15,shown=[];tx.font=`700 ${h*.68}px Arial,Helvetica,sans-serif`;tx.textAlign='center';tx.textBaseline='middle';

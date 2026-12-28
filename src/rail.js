@@ -251,7 +251,7 @@ function drawRail(){
   const room=lineRoom(),W=size.x+2*room.x,H=size.y+2*room.y,dpr=Math.min(devicePixelRatio||1,2),w=Math.round(W*dpr),h=Math.round(H*dpr);
   if(railCv.width!==w||railCv.height!==h){railCv.width=w;railCv.height=h;railCv.style.width=W+'px';railCv.style.height=H+'px'}
   railAt=map.containerPointToLayerPoint([-room.x,-room.y]);L.DomUtil.setPosition(railCv,railAt);
-  const g=railInk,o=map.getPixelOrigin().add(railAt),z=map.getZoom(),s=2**z,l=railLong(z),gap=(l+1.2)/s,n=z<12?2:3,mpx=WORLD/s,tags=[];
+  let g=railInk;const o=map.getPixelOrigin().add(railAt),z=map.getZoom(),s=2**z,l=railLong(z),gap=(l+1.2)/s,n=z<12?2:3,mpx=WORLD/s,tags=[];
   g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
   const was=tx;tx=g; // the puffs are art.js's, inked on whatever sheet it is handed
   const box=unionOn(railAt),inside=[];
@@ -267,10 +267,13 @@ function drawRail(){
       }else{const g0=(r.bearing??90)*Math.PI/180,k=((n-1)/2-i)*gap;at=[r.x+Math.sin(g0)*k,r.y-Math.cos(g0)*k];a=[at[0]+Math.sin(g0),at[1]-Math.cos(g0)];b=at}
       cars.push({x:at[0]*s-o.x,y:at[1]*s-o.y,g:Math.atan2(a[1]-b[1],a[0]-b[0])});
     }
-    const clear=r.key?unionShow(r,r.d):1;
+    const ll=!r.key&&box?map.unproject([r.x,r.y],0):null,away=r.key?r.d:ll?metres([ll.lat,ll.lng],unionSite):Infinity;
+    const clear=r.key?unionShow(r,away,box):(r.clear=1);
     if(clear<1&&!ridersGone.has(r))inside.push([r,soft(r.show)*(1-clear)]);
     r.cars=cars.map(c=>[(c.x+o.x)/s,(c.y+o.y)/s,c.g]);r.tag=null; // where they are on the whole world, for taps
-    const seen=soft(r.show)*clear;if(seen<.01)continue;g.globalAlpha=seen;
+    const seen=soft(r.show)*clear;if(seen<.01)continue;
+    const mask=unionMask(railInk,box,cars,2*l+12,away);
+    if(mask){g=mask.ink;tx=g}g.globalAlpha=seen;
     const up=rollOf(r,cars[0].g);
     for(let i=n-1;i>=0;i--){
       const c=cars[i],pic=railPic(r.sys,i?'coach':'engine',l,dpr),pw=pic.width/dpr/1.5,ph=pic.height/dpr/1.5;
@@ -284,6 +287,7 @@ function drawRail(){
       for(let i=0;i<4;i++){const[f,a]=puffOf(r,'fume',i,4,.6,plumes);puff(stack[0]-(r.going?Math.cos(e.g)*f*l*.7:0),stack[1]-f*l*.6-(r.going?Math.sin(e.g)*f*l*.7:0),k*(3+f*6),a*thin(f)*seen,NIGHT?'#b9b2a8':'#fffaf0',NIGHT?null:'rgba(60,45,35,.45)')}
       g.globalAlpha=seen;
     }
+    if(mask){mask.finish();g=railInk;tx=g}
     const top=cars.reduce((a,c)=>c.y<a.y?c:a);tags.push([r,top.x,top.y]); // the name sits over the highest car, clear of the rest
   }
   tx=was;
