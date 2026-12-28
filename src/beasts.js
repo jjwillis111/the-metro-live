@@ -57,7 +57,7 @@ window.drawRegionData=data=>{
    if((key==='water'||key.startsWith('park'))&&first)path.lineTo(first.x,first.y); // not closePath: see paperBase
    if(key==='parksBig'){const xs=ring.map(p=>p[0]),ys=ring.map(p=>p[1]);woods.push({ring,a:Math.min(...xs),b:Math.min(...ys),c:Math.max(...xs),d:Math.max(...ys)})}
   }
-  region[key]=path;
+  regionKeys.set(path.lines,key);region[key]=path;
  }
  drawLabels();
 };

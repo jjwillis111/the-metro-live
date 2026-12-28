@@ -3759,9 +3759,45 @@ class Trace{ // a path as plain numbers, one list for each unbroken line
 }
 // a line without the points too close together to see: from afar a shoreline is mostly those, and each one costs time
 function noteLine(t,q){let x=1e9,y=1e9;q.forEach((p,i)=>{if(!i)t.moveTo(...p);else if(i===q.length-1||Math.abs(p[0]-x)+Math.abs(p[1]-y)>.8)t.lineTo(...p);else return;x=p[0];y=p[1]})}
+// Geographic rings never move. Mercator is monotonic on both axes here, so
+// two corners give the same bounds as projecting every point, even for a
+// polygon surrounding the entire screen. Keep both original edge rules.
+const ringBounds=new WeakMap();
+function traceRings(rings,shut,at,W,H,paper){
+  const t=new Trace();
+  for(const r of rings){
+    if(!r.length)continue;
+    let bounds=ringBounds.get(r);
+    if(!bounds){
+      let south=Infinity,west=Infinity,north=-Infinity,east=-Infinity;
+      for(const c of r){
+        south=Math.min(south,c[0]);west=Math.min(west,c[1]);
+        north=Math.max(north,c[0]);east=Math.max(east,c[1]);
+      }
+      ringBounds.set(r,bounds={south,west,north,east});
+    }
+    const [left,top]=at(bounds.north,bounds.west),[right,bottom]=at(bounds.south,bounds.east);
+    if(paper ? right<=-20||bottom<=-20||left>=W+20||top>=H+20
+             : right< -20||bottom< -20||left> W+20||top> H+20)continue;
+    const q=r.map(c=>at(c[0],c[1]));
+    noteLine(t,q);if(shut)t.lineTo(...q[0]);
+  }
+  return t;
+}
+// Only the region data uses fixed, zoom-independent drawing coordinates.
+const regionKeys=new WeakMap();
 // plays the noted strokes back onto a real canvas; also runs inside the worker, so it must stand alone
-function replay(g,job,grain){
-  const made=job.paths.map(lines=>{const p=new Path2D();for(const l of lines){p.moveTo(l[0],l[1]);for(let i=2;i<l.length;i+=2)p.lineTo(l[i],l[i+1])}return p});
+function replay(g,job,grain,cache){
+  // Build once per job for the preview and the full canvas. Retain only
+  // constant regional paths between jobs. The main-thread fallback has raw arrays.
+  const made=job.made??=job.paths.map(entry=>{
+    const key=entry.key;
+    if(key!==undefined&&cache.has(key))return cache.get(key);
+    const p=new Path2D();
+    for(const l of entry.lines||entry){p.moveTo(l[0],l[1]);for(let i=2;i<l.length;i+=2)p.lineTo(l[i],l[i+1])}
+    if(key!==undefined)cache.set(key,p);
+    return p;
+  });
   let paper;
   for(const[name,...a]of job.ops){
     if(name==='='){g[a[0]]=a[1]?.grain?(paper??=g.createPattern(grain,a[1].grain)):a[1];continue}
@@ -3805,22 +3841,29 @@ function inker(canvas,wide){
     canvas.getContext('2d').drawImage(picture,0,0);picture.close?.();drawn=job.at;drawnJob=job;place();canvas.dataset.inked=1;
   };
   const here=job=>{const c=document.createElement('canvas');c.width=job.W*job.dpr;c.height=job.H*job.dpr;replay(c.getContext('2d'),job,grain);show(c,job)};
+  const sent=new Set();
   const send=job=>{
     if(!worker)return here(job);
     busy=job;let skin=null;const v=job.view=wide||drawn&&drawn.z===job.at.z&&fills(drawnJob)?null:viewOf(job);
     if(grain&&!job.sentGrain)skin=grain.getContext('2d').getImageData(0,0,grain.width,grain.height);
-    worker.postMessage({W:job.W,H:job.H,dpr:job.dpr,ops:job.ops,paths:job.paths,skin,view:v&&{x:v.x,y:v.y,W:v.W,H:v.H}});
+    const paths=job.paths.map(lines=>{
+      const key=regionKeys.get(lines);
+      if(key===undefined)return lines;
+      if(sent.has(key))return {key};
+      sent.add(key);return {key,lines};
+    });
+    worker.postMessage({W:job.W,H:job.H,dpr:job.dpr,ops:job.ops,paths,skin,view:v&&{x:v.x,y:v.y,W:v.W,H:v.H}});
   };
   try{
     if(typeof OffscreenCanvas!=='function'||!window.createImageBitmap)throw 0;
-    const code=`${replay};let grain;onmessage=({data:job})=>{
+    const code=`${replay};const cache=new Map();let grain;onmessage=({data:job})=>{
       if(job.skin){grain=new OffscreenCanvas(job.skin.width,job.skin.height);grain.getContext('2d').putImageData(job.skin,0,0)}
       const draw=(x,y,W,H,part)=>{const c=new OffscreenCanvas(W*job.dpr,H*job.dpr),g=c.getContext('2d',{willReadFrequently:true}),set=g.setTransform;
         if(part)g.setTransform=(a,b,c,d,e,f)=>set.call(g,a,b,c,d,e-x*job.dpr,f-y*job.dpr);
-        replay(g,job,grain);const picture=c.transferToImageBitmap();postMessage({picture,part},[picture])};
+        replay(g,job,grain,cache);const picture=c.transferToImageBitmap();postMessage({picture,part},[picture])};
       const v=job.view;if(v)draw(v.x,v.y,v.W,v.H,true);
       draw(0,0,job.W,job.H,false)}`,url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
-    hire=()=>{worker=new Worker(url);
+    hire=()=>{sent.clear();worker=new Worker(url);
     worker.onmessage=({data:{picture,part}})=>{const job=busy;if(part){if(job.view)showView(picture,job.view);return}
       busy=false;if(next){const n=next;next=null;send(n)}
       if(job)show(picture,job)};
@@ -3842,8 +3885,7 @@ function blackBase(){
 // were redrawn on the page at every zoom, which held it still for up to two seconds.
 function styleRoads(){} // drawn afresh with the rest each time
 function* ground(g,z,W,H,at,sides){
-  const trace=(rings,shut)=>{const t=new Trace();for(const r of rings){const q=r.map(c=>at(...c));let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const p of q){a=Math.min(a,p[0]);b=Math.min(b,p[1]);c=Math.max(c,p[0]);d=Math.max(d,p[1])}
-    if(c<-20||d<-20||a>W+20||b>H+20)continue;noteLine(t,q);if(shut)t.lineTo(...q[0])}return t};
+  const trace=(rings,shut)=>traceRings(rings,shut,at,W,H,false);
   const fill=(rings,color,rule)=>{g.fillStyle=color;g.fill(trace(rings,true),rule||'nonzero')};
   g.lineJoin=g.lineCap='round';g.fillStyle=MOD.land;g.fillRect(0,0,W,H);
   if(MOD.dcFill)fill([dcLine()],MOD.dcFill);
@@ -3918,8 +3960,7 @@ function* drawDecor(W,H,dpr,at,sides){
   dx.begin();dx.setTransform(dpr,0,0,dpr,0,0);
   const g=dx,z=map.getZoom(),k=2**(z-13);
   g.lineJoin=g.lineCap='round';g.fillStyle=C.land;g.fillRect(0,0,W,H);
-  const near=q=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const p of q){a=Math.min(a,p[0]);b=Math.min(b,p[1]);c=Math.max(c,p[0]);d=Math.max(d,p[1])}return c>-20&&d>-20&&a<W+20&&b<H+20};
-  const path=(rings,shut)=>{const p=new Trace();for(const r of rings){const q=r.map(c=>at(...c));if(!near(q))continue;noteLine(p,q);if(shut)p.lineTo(...q[0])}return p};
+  const path=(rings,shut)=>traceRings(rings,shut,at,W,H,true);
   const parks=path(GEO.PARKS.flat(),true);yield;const water=path(z>=14?[...GEO.WATER,poolRing()]:GEO.WATER,true),shore=path(z>=14?[...SHORE,[...poolRing(),poolRing()[0]]]:SHORE)
   // blocks first, then every street as an ink line with a paper line laid inside it
   yield;const blocks=path(BLOCKS,true),close=z>=14,sw=close?2.2:Math.max(.7,2.1*k);
@@ -6196,7 +6237,7 @@ window.drawRegionData=data=>{
    if((key==='water'||key.startsWith('park'))&&first)path.lineTo(first.x,first.y); // not closePath: see paperBase
    if(key==='parksBig'){const xs=ring.map(p=>p[0]),ys=ring.map(p=>p[1]);woods.push({ring,a:Math.min(...xs),b:Math.min(...ys),c:Math.max(...xs),d:Math.max(...ys)})}
   }
-  region[key]=path;
+  regionKeys.set(path.lines,key);region[key]=path;
  }
  drawLabels();
 };
