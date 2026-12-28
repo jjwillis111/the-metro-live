@@ -636,7 +636,7 @@ function showBuses(note){
   countLive();
 }
 function setBuses(on){
-  busesOn=on;store.set('buses',on);
+  busesOn=on;store.set('buses',on);readNames();
   if(on!==busCredit){busCredit=on;map.attributionControl[on?'addAttribution':'removeAttribution']('Buses: WMATA')}
   if(on){busNote='';showBuses('Looking');startBuses();pollBuses()}
   else{clearTimeout(busTimer);busList=[];if(busOpen)map.closePopup(busCard);takeBuses();map.getContainer().style.cursor='';showBuses()}

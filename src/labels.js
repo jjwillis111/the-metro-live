@@ -19,10 +19,11 @@ const farSize=(s,z)=>Math.max(T.icon(z),z<12?26:z<13?34:42)*(TOP.has(s[0])?1.1:1
 
 // ── Labels: placed so they never overlap each other, most useful first ──
 map.createPane('labels').style.cssText+='z-index:450;pointer-events:none';
-const lc=map.getPane('labels').appendChild(document.createElement('canvas')),screenLx=lc.getContext('2d');
-// Labels are lettered on a spare canvas, a few at a time between frames, and copied over when all are done:
-// in one go it held the page still for a tenth of a second or more after every zoom.
-const spare=document.createElement('canvas'),lx=spare.getContext('2d');
+// Swap the completed canvas into the pane. Copying its full-resolution
+// backing store on every zoom needlessly stalls the first settled frame.
+let lc=map.getPane('labels').appendChild(document.createElement('canvas'));
+let spare=document.createElement('canvas'),lx=spare.getContext('2d');
+let lastLettering=null;
 let lettering=0,midLetters=false; // the newest drawing's number, and whether it is still going
 function drawLabels(){
   if(zooming())return; // the end of the zoom draws them; done now they would be left behind as it went on
@@ -136,9 +137,12 @@ function fitUnion(){
 // Where the names and icons are, on a coarse grid read once from each new lettering, so a bus can tell it is over one
 const CELL=3,nameCv=document.createElement('canvas'),nameInk=nameCv.getContext('2d',{willReadFrequently:true});
 let nameGrid=null;
-function readNames(o,z,W,H){
-  const w=nameCv.width=Math.ceil(W/CELL),h=nameCv.height=Math.ceil(H/CELL);nameGrid=null;if(z<14)return; // buses only show from 14
-  nameInk.drawImage(spare,0,0,W/CELL,H/CELL);
+function readNames(){
+  nameGrid=null;
+  if(!lastLettering||!busesOn||lastLettering.z<14)return;
+  const {o,z,W,H}=lastLettering;
+  const w=nameCv.width=Math.ceil(W/CELL),h=nameCv.height=Math.ceil(H/CELL);
+  nameInk.drawImage(lc,0,0,W/CELL,H/CELL);
   nameGrid={z,x:o.x,y:o.y,w,h,a:nameInk.getImageData(0,0,w,h).data};
 }
 const nameAt=(x,y)=>{const g=nameGrid,i=Math.floor((x-g.x)/CELL),j=Math.floor((y-g.y)/CELL);return i>=0&&j>=0&&i<g.w&&j<g.h&&g.a[(j*g.w+i)*4+3]>110}; // x, y: layer pixels
@@ -171,7 +175,7 @@ function lookAhead(center,zoom){
   const step=()=>{
     if(mine!==inkAhead||!zooming())return;
     const t=performance.now();let done;
-    asIf(center,zoom,()=>{if(!steps){PATHS.forEach(layPath);mine.view=inkView();steps=mine.steps=inkBase(mine.view)}do done=steps.next().done;while(!done&&performance.now()-t<5)});
+    asIf(center,zoom,()=>{if(!steps){PATHS.forEach(layPath);mine.view=inkView();steps=mine.steps=inkBase(mine.view)}do done=steps.next().done;while(!done&&performance.now()-t<2)});
     if(!done)requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
@@ -342,11 +346,14 @@ function* labelling(){
   }
   yield*nameThem(false);
   fitUnion();unionBox=unionNext;
-  lc.width=spare.width;lc.height=spare.height;lc.style.width=W+'px';lc.style.height=H+'px';
-  L.DomUtil.setPosition(lc,o);screenLx.drawImage(spare,0,0);lc.style.opacity=1;
-  readNames(o,z,W,H);
+  const old=lc,fadeIn=old.style.opacity==='0';
+  lc=spare;spare=old;lx=spare.getContext('2d');
+  lc.style.width=W+'px';lc.style.height=H+'px';
+  L.DomUtil.setPosition(lc,o);lc.style.opacity=1;old.replaceWith(lc);
+  if(fadeIn&&!calm)lc.animate([{opacity:0},{opacity:1}],{duration:300,easing:'ease'});
+  lastLettering={o,z,W,H};readNames();
 }
-map.on('zoomstart',()=>{lettering++;midLetters=false;cancelAnimationFrame(due)}); // what was half lettered belongs to the old zoom
+map.on('zoomstart',()=>{lc.getAnimations?.().forEach(a=>a.cancel());lettering++;midLetters=false;cancelAnimationFrame(due)}); // what was half lettered belongs to the old zoom
 map.on('zoomend',styleRoads);
 // A small nudge of the map is still well inside what's already drawn, so there is nothing to redraw
 const nudged=()=>{const v=drawnView,s=map.getSize(),z=map.getZoom();return!midLetters&&!!v&&v.z===z&&v.w===s.x&&v.h===s.y&&map.project(map.getCenter(),z).distanceTo(v.at)<Math.min(s.x,s.y)*.12&&lc.style.opacity!=='0'};

@@ -47,7 +47,7 @@ function* drawRoads(g,z,at,W,H,look,tunnels){
   const batches=new Map(); // pieces that are drawn alike go in one path
   let count=0;
   for(const r of shown){
-    if((count+=r.lines.length)>1500){count=0;yield} // a wide view is many streets: let the page breathe
+    if((count+=r.lines.length)>400){count=0;yield} // a wide view is many streets: let the page breathe
     const key=[r.kind===GROUND?Math.min(0,r.level):r.level,r.rank,r.one,r.kind].join();
     let b=batches.get(key);if(!b)batches.set(key,b={level:r.kind===GROUND?Math.min(0,r.level):r.level,rank:r.rank,kind:r.kind,wide:roadWide(r.rank,r.one,z,look.slim),t:new Trace()});
     for(const l of r.lines){if(!inView(l.box))continue;
