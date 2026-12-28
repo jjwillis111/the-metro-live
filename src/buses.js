@@ -1,6 +1,6 @@
 // ── Live Metrobuses, off until switched on ────────────────────────
 // Every bus WMATA can see, by way of relay/worker.js. There are hundreds, so farther out than zoom 14 each is only a
-// small chip where it last reported (see farTake), changing into the drawn bus by 14.5. Over a name or a landmark a bus turns see-through; it passes behind Union Station. WMATA hears from each bus
+// small plain bus where it last reported (see farTake), changing into the drawn bus by 14.5. Over a name or a landmark a bus turns see-through; it passes behind Union Station. WMATA hears from each bus
 // every 20 to 30 seconds, long enough to turn a corner, so a bus runs along its route's own line from one report to
 // the next instead of cutting across blocks. That line is laid onto the streets as this map draws them (layLine), so
 // a bus always sits on its street and points along it.
@@ -59,22 +59,31 @@ function farTake(){
       if(Math.hypot(q.x-d.bx,q.y-d.by)*WORLD>25)d.g=Math.atan2(q.y-d.by,q.x-d.bx);
       Object.assign(d,{ax:x,ay:y,bx:q.x,by:q.y,t0:t,takes:Math.max(8000,Math.min(32000,heard-d.heard||20000))});
     }
+    if(d.sx!==d.bx||d.sy!==d.by){d.sx=d.bx;d.sy=d.by;d.g=farWay(d)} // a new spot: turn it to its street
     d.route=route;d.ll=[lat,lng];d.heard=busGot-age*1000;d.gone=false;
   }
   for(const[id,d]of farBuses)if(!seen.has(id))d.gone=true;
 }
+// Which way the large street there runs, facing the way it last moved. Off the large streets, the way it moved.
+function farWay(d){
+  if(!plotted.has(ROADS)){plotted.add(ROADS);plotStreets(ROADS)}
+  let near=null;for(const v of streetsBy(d.bx,d.by).values())if(!near||v[4]<near[4])near=v;
+  return near?near[3]+(Math.cos(near[3]-d.g)<0?Math.PI:0):d.g;
+}
 function farSpot(d,now){const u=Math.min(1,(now-d.t0)/d.takes);return[d.ax+(d.bx-d.ax)*u,d.ay+(d.by-d.ay)*u]}
 const farPics=new Map();
-function farPic(k,dpr){ // a little bus side, k times 10 by 7 pixels
+// Too small for each map's own artwork, so one plain bus in the map's colours: a tall box, a row of windows, two wheels.
+const FAR_ART=[['body','M-19 -11H14Q19 -11 20 -5V6Q20 7 18.500 7H-18.500Q-20 7 -20 6V-9.500Q-20 -11 -19 -11Z'],
+  busPanes(-16.5,3,-7.5,7,7,2),['glass','M12.500 -7.500H16Q17 -7 17.500 -4L18 -.500H12.500Z'],['wheel',disc(-10.5,7.5,4.6)],['wheel',disc(10.5,7.5,4.6)]].map(([c,d])=>[c,new Path2D(d)]);
+function farPic(k,dpr){ // k times 18 pixels long
   const key=k+' '+dpr;let c=farPics.get(key);if(c)return c;
-  const n=k*dpr*2;c=document.createElement('canvas');c.width=Math.ceil(14*n);c.height=Math.ceil(11*n);
-  const g=c.getContext('2d');g.scale(n,n);g.translate(7,5.5);
-  g.beginPath();g.roundRect(-5,-3.3,10,6.6,2);g.fillStyle=BUS_COLOR.body;g.fill();g.lineWidth=1.3;g.strokeStyle=BUS_COLOR.line;g.stroke();
-  g.fillStyle=BUS_COLOR.glass;g.fillRect(-3.2,-1.6,6.6,1.9);
+  const n=k*dpr*18/40*1.5;c=document.createElement('canvas');c.width=Math.ceil(46*n);c.height=Math.ceil(30*n);
+  const g=c.getContext('2d');g.scale(n,n);g.translate(23,15);g.lineJoin='round';g.strokeStyle=BUS_COLOR.line;
+  for(const[f,p]of FAR_ART){g.lineWidth=f==='glass'?1:f==='wheel'?3.2:4;g.stroke(p);g.fillStyle=f==='wheel'?BUS_COLOR.line:BUS_COLOR[f];g.fill(p)}
   farPics.set(key,c);return c;
 }
 function drawFarBuses(s,o,W,H,dpr,a){
-  const z=map.getZoom(),k=z>=13?1:z>=12?.85:z>=11?.7:.55,pic=farPic(k,dpr),pw=14*k,ph=11*k,now=performance.now();
+  const z=map.getZoom(),k=z>=13?1:z>=12?.9:z>=11?.75:.65,pic=farPic(k,dpr),pw=20.7*k,ph=13.5*k,now=performance.now();
   for(const d of farBuses.values()){
     const b=buses.get(d.id);if(!d.show||folded&&d.route!==busOpen?.route||busOpen?.id===d.id&&busOpen.set)continue;
     const alpha=soft(d.show)*(1-a*(b?.set?soft(b.show):0));if(alpha<.02)continue;
