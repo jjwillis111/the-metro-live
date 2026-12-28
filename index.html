@@ -3120,17 +3120,11 @@ let origin=null,tdpr=1,carL=15,carW=10,mpp=15,trainView=null;
 // Both fleets use the same car scale and spacing; Metro retains two cars.
 const railLong=z=>z<=10?12:z<=11?15:z<=12?19:z<=13?23:z<14?26:z<15?31:z<16?37:44;
 const railCount=z=>z<12?2:3;
-// Per-art calibration of the actual opaque car bounds against Amtrak's
-// corresponding engine and coach. Entries are [scaleX, scaleY, inkWidth,
-// inkHeight] in screen pixels, excluding steam, lighting and labels.
-// The original Metro drawing is retained; only its size is calibrated.
-const METRO_FIT={
-  modern:{12:[[0.848,0.556,13,6.7],[0.848,0.472,13,5.7]],15:[[0.889,0.581,16,8.3],[0.889,0.512,16,7.3]],19:[[0.939,0.62,20.7,10.3],[0.939,0.56,20.7,9.3]],23:[[0.962,0.672,25,13],[0.962,0.586,25,11.3]],26:[[0.955,0.677,28,14.7],[0.955,0.6,28,13]],31:[[0.99,0.703,33.7,17.3],[0.99,0.622,33.7,15.3]],37:[[1,0.721,40,20.7],[1,0.64,40,18.3]],44:[[1.007,0.716,47.7,24.3],[1.007,0.637,47.7,21.7]]},
-  pictorial:{12:[[1,0.525,13.3,7],[0.975,0.7,13,7]],15:[[0.98,0.563,16.3,9],[0.98,0.722,16,8.7]],19:[[1.016,0.607,21,11.3],[1,0.786,20.7,11]],23:[[1.027,0.621,25.7,13.7],[1,0.8,25,13.3]],26:[[1.012,0.622,28.7,15.3],[1,0.804,28,15]],31:[[1.04,0.647,34.7,18.3],[1,0.815,33.7,17.7]],37:[[1.017,0.68,40.7,22],[1,0.865,40,21.3]],44:[[1.028,0.661,48.7,26],[1,0.844,47.7,25.3]]},
-  survey:{12:[[0.85,0.65,11.3,8.7],[1.025,0.7,13.7,7]],15:[[0.86,0.667,14.3,10.7],[1.02,0.722,16.7,8.7]],19:[[0.871,0.714,18,13.3],[1.032,0.786,21.3,11]],23:[[0.88,0.742,22,16.3],[1.04,0.8,26,13.3]],26:[[0.871,0.743,24.7,18.3],[1.048,0.821,29.3,15.3]],31:[[0.89,0.776,29.7,22],[1.04,0.831,35,18]],37:[[0.892,0.804,35.7,26],[1.042,0.865,41.7,21.3]],44:[[0.887,0.797,42,31.3],[1.042,0.856,49.7,25.7]]},
-  fifties:{12:[[0.848,0.563,13,6],[0.881,0.594,12.3,6.3]],15:[[0.842,0.605,16,7.7],[0.885,0.632,15.3,8]],19:[[0.886,0.644,20.7,9.7],[0.922,0.667,19.7,10]],23:[[0.904,0.654,25,11.3],[0.934,0.692,23.7,12]],26:[[0.913,0.672,28,13],[0.964,0.707,27,13.7]],31:[[0.927,0.676,33.7,15.3],[0.96,0.706,32,16]],37:[[0.938,0.727,40,18.7],[0.975,0.753,38.3,19.3]],44:[[0.947,0.71,47.7,22],[0.986,0.742,45.3,23]]}
-}[LOOK];
-let metroFit=METRO_FIT[15],metroBodyW=10;
+// A Metro car is drawn directly at its own length and height, never drawn at
+// one shape and then squeezed: squeezing made the wheels oval and the noses warped.
+// [height to draw it at, height it comes out], both as a share of its length.
+const [METRO_TALL,METRO_INK]={modern:[.49,.56],pictorial:[.54,.58],survey:[.57,.68],fifties:[.52,.51]}[LOOK];
+let metroBodyW=8;
 
 function railCars(length,count,step,reach,d,way,point){
   const half=(count-1)/2*step,mid=Math.max(half,Math.min(length-half,d));
@@ -3208,10 +3202,7 @@ function trainStage(){
   const po=map.getPixelOrigin();
   trainShift={x:po.x,y:po.y};
   stageDue=false;
-  // Keep the original Metro art coordinates, then fit its actual silhouette
-  // in both axes to the corresponding Amtrak engine/coach.
-  const [oldL,oldW]=z<=10?[6,5]:z<=11?[8,6.5]:z<=12?[11,8.5]:z<=13?[14,10.5]:z<14?[16,12]:z<15?[22,16]:z<16?[27,19]:[32,23];
-  carL=railLong(z);carW=carL*oldW/oldL;metroFit=METRO_FIT[carL];metroBodyW=Math.max(metroFit[0][3],metroFit[1][3]);
+  carL=railLong(z);carW=carL*METRO_TALL;metroBodyW=carL*METRO_INK;
   mpp=156543*Math.cos(38.9*Math.PI/180)/2**z;tcv.style.opacity=1;drawTrains();
 }
 function spot(p,d){
@@ -3333,7 +3324,7 @@ function drawTrains(){
       tx.restore();
     }
     const roll=rollOf(t,cars[0].g);
-    const each=f=>{for(const c of cars){const [sx,sy]=metroFit[c.nose?0:1];tx.save();tx.translate(c.x,c.y);tx.rotate(c.g);tx.scale(sx,roll*sy);f(c);tx.restore()}};
+    const each=f=>{for(const c of cars){tx.save();tx.translate(c.x,c.y);tx.rotate(c.g);tx.scale(1,roll);f(c);tx.restore()}};
     if(T.car){T.car(each,l,w,color,ring,beat,z,t);if(mask){mask.finish();tx=out}continue}
     if(z>=14)each(c=>{if(!c.nose)return;const r=w*2.3,h=tx.createLinearGradient(l/2,0,l/2+r,0);h.addColorStop(0,'rgba(255,240,180,.6)');h.addColorStop(1,'rgba(255,240,180,0)');tx.fillStyle=h;tx.beginPath();tx.moveTo(l/2-1,w*.05);tx.lineTo(l/2+r,-w*.55);tx.lineTo(l/2+r,w*.75);tx.lineTo(l/2-1,w*.3);tx.fill()});
     each(c=>{carShape(l,w,c.nose,c.tail);tx.lineJoin='round';alertRing(ring,beat,t);if(!ring||t.glow<1){tx.strokeStyle='#000';tx.lineWidth=3;tx.stroke()}});
@@ -6362,8 +6353,8 @@ function metroAt(x,y,slack){
   for(const t of trains.values()){
     if(!trainShown(t)||t.show<.3||t.clear<.5||!t.drawnCars||!t.marker)continue;
     let best=Infinity;
-    for(const [i,[wx,wy,g]] of t.drawnCars.entries()){
-      const [, ,bw,bh]=metroFit[i?1:0],dx=p.x-wx*s,dy=p.y-wy*s,u=dx*Math.cos(g)+dy*Math.sin(g),v=dy*Math.cos(g)-dx*Math.sin(g);
+    for(const [wx,wy,g] of t.drawnCars){
+      const bw=l,bh=metroBodyW,dx=p.x-wx*s,dy=p.y-wy*s,u=dx*Math.cos(g)+dy*Math.sin(g),v=dy*Math.cos(g)-dx*Math.sin(g);
       best=Math.min(best,Math.hypot(Math.max(0,Math.abs(u)-bw/2),Math.max(0,Math.abs(v)-bh/2)));
     }
     if(best<=slack)hits.push([best,t]);
