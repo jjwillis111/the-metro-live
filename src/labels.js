@@ -129,8 +129,8 @@ let unionHit=null;
 function fitUnion(box){
   if(!box?.pinned){unionHit?.remove();unionHit=null;return}
   const w=Math.max(26,Math.round(box.w)),h=Math.max(24,Math.round(box.w*.84));
-  const icon=L.divIcon({className:'union-hit',iconSize:[w,h],iconAnchor:[w/2,h/2]});
-  if(!unionHit)unionHit=L.marker(box.ll,{icon,title:'Union Station',alt:'Union Station',zIndexOffset:-150})
+  const icon=L.divIcon({className:'union-hit',iconSize:[w,h],iconAnchor:[w/2,Math.max(h/2,h-box.w*.43)]});
+  if(!unionHit)unionHit=L.marker(box.ll,{icon,title:'Union Station',alt:'Union Station',zIndexOffset:1200})
     .on('click',()=>openUnion()).addTo(map);
   else unionHit.setLatLng(box.ll).setIcon(icon);
 }
