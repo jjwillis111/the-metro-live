@@ -114,8 +114,8 @@ let metroTags=[]; // [left, top, width, train], in the map's own layer pixels, f
 // The trains' sheet is redrawn sixty times a second, so it reaches only a little past the screen's edges: every extra
 // strip of it is paid for in every frame. A drag that comes near its edge moves it along.
 const TRAIN_ROOM=.08,trainRoom=()=>map.getSize().multiplyBy(TRAIN_ROOM).round();
-// Project only endpoints actually used by a train. A pan translates the
-// canvas but leaves the rounded world pixels for each track unchanged.
+// Sample the same projected centerline that paints the rails. A pan translates
+// the canvas while the track coordinates stay in world pixels.
 let trainShift=null,stageDue=false;
 function trainStage(){
   const s=map.getSize();if(!s.x||zooming())return;const{x:px,y:py}=trainRoom(),z=map.getZoom(),W=s.x+2*px,H=s.y+2*py;
@@ -126,10 +126,16 @@ function trainStage(){
   const po=map.getPixelOrigin();
   trainShift={x:po.x,y:po.y};
   stageDue=false;
-  carL=railLong(z);carW=carL*.48;
+  // Keep the original Metro silhouette and proportions, only scale the car
+  // length to match Amtrak. Metro always has its original two cars.
+  const [oldL,oldW]=z<=10?[6,5]:z<=11?[8,6.5]:z<=12?[11,8.5]:z<=13?[14,10.5]:z<14?[16,12]:z<15?[22,16]:z<16?[27,19]:[32,23];
+  carL=railLong(z);carW=carL*oldW/oldL;
   mpp=156543*Math.cos(38.9*Math.PI/180)/2**z;tcv.style.opacity=1;drawTrains();
 }
 function spot(p,d){
+  // A speculative background render can prepare a different zoom. Do not
+  // use its projected track to position a train in the actual current view.
+  if(p.screenZoom!==map.getZoom())setOut(p,map.getZoom());
   d=Math.max(0,Math.min(p.len,d));let lo=0,hi=p.dist.length-1;while(hi-lo>1){const m=lo+hi>>1;p.dist[m]<=d?lo=m:hi=m}
   const f=(d-p.dist[lo])/(p.dist[hi]-p.dist[lo]||1);
   // The same unrounded projected coordinates used to paint the colored rail line.
@@ -207,53 +213,23 @@ function rollOf(t,g){
   t.roll=t.roll&&t.show===1?ease(t.roll,t.up,s/.2):t.up;
   return Math.abs(t.roll)<.12?.12*t.up:t.roll;
 }
-// Keep trains centred on the rail. Only overlap between nearly parallel consists
-// calls for a small visual separation, which disappears as soon as they clear.
-function overlapSide(t,cars,others,l,w){
-  const head=cars[0],tail=cars.at(-1),x=(head.x+tail.x)/2,y=(head.y+tail.y)/2,g=head.g;
-  const ux=Math.cos(g),uy=Math.sin(g),length=cars.length*(l+1.2);
-  let strength=0,sign=1;
-  for(const o of others){
-    if(!o.show||!o.cars?.length)continue;
-    const a=o.cars[0],b=o.cars.at(-1),dx=(a.x+b.x)/2-x,dy=(a.y+b.y)/2-y;
-    if(Math.abs(Math.cos(g-a.g))<.8)continue; // crossing tracks do not change lanes
-    const along=Math.abs(dx*ux+dy*uy),across=dy*ux-dx*uy;
-    const near=soft(Math.max(0,Math.min(1,(length-along)/(l*.55))))*
-      soft(Math.max(0,Math.min(1,(w*.85-Math.abs(across))/(w*.55))))*soft(o.show);
-    if(near>strength){strength=near;sign=Math.abs(across)>1.5?(across>0?-1:1):1}
-  }
-  // Lock the side while passing so small feed changes cannot swing the train across the rail.
-  if(strength<.05)t.passSide=0;else if(!t.passSide)t.passSide=sign;
-  return (t.passSide||sign)*w*.62*strength;
-}
 function drawTrains(){
-  if(!origin)return;
+  if(!origin||zooming())return;
+  const po=map.getPixelOrigin();trainShift={x:po.x,y:po.y};
   const W=tcv.width/tdpr,H=tcv.height/tdpr,l=carL,w=carW,step=(l+1.2)*mpp,z=map.getZoom(),beat=calm?.5:(Math.sin(performance.now()/190)+1)/2;
   tx.setTransform(tdpr,0,0,tdpr,0,0);tx.clearRect(0,0,W,H);
   drawBoats();
   const box=unionOn(origin),inside=[];
   const list=[...ghosts,...trains.values()].filter(t=>t.show>0).sort((a,b)=>(alerts[a.id]?1:0)-(alerts[b.id]?1:0));
-  const tags=[],n=railCount(z),scl=2**z,ox=trainShift.x+origin.x,oy=trainShift.y+origin.y;
-  const nearby=[],onscreen=[],margin=n*l+50;
+  const tags=[],n=2,scl=2**z,ox=trainShift.x+origin.x,oy=trainShift.y+origin.y,margin=n*l+50;
   for(const t of list){
     const [x,y]=spot(t.path,t.shown);
     if(x<-margin||y<-margin||x>W+margin||y>H+margin){t.drawnCars=null;continue}
-    t.cars=railCars(t.path.len,n,step,l*.42*mpp,t.shown,t.dir?1:-1,d=>spot(t.path,d));
-    onscreen.push(t);
-  }
-  // The conventional rail fleet retains its own track. Metro makes only a small,
-  // render-only correction if another visible train actually overlaps it.
-  if(railOn)for(const r of riders.values()){
-    if(!r.set||!r.show||r.clear<.5||r.carsZoom!==z||!r.cars?.length)continue;
-    nearby.push({show:r.show,cars:r.cars.map(([x,y,g])=>({x:x*scl-ox,y:y*scl-oy,g}))});
-  }
-  const peers=onscreen.map(t=>({train:t,show:t.show,cars:t.cars}));
-  for(const t of onscreen){
-    let seen=soft(t.show);const cars=t.cars.map(c=>({...c}));
-    const others=peers.filter(o=>o.train!==t&&o.train.dir!==t.dir&&o.train.line===t.line);
-    const side=overlapSide(t,cars,[...others,...nearby],l,w);
-    for(const c of cars){c.x-=Math.sin(c.g)*side;c.y+=Math.cos(c.g)*side}
+    // No lateral displacement, even while passing another train. The cars
+    // stay exactly on their own colored rail and the chooser handles overlaps.
+    const cars=railCars(t.path.len,n,step,l*.42*mpp,t.shown,t.dir?1:-1,d=>spot(t.path,d));
     t.drawnCars=cars.map(c=>[(c.x+ox)/scl,(c.y+oy)/scl,c.g]);
+    let seen=soft(t.show);
     const color=LINES[t.line].shade[t.dir],pale=inkOn(color)!=='#fff',ring={'alert-red':'255,60,60','alert-yellow':'255,215,0'}[t.glow>0?t.lit:''];
     const door=t.line==='RD'&&(t.path.union??=t.path.stops.find(q=>q.st.name==='Union Station')??null);
     const away=door?Math.abs(t.shown-door.d):Infinity,clear=door?unionShow(t,away,box):(t.clear=1),hid=clear<.5;
