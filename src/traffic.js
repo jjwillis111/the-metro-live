@@ -135,9 +135,9 @@ if(TOMTOM){
   map.on('zoom viewreset resize',draw);
   map.on('move',()=>{ // draw again before a drag brings the canvas's edge into view
     if(!on||!laidAt||zooming())return;const room=lineRoom(),at=map.containerPointToLayerPoint([-room.x,-room.y]).subtract(laidAt);
-    if(Math.abs(at.x)>room.x*.9||Math.abs(at.y)>room.y*.9)draw();
+    if(Math.abs(at.x)>room.x*.78||Math.abs(at.y)>room.y*.78)draw();
   });
-  map.on('moveend',()=>{draw();gatherSoon()});map.on('resize',gatherSoon);
+  map.on('moveend',gatherSoon);map.on('resize',gatherSoon);
   const btn=layerTile('Traffic',()=>setTraffic(!on));
   function say(bad){if(bad===trouble)return;trouble=bad;show()}
   function show(){

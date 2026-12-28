@@ -73,19 +73,33 @@ let metroTags=[]; // [left, top, width, train], in the map's own layer pixels, f
 // The trains' sheet is redrawn sixty times a second, so it reaches only a little past the screen's edges: every extra
 // strip of it is paid for in every frame. A drag that comes near its edge moves it along.
 const TRAIN_ROOM=.08,trainRoom=()=>map.getSize().multiplyBy(TRAIN_ROOM).round();
+// Project only endpoints actually used by a train. A pan translates the
+// canvas but leaves the rounded world pixels for each track unchanged.
+let trainShift=null,stageDue=false;
 function trainStage(){
   const s=map.getSize();if(!s.x||zooming())return;const{x:px,y:py}=trainRoom(),z=map.getZoom(),W=s.x+2*px,H=s.y+2*py;
   tdpr=Math.min(devicePixelRatio||1,2);const w=Math.floor(W*tdpr),h=Math.floor(H*tdpr); // a canvas given the same size again is still thrown away and made anew
   if(tcv.width!==w||tcv.height!==h){tcv.width=w;tcv.height=h;tcv.style.width=W+'px';tcv.style.height=H+'px'}
   origin=map.containerPointToLayerPoint([-px,-py]);L.DomUtil.setPosition(tcv,origin);
   trainView={corner:map.layerPointToLatLng(origin),z};
-  PATHS.forEach(p=>p.lp=p.xy.map(c=>{const q=map.latLngToLayerPoint(c);return[q.x-origin.x,q.y-origin.y]}));
+  const po=map.getPixelOrigin();
+  trainShift={x:po.x,y:po.y};
+  for(const p of PATHS){
+    if(p.stageXY!==p.xy||p.stageZoom!==z){
+      p.stageXY=p.xy;p.stageZoom=z;p.lp=[];
+    }
+  }
+  stageDue=false;
   [carL,carW]=z<=10?[6,5]:z<=11?[8,6.5]:z<=12?[11,8.5]:z<=13?[14,10.5]:z<14?[16,12]:z<15?[22,16]:z<16?[27,19]:[32,23];if(T.carScale){carL*=T.carScale;carW*=T.carScale}
   mpp=156543*Math.cos(38.9*Math.PI/180)/2**z;tcv.style.opacity=1;drawTrains();
 }
 function spot(p,d){
   d=Math.max(0,Math.min(p.len,d));let lo=0,hi=p.dist.length-1;while(hi-lo>1){const m=lo+hi>>1;p.dist[m]<=d?lo=m:hi=m}
-  const f=(d-p.dist[lo])/(p.dist[hi]-p.dist[lo]||1),a=p.lp[lo],b=p.lp[hi];return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f];
+  const f=(d-p.dist[lo])/(p.dist[hi]-p.dist[lo]||1);
+  const a=p.lp[lo]??=map.project(p.stageXY[lo],p.stageZoom).round();
+  const b=p.lp[hi]??=map.project(p.stageXY[hi],p.stageZoom).round();
+  const x=a.x-trainShift.x-origin.x,y=a.y-trainShift.y-origin.y;
+  return [x+(b.x-trainShift.x-origin.x-x)*f,y+(b.y-trainShift.y-origin.y-y)*f];
 }
 function carShape(l,w,nose,tail){ // side view, driving toward +x
   const x=l/2,t=-w/2,b=w*.36,r=w*.2;tx.beginPath();
@@ -247,9 +261,12 @@ map.getContainer().addEventListener('click',e=>{
 map.on('move',()=>{
   if(!origin||zooming())return;
   const room=trainRoom(),at=map.containerPointToLayerPoint([-room.x,-room.y]).subtract(origin);
-  if(Math.abs(at.x)>room.x*.8||Math.abs(at.y)>room.y*.8)trainStage();
+  // Let the next normal train paint recenter the layer. A fast swipe
+  // approaching the edge still paints immediately to prevent clipping.
+  stageDue=Math.abs(at.x)>room.x*.62||Math.abs(at.y)>room.y*.62;
+  if(Math.abs(at.x)>room.x*.95||Math.abs(at.y)>room.y*.95)trainStage();
 });
-map.on('zoomstart',()=>{metroTags=[];tcv.style.opacity=0;bcv.style.opacity=0;lc.style.opacity=0});
+map.on('zoomstart',()=>{stageDue=false;metroTags=[];tcv.style.opacity=0;bcv.style.opacity=0;lc.style.opacity=0});
 map.on('zoom',()=>{
   if(!trainView||tcv.style.opacity!=='0')return;
   const p=map.latLngToLayerPoint(trainView.corner),scale=map.getZoomScale(map.getZoom(),trainView.z);

@@ -292,6 +292,10 @@ PATHS.forEach(p=>{p.from=PATHS.find(q=>q.line===p.line)===p?0:p.stops.find(s=>s.
 const lcv=map.getPane('casing').appendChild(document.createElement('canvas')),lineInk=lcv.getContext('2d');
 const lineShow=Object.fromEntries(Object.keys(LINES).map(l=>[l,visible[l]?1:0])); // how far each line has faded in
 let linesAt=null; // where the canvas lies among the map's layers
+// A drag includes the momentum after the pointer is released.
+let panning=false;
+map.on('dragstart',()=>{panning=true});
+map.on('moveend zoomstart',()=>{panning=false});
 const lineRoom=()=>map.getSize().multiplyBy(.2).round(); // drawn this far past every edge, for dragging
 function drawLines(){
   const size=map.getSize();if(!size.x)return;
@@ -326,7 +330,7 @@ function fadeLines(){ // a line switched on or off comes and goes softly
 map.on('zoom viewreset resize',drawLines);
 map.on('move moveend',e=>{ // dragging carries the canvas along; draw again before its edge comes into view
   if(!linesAt||zooming())return;
-  const room=lineRoom(),at=map.containerPointToLayerPoint([-room.x,-room.y]).subtract(linesAt),far=e.type==='move'?.9:.3;
+  const room=lineRoom(),at=map.containerPointToLayerPoint([-room.x,-room.y]).subtract(linesAt),far=e.type==='move'?.72:.65;
   if(Math.abs(at.x)>room.x*far||Math.abs(at.y)>room.y*far)drawLines();
 });
 function layAll(){const z=map.getZoom();$('map').classList.toggle('far',z<11);document.body.classList.toggle('near',z>=14);PATHS.forEach(layPath);moveTrains(true)}
@@ -599,7 +603,7 @@ function moveTrains(force){ // each train runs on at its own pace from the last 
   }
   // Keep simulation and ride tracking live while the train and boat canvases
   // are hidden. trainStage restores them and paints the latest positions.
-  if(tcv.style.opacity!=='0')drawTrains();
+  if(tcv.style.opacity!=='0'){if(stageDue)trainStage();else drawTrains()}
   followRide();
 }
 

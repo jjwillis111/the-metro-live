@@ -318,11 +318,77 @@ function besidePopup(popup,el){
   }
   o.offset=o.home;el.classList.remove('side');return false;
 }
+// Clip each visible trail segment against the proposed card, including
+// crossings where both endpoints are outside it.
+function flightOverlap(parts,L,T,R,B){
+  let sum=0;
+  for(const line of parts)for(let i=1;i<line.length;i++){
+    const a=line[i-1],b=line[i];
+    if(Math.max(a.x,b.x)<L||Math.min(a.x,b.x)>R||Math.max(a.y,b.y)<T||Math.min(a.y,b.y)>B)continue;
+    const dx=b.x-a.x,dy=b.y-a.y;
+    const x0=dx?(L-a.x)/dx:0,x1=dx?(R-a.x)/dx:1,y0=dy?(T-a.y)/dy:0,y1=dy?(B-a.y)/dy:1;
+    const t0=Math.max(0,Math.min(x0,x1),Math.min(y0,y1)),t1=Math.min(1,Math.max(x0,x1),Math.max(y0,y1));
+    if(t1>t0)sum+=(t1-t0)*Math.hypot(dx,dy);
+  }
+  return sum;
+}
+function flightSide(x,y,r,w,h,W,H,avoid,parts,shift,previous){
+  const X=x-w/2,Y=y-h/2,R=x+r,L=x-r-w,U=y-r-h,D=y+r;
+  const options=[[R,Y],[L,Y],[X,U],[X,D],[R,U],[L,U],[R,D],[L,D],
+    [R,y-h+12],[L,y-h+12],[R,y-12],[L,y-12]];
+  // Just outside a title block or the trip card can be much closer than
+  // the opposite corner when the plane is near the edge of the map.
+  for(const q of avoid)options.push([q.right+10,Y],[q.left-w-10,Y],[X,q.top-h-10],[X,q.bottom+10],
+    [q.right+10,U],[q.right+10,D],[q.left-w-10,U],[q.left-w-10,D]);
+  let best=null;
+  options.forEach(([a,b],side)=>{
+    const left=Math.max(8,Math.min(W-w-8,a)),top=Math.max(8,Math.min(H-h-8,b)),right=left+w,bottom=top+h;
+    const distance=Math.hypot(Math.max(left-x,0,x-right),Math.max(top-y,0,y-bottom));
+    let cost=distance+(previous===side?-10:0)+(side<2?0:side<4?4:9);
+    if(distance<r-2)cost+=50000;
+    let logo=false;
+    for(const q of avoid)if(left<q.right+6&&right>q.left-6&&top<q.bottom+6&&bottom>q.top-6){
+      cost+=q.logo?360:20000;if(q.logo)logo=true;
+    }
+    if(best&&cost>=best.cost)return;
+    const trail=flightOverlap(parts,left-shift.x-6,top-shift.y-6,right-shift.x+6,bottom-shift.y+6);
+    if(trail)cost+=500+trail*3;
+    if(!best||cost<best.cost)best={left,top,cost,side,logo};
+  });
+  return best;
+}
+function positionFlight(popup,force=false){
+  const el=popup.getElement(),icon=popup._source?._icon;
+  if(!el||!icon||!popup.isOpen())return;
+  const m=map.getContainer();
+  if(el.parentNode!==m)m.append(el);
+  const pos=L.DomUtil.getPosition(icon),shift=map.layerPointToContainerPoint([0,0]);
+  if(!pos)return;
+  const x=pos.x+shift.x,y=pos.y+shift.y,now=performance.now();
+  const state=el.flightState??={};
+  // Follow the marker every frame without forcing a layout on every tick.
+  if(force||!state.next||now>=state.next||Math.abs(x-state.x)+Math.abs(y-state.y)>14){
+    const box=m.getBoundingClientRect(),card=el.firstChild.getBoundingClientRect(),avoid=[];
+    for(const node of document.querySelectorAll('.title-block,#leave:not([hidden]),#panel:not(.hidden),.finder:not([hidden]),.leaflet-bottom .leaflet-control,.alert-chip:not([hidden]),.ride-bar:not([hidden])')){
+      const b=node.getBoundingClientRect();if(!b.width||!b.height)continue;
+      avoid.push({left:b.left-box.left,right:b.right-box.left,top:b.top-box.top,bottom:b.bottom-box.top,logo:node.classList.contains('title-block')});
+    }
+    const r=Math.max(icon.offsetWidth,icon.offsetHeight)/2+12;
+    const best=flightSide(x,y,r,card.width,card.height,box.width,box.height,avoid,flown?.[0]?._parts||[],shift,state.side);
+    Object.assign(state,{x,y,dx:best.left-x,dy:best.top-y,side:best.side,next:now+140,W:box.width-card.width-8,H:box.height-card.height-8});
+    document.body.classList.toggle('flight-crowded',best.logo);
+  }
+  const left=Math.round(Math.max(8,Math.min(state.W,x+state.dx))),top=Math.round(Math.max(8,Math.min(state.H,y+state.dy)));
+  if(left!==state.left||top!==state.top){
+    el.style.setProperty('--flight-at','translate3d('+left+'px,'+top+'px,0)');
+    state.left=left;state.top=top;
+  }
+}
+map.on('move',()=>{if(shown?._source?.options.pane==='planes')positionFlight(shown)});
 function dockPopup(popup){
   const el=popup.getElement();if(!el||!popup.isOpen()||el.classList.contains('folded'))return;
   if(popup._source?.options.pane==='planes'){
-    const m=map.getContainer();el.classList.remove('side','wide');el.classList.add('docked');
-    if(el.parentNode!==m)m.append(el);
+    positionFlight(popup,true);
     return;
   }
   if(!el.classList.contains('docked')&&!(popup.options.sheet&&innerWidth<600)&&besidePopup(popup,el))return; // a long card on a phone goes straight to the bottom
@@ -343,7 +409,9 @@ function follow(){
 // Only when it has to change sides or make way for a panel does it slide there.
 let rel=null,slide=[0,0];
 function rideCard(dt){
-  const src=shown?._source,pane=src?.options.pane;if(pane!=='planes'&&pane!=='ships')return;
+  const src=shown?._source,pane=src?.options.pane;
+  if(pane==='planes'){positionFlight(shown);return}
+  if(pane!=='ships')return;
   const el=shown.getElement();if(!el||el.classList.contains('docked')||zooming()||map.dragging.moving())return;
   shown._latlng=src.getLatLng();el.style.translate='';replace();
   if(el.classList.contains('docked')||!src._icon)return;
@@ -353,7 +421,7 @@ function rideCard(dt){
   if(slide[0]||slide[1])el.style.translate=`${slide[0]}px ${slide[1]}px`;
 }
 map.on('popupopen',e=>{rel=null;slide=[0,0];shown=e.popup;shown.getElement()?.classList.remove('docked');shown._source?.on('move',follow);dockPopup(shown);requestAnimationFrame(replace)});
-map.on('popupclose',e=>{e.popup._source?.off('move',follow);shown=null;document.body.classList.remove('sheet-open')});
+map.on('popupclose',e=>{e.popup._source?.off('move',follow);shown=null;document.body.classList.remove('sheet-open','flight-crowded')});
 map.on('moveend resize',replace);
 
 // The edges of the sheet darken or fade away as the view nears the furthest it can go.

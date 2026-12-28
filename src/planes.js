@@ -273,7 +273,7 @@ map.getContainer().addEventListener('click',e=>{
   if(!btn||!flownOf)return;
   e.stopPropagation();
   flownOf.details=btn.getAttribute('aria-expanded')!=='true';
-  const popup=flownOf.marker.getPopup();popup.update();
+  const popup=flownOf.marker.getPopup();popup.update();positionFlight(popup,true);
   popup.getElement()?.querySelector('.flight-toggle')?.focus({preventScroll:true});
 },true);
 function planeIcon(p){

@@ -329,10 +329,13 @@ function runRail(now){
 const startRail=()=>{if(!railTick)railTick=requestAnimationFrame(runRail)};
 map.on('zoom viewreset resize',()=>{if(railOn){drawTrack();drawRail()}});
 map.on('move',()=>{ // draw again before a drag brings a sheet's edge into view
-  if(!railOn||!railAt||zooming())return;const room=lineRoom(),at=map.containerPointToLayerPoint([-room.x,-room.y]);
-  if(Math.abs(at.x-railAt.x)>room.x*.9||Math.abs(at.y-railAt.y)>room.y*.9){drawTrack();drawRail()}
+  if(!railOn||zooming())return;
+  const room=lineRoom(),at=map.containerPointToLayerPoint([-room.x,-room.y]);
+  // The railway and the moving trains have independent canvas origins.
+  if(trackAt&&(Math.abs(at.x-trackAt.x)>room.x*.84||Math.abs(at.y-trackAt.y)>room.y*.84))drawTrack();
+  if(railAt&&(Math.abs(at.x-railAt.x)>room.x*.94||Math.abs(at.y-railAt.y)>room.y*.94))drawRail();
 });
-map.on('moveend',()=>{if(!railOn)return;drawTrack();drawRail();countRail()});
+map.on('moveend',()=>{if(!railOn)return;countRail()});
 
 // ── A train's card ──
 const eastern12=t=>new Date(t).toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'});
@@ -463,7 +466,7 @@ map.getContainer().addEventListener('click',e=>{
   const station=stations.find(s=>{const p=map.latLngToContainerPoint(s.marker.getLatLng());return Math.hypot(p.x-x,p.y-y)<(fine(e)?9:15)});
   if(list.length===1&&!station)openRider(list[0]);else choose(list,station,map.containerPointToLatLng([x,y]));
 },true);
-map.on('mousemove',e=>{if(!document.body.classList.contains('way-open')&&railOn&&ridersAt(e.containerPoint.x,e.containerPoint.y,5).length)map.getContainer().style.cursor='pointer'});
+map.on('mousemove',e=>{if(!panning&&!zooming()&&!e.originalEvent?.buttons&&!document.body.classList.contains('way-open')&&railOn&&ridersAt(e.containerPoint.x,e.containerPoint.y,5).length)map.getContainer().style.cursor='pointer'});
 
 // ── The feeds and the switch ──
 async function pollRail(){

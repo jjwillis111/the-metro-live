@@ -1307,13 +1307,17 @@ body.finding .leave{opacity:0;visibility:hidden;}
 
 /* Full bus route is a temporary view. Leave layer switches and incoming data alone. */
 body.way-open .leaflet-map-pane>.leaflet-pane:not(.leaflet-tile-pane,.leaflet-river-pane,.leaflet-decor-pane,.leaflet-busway-pane,.leaflet-buspicked-pane,.leaflet-popup-pane){display:none!important}
-.leaflet-popup.docked.flight-card{right:auto;left:12px!important;margin:0!important;width:min(320px,calc(100% - 24px))!important;bottom:calc(var(--foot) + 26px)!important}
+.leaflet-popup.flight-card{left:0!important;top:0!important;bottom:auto!important;margin:0!important;width:min(276px,calc(100% - 24px))!important;transform:var(--flight-at,translate3d(0,0,0))!important;z-index:1050}
+.flight-card .leaflet-popup-tip-container{display:none}
+.flight-card .leaflet-popup-content{width:auto!important;min-width:0!important}
+.flight-card .leaflet-popup-close-button{width:36px!important;height:36px!important;line-height:34px!important}
+body.flight-crowded .title-block{visibility:hidden!important}
 .flight-card .leaflet-popup-content-wrapper{overflow:auto;max-height:min(48dvh,420px);overscroll-behavior:contain}
 .flight-card .popup-title{margin:0 32px 0 0}
 .flight-toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;background:none;color:inherit;border:0;padding:0;width:100%;min-height:28px;cursor:pointer;font:inherit;text-align:left;overflow-wrap:anywhere}
 .flight-toggle span{font:600 12px system-ui;text-decoration:underline}
 .flight-card .leaflet-popup-content:has(.flight-toggle[aria-expanded=false])>:not(.popup-title){display:none}
-@media(max-width:600px){.leaflet-popup.docked.flight-card{bottom:calc(var(--foot) + 26px)!important;width:min(300px,calc(100% - 76px))!important}}
+@media(max-width:600px){.leaflet-popup.flight-card{width:min(248px,calc(100% - 24px))!important}}
 
 .union-card .small-btn{display:block;width:100%;margin:6px 0;text-align:left}
 .union-card .popup-note{margin-top:8px}
@@ -1905,6 +1909,10 @@ PATHS.forEach(p=>{p.from=PATHS.find(q=>q.line===p.line)===p?0:p.stops.find(s=>s.
 const lcv=map.getPane('casing').appendChild(document.createElement('canvas')),lineInk=lcv.getContext('2d');
 const lineShow=Object.fromEntries(Object.keys(LINES).map(l=>[l,visible[l]?1:0])); // how far each line has faded in
 let linesAt=null; // where the canvas lies among the map's layers
+// A drag includes the momentum after the pointer is released.
+let panning=false;
+map.on('dragstart',()=>{panning=true});
+map.on('moveend zoomstart',()=>{panning=false});
 const lineRoom=()=>map.getSize().multiplyBy(.2).round(); // drawn this far past every edge, for dragging
 function drawLines(){
   const size=map.getSize();if(!size.x)return;
@@ -1939,7 +1947,7 @@ function fadeLines(){ // a line switched on or off comes and goes softly
 map.on('zoom viewreset resize',drawLines);
 map.on('move moveend',e=>{ // dragging carries the canvas along; draw again before its edge comes into view
   if(!linesAt||zooming())return;
-  const room=lineRoom(),at=map.containerPointToLayerPoint([-room.x,-room.y]).subtract(linesAt),far=e.type==='move'?.9:.3;
+  const room=lineRoom(),at=map.containerPointToLayerPoint([-room.x,-room.y]).subtract(linesAt),far=e.type==='move'?.72:.65;
   if(Math.abs(at.x)>room.x*far||Math.abs(at.y)>room.y*far)drawLines();
 });
 function layAll(){const z=map.getZoom();$('map').classList.toggle('far',z<11);document.body.classList.toggle('near',z>=14);PATHS.forEach(layPath);moveTrains(true)}
@@ -2212,7 +2220,7 @@ function moveTrains(force){ // each train runs on at its own pace from the last 
   }
   // Keep simulation and ride tracking live while the train and boat canvases
   // are hidden. trainStage restores them and paints the latest positions.
-  if(tcv.style.opacity!=='0')drawTrains();
+  if(tcv.style.opacity!=='0'){if(stageDue)trainStage();else drawTrains()}
   followRide();
 }
 
@@ -3135,19 +3143,33 @@ let metroTags=[]; // [left, top, width, train], in the map's own layer pixels, f
 // The trains' sheet is redrawn sixty times a second, so it reaches only a little past the screen's edges: every extra
 // strip of it is paid for in every frame. A drag that comes near its edge moves it along.
 const TRAIN_ROOM=.08,trainRoom=()=>map.getSize().multiplyBy(TRAIN_ROOM).round();
+// Project only endpoints actually used by a train. A pan translates the
+// canvas but leaves the rounded world pixels for each track unchanged.
+let trainShift=null,stageDue=false;
 function trainStage(){
   const s=map.getSize();if(!s.x||zooming())return;const{x:px,y:py}=trainRoom(),z=map.getZoom(),W=s.x+2*px,H=s.y+2*py;
   tdpr=Math.min(devicePixelRatio||1,2);const w=Math.floor(W*tdpr),h=Math.floor(H*tdpr); // a canvas given the same size again is still thrown away and made anew
   if(tcv.width!==w||tcv.height!==h){tcv.width=w;tcv.height=h;tcv.style.width=W+'px';tcv.style.height=H+'px'}
   origin=map.containerPointToLayerPoint([-px,-py]);L.DomUtil.setPosition(tcv,origin);
   trainView={corner:map.layerPointToLatLng(origin),z};
-  PATHS.forEach(p=>p.lp=p.xy.map(c=>{const q=map.latLngToLayerPoint(c);return[q.x-origin.x,q.y-origin.y]}));
+  const po=map.getPixelOrigin();
+  trainShift={x:po.x,y:po.y};
+  for(const p of PATHS){
+    if(p.stageXY!==p.xy||p.stageZoom!==z){
+      p.stageXY=p.xy;p.stageZoom=z;p.lp=[];
+    }
+  }
+  stageDue=false;
   [carL,carW]=z<=10?[6,5]:z<=11?[8,6.5]:z<=12?[11,8.5]:z<=13?[14,10.5]:z<14?[16,12]:z<15?[22,16]:z<16?[27,19]:[32,23];if(T.carScale){carL*=T.carScale;carW*=T.carScale}
   mpp=156543*Math.cos(38.9*Math.PI/180)/2**z;tcv.style.opacity=1;drawTrains();
 }
 function spot(p,d){
   d=Math.max(0,Math.min(p.len,d));let lo=0,hi=p.dist.length-1;while(hi-lo>1){const m=lo+hi>>1;p.dist[m]<=d?lo=m:hi=m}
-  const f=(d-p.dist[lo])/(p.dist[hi]-p.dist[lo]||1),a=p.lp[lo],b=p.lp[hi];return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f];
+  const f=(d-p.dist[lo])/(p.dist[hi]-p.dist[lo]||1);
+  const a=p.lp[lo]??=map.project(p.stageXY[lo],p.stageZoom).round();
+  const b=p.lp[hi]??=map.project(p.stageXY[hi],p.stageZoom).round();
+  const x=a.x-trainShift.x-origin.x,y=a.y-trainShift.y-origin.y;
+  return [x+(b.x-trainShift.x-origin.x-x)*f,y+(b.y-trainShift.y-origin.y-y)*f];
 }
 function carShape(l,w,nose,tail){ // side view, driving toward +x
   const x=l/2,t=-w/2,b=w*.36,r=w*.2;tx.beginPath();
@@ -3309,9 +3331,12 @@ map.getContainer().addEventListener('click',e=>{
 map.on('move',()=>{
   if(!origin||zooming())return;
   const room=trainRoom(),at=map.containerPointToLayerPoint([-room.x,-room.y]).subtract(origin);
-  if(Math.abs(at.x)>room.x*.8||Math.abs(at.y)>room.y*.8)trainStage();
+  // Let the next normal train paint recenter the layer. A fast swipe
+  // approaching the edge still paints immediately to prevent clipping.
+  stageDue=Math.abs(at.x)>room.x*.62||Math.abs(at.y)>room.y*.62;
+  if(Math.abs(at.x)>room.x*.95||Math.abs(at.y)>room.y*.95)trainStage();
 });
-map.on('zoomstart',()=>{metroTags=[];tcv.style.opacity=0;bcv.style.opacity=0;lc.style.opacity=0});
+map.on('zoomstart',()=>{stageDue=false;metroTags=[];tcv.style.opacity=0;bcv.style.opacity=0;lc.style.opacity=0});
 map.on('zoom',()=>{
   if(!trainView||tcv.style.opacity!=='0')return;
   const p=map.latLngToLayerPoint(trainView.corner),scale=map.getZoomScale(map.getZoom(),trainView.z);
@@ -4101,6 +4126,7 @@ let spare=document.createElement('canvas'),lx=spare.getContext('2d');
 let lastLettering=null;
 let lettering=0,midLetters=false; // the newest drawing's number, and whether it is still going
 function drawLabels(){
+  if(panning){drawnView=null;return}
   if(zooming())return; // the end of the zoom draws them; done now they would be left behind as it went on
   const mine=++lettering,steps=labelling();
   const step=()=>{
@@ -4114,7 +4140,7 @@ function drawLabels(){
 // the background from two zooms further out, noted in the same small steps once all else is done
 let farKey='';
 function drawFar(mine){
-  if(mine!==lettering||zooming()||!edgesReady)return;
+  if(mine!==lettering||panning||zooming()||!edgesReady)return;
   if(baseInk.busy()){setTimeout(drawFar,300,mine);return} // the two would only slow each other
   const size=map.getSize(),center=map.getCenter(),z=Math.max(map.getMinZoom(),map.getZoom()-2),key=[z,size,labelsOn.streets,JSON.stringify(visible)].join();
   if(!size.x||z>=map.getZoom())return;
@@ -4481,6 +4507,12 @@ map.on('zoomend',styleRoads);
 const nudged=()=>{const v=drawnView,s=map.getSize(),z=map.getZoom();return!midLetters&&!!v&&v.z===z&&v.w===s.x&&v.h===s.y&&map.project(map.getCenter(),z).distanceTo(v.at)<Math.min(s.x,s.y)*.12&&lc.style.opacity!=='0'};
 // Each in a frame of its own: the lines are re-laid, then the labels begun, then the trains put back.
 let due=0;
+map.on('dragstart',()=>{
+  // Invalidate stale lettering and the speculative zoomed-out map. The
+  // visible canvas travels with Leaflet until the new view settles.
+  if(midLetters)drawnView=null;
+  lettering++;midLetters=false;
+});
 map.on('moveend resize',e=>{if(!edgesReady||e.type==='moveend'&&nudged())return;cancelAnimationFrame(due);
   due=requestAnimationFrame(()=>due=requestAnimationFrame(()=>{drawLabels();dc.style.opacity=1;due=requestAnimationFrame(trainStage)}))});
 // the canvas can't ask for a web font until its style sheet is in, so fetch them once the page has loaded, then redraw
@@ -4848,7 +4880,7 @@ map.getContainer().addEventListener('click',e=>{
   if(!btn||!flownOf)return;
   e.stopPropagation();
   flownOf.details=btn.getAttribute('aria-expanded')!=='true';
-  const popup=flownOf.marker.getPopup();popup.update();
+  const popup=flownOf.marker.getPopup();popup.update();positionFlight(popup,true);
   popup.getElement()?.querySelector('.flight-toggle')?.focus({preventScroll:true});
 },true);
 function planeIcon(p){
@@ -5524,7 +5556,7 @@ function runBuses(now){
   if(!quick&&busZoom()<1)for(const d of farBuses.values())if(d.gone||d.show<1){quick=true;break}
   if(!quick)for(const b of buses.values())if(b.set&&(b.show<1||Math.abs(turnOf(b))>.02||Math.abs(b.ox)+Math.abs(b.oy)>1e-5||Math.abs((b.veil||0)-(b.veiled||0))>.02)){quick=true;break}
   if(dt<(quick?15:calm?1000:!busZoom()?200:Math.max(28,Math.min(110,WORLD/2**z/9*300))))return;
-  layLines(4);stepBuses(Math.min(dt,250)/1000);drawBuses();
+  layLines(panning?1:4);stepBuses(Math.min(dt,250)/1000);drawBuses();
   if(busOpen){if(buses.get(busOpen.id)!==busOpen)map.closePopup(busCard);else{const p=map.unproject([busOpen.x,busOpen.y],0),q=map.latLngToLayerPoint(p).round()+'';if(q!==busCardAt){busCardAt=q;busCard.setLatLng(p);replace()}}}
 }
 const turnOf=b=>b.want===undefined?0:((b.want-b.g)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI;
@@ -5793,7 +5825,7 @@ async function openFar(d){ // a tapped chip: its route is fetched first, then it
   b.show=1;busCard.setLatLng(map.unproject([b.x,b.y],0)).setContent(busHtml(b)).openOn(map);busOpen=b;openWay(b);drawBuses();
 }
 map.on('click',e=>{farAsked=null;const b=!busPicking&&busUnder(e);if(!b)return;if(busZoom()<.5)return openFar(b);busOpen=b;busCard.setLatLng(map.unproject([b.x,b.y],0)).setContent(busHtml(b)).openOn(map);busOpen=b;openWay(b)});
-map.on('mousemove',e=>{if(busesOn)map.getContainer().style.cursor=busUnder(e)?'pointer':''});
+map.on('mousemove',e=>{if(busesOn&&!panning&&!zooming()&&!e.originalEvent?.buttons)map.getContainer().style.cursor=busUnder(e)?'pointer':''});
 
 // ── The feed and the switch ──
 async function pollBuses(){
@@ -6172,10 +6204,13 @@ function runRail(now){
 const startRail=()=>{if(!railTick)railTick=requestAnimationFrame(runRail)};
 map.on('zoom viewreset resize',()=>{if(railOn){drawTrack();drawRail()}});
 map.on('move',()=>{ // draw again before a drag brings a sheet's edge into view
-  if(!railOn||!railAt||zooming())return;const room=lineRoom(),at=map.containerPointToLayerPoint([-room.x,-room.y]);
-  if(Math.abs(at.x-railAt.x)>room.x*.9||Math.abs(at.y-railAt.y)>room.y*.9){drawTrack();drawRail()}
+  if(!railOn||zooming())return;
+  const room=lineRoom(),at=map.containerPointToLayerPoint([-room.x,-room.y]);
+  // The railway and the moving trains have independent canvas origins.
+  if(trackAt&&(Math.abs(at.x-trackAt.x)>room.x*.84||Math.abs(at.y-trackAt.y)>room.y*.84))drawTrack();
+  if(railAt&&(Math.abs(at.x-railAt.x)>room.x*.94||Math.abs(at.y-railAt.y)>room.y*.94))drawRail();
 });
-map.on('moveend',()=>{if(!railOn)return;drawTrack();drawRail();countRail()});
+map.on('moveend',()=>{if(!railOn)return;countRail()});
 
 // ── A train's card ──
 const eastern12=t=>new Date(t).toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'});
@@ -6306,7 +6341,7 @@ map.getContainer().addEventListener('click',e=>{
   const station=stations.find(s=>{const p=map.latLngToContainerPoint(s.marker.getLatLng());return Math.hypot(p.x-x,p.y-y)<(fine(e)?9:15)});
   if(list.length===1&&!station)openRider(list[0]);else choose(list,station,map.containerPointToLatLng([x,y]));
 },true);
-map.on('mousemove',e=>{if(!document.body.classList.contains('way-open')&&railOn&&ridersAt(e.containerPoint.x,e.containerPoint.y,5).length)map.getContainer().style.cursor='pointer'});
+map.on('mousemove',e=>{if(!panning&&!zooming()&&!e.originalEvent?.buttons&&!document.body.classList.contains('way-open')&&railOn&&ridersAt(e.containerPoint.x,e.containerPoint.y,5).length)map.getContainer().style.cursor='pointer'});
 
 // ── The feeds and the switch ──
 async function pollRail(){
@@ -6666,11 +6701,77 @@ function besidePopup(popup,el){
   }
   o.offset=o.home;el.classList.remove('side');return false;
 }
+// Clip each visible trail segment against the proposed card, including
+// crossings where both endpoints are outside it.
+function flightOverlap(parts,L,T,R,B){
+  let sum=0;
+  for(const line of parts)for(let i=1;i<line.length;i++){
+    const a=line[i-1],b=line[i];
+    if(Math.max(a.x,b.x)<L||Math.min(a.x,b.x)>R||Math.max(a.y,b.y)<T||Math.min(a.y,b.y)>B)continue;
+    const dx=b.x-a.x,dy=b.y-a.y;
+    const x0=dx?(L-a.x)/dx:0,x1=dx?(R-a.x)/dx:1,y0=dy?(T-a.y)/dy:0,y1=dy?(B-a.y)/dy:1;
+    const t0=Math.max(0,Math.min(x0,x1),Math.min(y0,y1)),t1=Math.min(1,Math.max(x0,x1),Math.max(y0,y1));
+    if(t1>t0)sum+=(t1-t0)*Math.hypot(dx,dy);
+  }
+  return sum;
+}
+function flightSide(x,y,r,w,h,W,H,avoid,parts,shift,previous){
+  const X=x-w/2,Y=y-h/2,R=x+r,L=x-r-w,U=y-r-h,D=y+r;
+  const options=[[R,Y],[L,Y],[X,U],[X,D],[R,U],[L,U],[R,D],[L,D],
+    [R,y-h+12],[L,y-h+12],[R,y-12],[L,y-12]];
+  // Just outside a title block or the trip card can be much closer than
+  // the opposite corner when the plane is near the edge of the map.
+  for(const q of avoid)options.push([q.right+10,Y],[q.left-w-10,Y],[X,q.top-h-10],[X,q.bottom+10],
+    [q.right+10,U],[q.right+10,D],[q.left-w-10,U],[q.left-w-10,D]);
+  let best=null;
+  options.forEach(([a,b],side)=>{
+    const left=Math.max(8,Math.min(W-w-8,a)),top=Math.max(8,Math.min(H-h-8,b)),right=left+w,bottom=top+h;
+    const distance=Math.hypot(Math.max(left-x,0,x-right),Math.max(top-y,0,y-bottom));
+    let cost=distance+(previous===side?-10:0)+(side<2?0:side<4?4:9);
+    if(distance<r-2)cost+=50000;
+    let logo=false;
+    for(const q of avoid)if(left<q.right+6&&right>q.left-6&&top<q.bottom+6&&bottom>q.top-6){
+      cost+=q.logo?360:20000;if(q.logo)logo=true;
+    }
+    if(best&&cost>=best.cost)return;
+    const trail=flightOverlap(parts,left-shift.x-6,top-shift.y-6,right-shift.x+6,bottom-shift.y+6);
+    if(trail)cost+=500+trail*3;
+    if(!best||cost<best.cost)best={left,top,cost,side,logo};
+  });
+  return best;
+}
+function positionFlight(popup,force=false){
+  const el=popup.getElement(),icon=popup._source?._icon;
+  if(!el||!icon||!popup.isOpen())return;
+  const m=map.getContainer();
+  if(el.parentNode!==m)m.append(el);
+  const pos=L.DomUtil.getPosition(icon),shift=map.layerPointToContainerPoint([0,0]);
+  if(!pos)return;
+  const x=pos.x+shift.x,y=pos.y+shift.y,now=performance.now();
+  const state=el.flightState??={};
+  // Follow the marker every frame without forcing a layout on every tick.
+  if(force||!state.next||now>=state.next||Math.abs(x-state.x)+Math.abs(y-state.y)>14){
+    const box=m.getBoundingClientRect(),card=el.firstChild.getBoundingClientRect(),avoid=[];
+    for(const node of document.querySelectorAll('.title-block,#leave:not([hidden]),#panel:not(.hidden),.finder:not([hidden]),.leaflet-bottom .leaflet-control,.alert-chip:not([hidden]),.ride-bar:not([hidden])')){
+      const b=node.getBoundingClientRect();if(!b.width||!b.height)continue;
+      avoid.push({left:b.left-box.left,right:b.right-box.left,top:b.top-box.top,bottom:b.bottom-box.top,logo:node.classList.contains('title-block')});
+    }
+    const r=Math.max(icon.offsetWidth,icon.offsetHeight)/2+12;
+    const best=flightSide(x,y,r,card.width,card.height,box.width,box.height,avoid,flown?.[0]?._parts||[],shift,state.side);
+    Object.assign(state,{x,y,dx:best.left-x,dy:best.top-y,side:best.side,next:now+140,W:box.width-card.width-8,H:box.height-card.height-8});
+    document.body.classList.toggle('flight-crowded',best.logo);
+  }
+  const left=Math.round(Math.max(8,Math.min(state.W,x+state.dx))),top=Math.round(Math.max(8,Math.min(state.H,y+state.dy)));
+  if(left!==state.left||top!==state.top){
+    el.style.setProperty('--flight-at','translate3d('+left+'px,'+top+'px,0)');
+    state.left=left;state.top=top;
+  }
+}
+map.on('move',()=>{if(shown?._source?.options.pane==='planes')positionFlight(shown)});
 function dockPopup(popup){
   const el=popup.getElement();if(!el||!popup.isOpen()||el.classList.contains('folded'))return;
   if(popup._source?.options.pane==='planes'){
-    const m=map.getContainer();el.classList.remove('side','wide');el.classList.add('docked');
-    if(el.parentNode!==m)m.append(el);
+    positionFlight(popup,true);
     return;
   }
   if(!el.classList.contains('docked')&&!(popup.options.sheet&&innerWidth<600)&&besidePopup(popup,el))return; // a long card on a phone goes straight to the bottom
@@ -6691,7 +6792,9 @@ function follow(){
 // Only when it has to change sides or make way for a panel does it slide there.
 let rel=null,slide=[0,0];
 function rideCard(dt){
-  const src=shown?._source,pane=src?.options.pane;if(pane!=='planes'&&pane!=='ships')return;
+  const src=shown?._source,pane=src?.options.pane;
+  if(pane==='planes'){positionFlight(shown);return}
+  if(pane!=='ships')return;
   const el=shown.getElement();if(!el||el.classList.contains('docked')||zooming()||map.dragging.moving())return;
   shown._latlng=src.getLatLng();el.style.translate='';replace();
   if(el.classList.contains('docked')||!src._icon)return;
@@ -6701,7 +6804,7 @@ function rideCard(dt){
   if(slide[0]||slide[1])el.style.translate=`${slide[0]}px ${slide[1]}px`;
 }
 map.on('popupopen',e=>{rel=null;slide=[0,0];shown=e.popup;shown.getElement()?.classList.remove('docked');shown._source?.on('move',follow);dockPopup(shown);requestAnimationFrame(replace)});
-map.on('popupclose',e=>{e.popup._source?.off('move',follow);shown=null;document.body.classList.remove('sheet-open')});
+map.on('popupclose',e=>{e.popup._source?.off('move',follow);shown=null;document.body.classList.remove('sheet-open','flight-crowded')});
 map.on('moveend resize',replace);
 
 // The edges of the sheet darken or fade away as the view nears the furthest it can go.
@@ -7106,9 +7209,9 @@ if(TOMTOM){
   map.on('zoom viewreset resize',draw);
   map.on('move',()=>{ // draw again before a drag brings the canvas's edge into view
     if(!on||!laidAt||zooming())return;const room=lineRoom(),at=map.containerPointToLayerPoint([-room.x,-room.y]).subtract(laidAt);
-    if(Math.abs(at.x)>room.x*.9||Math.abs(at.y)>room.y*.9)draw();
+    if(Math.abs(at.x)>room.x*.78||Math.abs(at.y)>room.y*.78)draw();
   });
-  map.on('moveend',()=>{draw();gatherSoon()});map.on('resize',gatherSoon);
+  map.on('moveend',gatherSoon);map.on('resize',gatherSoon);
   const btn=layerTile('Traffic',()=>setTraffic(!on));
   function say(bad){if(bad===trouble)return;trouble=bad;show()}
   function show(){

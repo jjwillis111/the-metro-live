@@ -341,7 +341,7 @@ function runBuses(now){
   if(!quick&&busZoom()<1)for(const d of farBuses.values())if(d.gone||d.show<1){quick=true;break}
   if(!quick)for(const b of buses.values())if(b.set&&(b.show<1||Math.abs(turnOf(b))>.02||Math.abs(b.ox)+Math.abs(b.oy)>1e-5||Math.abs((b.veil||0)-(b.veiled||0))>.02)){quick=true;break}
   if(dt<(quick?15:calm?1000:!busZoom()?200:Math.max(28,Math.min(110,WORLD/2**z/9*300))))return;
-  layLines(4);stepBuses(Math.min(dt,250)/1000);drawBuses();
+  layLines(panning?1:4);stepBuses(Math.min(dt,250)/1000);drawBuses();
   if(busOpen){if(buses.get(busOpen.id)!==busOpen)map.closePopup(busCard);else{const p=map.unproject([busOpen.x,busOpen.y],0),q=map.latLngToLayerPoint(p).round()+'';if(q!==busCardAt){busCardAt=q;busCard.setLatLng(p);replace()}}}
 }
 const turnOf=b=>b.want===undefined?0:((b.want-b.g)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI;
@@ -610,7 +610,7 @@ async function openFar(d){ // a tapped chip: its route is fetched first, then it
   b.show=1;busCard.setLatLng(map.unproject([b.x,b.y],0)).setContent(busHtml(b)).openOn(map);busOpen=b;openWay(b);drawBuses();
 }
 map.on('click',e=>{farAsked=null;const b=!busPicking&&busUnder(e);if(!b)return;if(busZoom()<.5)return openFar(b);busOpen=b;busCard.setLatLng(map.unproject([b.x,b.y],0)).setContent(busHtml(b)).openOn(map);busOpen=b;openWay(b)});
-map.on('mousemove',e=>{if(busesOn)map.getContainer().style.cursor=busUnder(e)?'pointer':''});
+map.on('mousemove',e=>{if(busesOn&&!panning&&!zooming()&&!e.originalEvent?.buttons)map.getContainer().style.cursor=busUnder(e)?'pointer':''});
 
 // ── The feed and the switch ──
 async function pollBuses(){

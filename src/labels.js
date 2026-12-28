@@ -26,6 +26,7 @@ let spare=document.createElement('canvas'),lx=spare.getContext('2d');
 let lastLettering=null;
 let lettering=0,midLetters=false; // the newest drawing's number, and whether it is still going
 function drawLabels(){
+  if(panning){drawnView=null;return}
   if(zooming())return; // the end of the zoom draws them; done now they would be left behind as it went on
   const mine=++lettering,steps=labelling();
   const step=()=>{
@@ -39,7 +40,7 @@ function drawLabels(){
 // the background from two zooms further out, noted in the same small steps once all else is done
 let farKey='';
 function drawFar(mine){
-  if(mine!==lettering||zooming()||!edgesReady)return;
+  if(mine!==lettering||panning||zooming()||!edgesReady)return;
   if(baseInk.busy()){setTimeout(drawFar,300,mine);return} // the two would only slow each other
   const size=map.getSize(),center=map.getCenter(),z=Math.max(map.getMinZoom(),map.getZoom()-2),key=[z,size,labelsOn.streets,JSON.stringify(visible)].join();
   if(!size.x||z>=map.getZoom())return;
@@ -406,6 +407,12 @@ map.on('zoomend',styleRoads);
 const nudged=()=>{const v=drawnView,s=map.getSize(),z=map.getZoom();return!midLetters&&!!v&&v.z===z&&v.w===s.x&&v.h===s.y&&map.project(map.getCenter(),z).distanceTo(v.at)<Math.min(s.x,s.y)*.12&&lc.style.opacity!=='0'};
 // Each in a frame of its own: the lines are re-laid, then the labels begun, then the trains put back.
 let due=0;
+map.on('dragstart',()=>{
+  // Invalidate stale lettering and the speculative zoomed-out map. The
+  // visible canvas travels with Leaflet until the new view settles.
+  if(midLetters)drawnView=null;
+  lettering++;midLetters=false;
+});
 map.on('moveend resize',e=>{if(!edgesReady||e.type==='moveend'&&nudged())return;cancelAnimationFrame(due);
   due=requestAnimationFrame(()=>due=requestAnimationFrame(()=>{drawLabels();dc.style.opacity=1;due=requestAnimationFrame(trainStage)}))});
 // the canvas can't ask for a web font until its style sheet is in, so fetch them once the page has loaded, then redraw
