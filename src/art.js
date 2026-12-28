@@ -53,15 +53,16 @@ let origin=null,tdpr=1,carL=15,carW=10,mpp=15;
 // NoMa is never hidden.
 let unionBox=null; // where labels.js last drew the building: {ll: its middle, w: its width, z}
 const UNION_SHAPE=[[-.5,.5,.06,.43],[-.245,.245,-.145,.43],[-.19,.27,-.36,-.145]]; // the arcades, the tall front, the flags: BIG.station in landmarks.js
-const unionOn=o=>{if(!unionBox||unionBox.z!==map.getZoom())return null;const p=map.latLngToLayerPoint(unionBox.ll);return{x:p.x-o.x,y:p.y-o.y,w:unionBox.w}};
+const unionOn=o=>{if(!unionBox||unionBox.z!==map.getZoom())return null;const p=map.latLngToLayerPoint(unionBox.ll);return{x:p.x-o.x,y:p.y-o.y,w:unionBox.w,caption:unionBox.caption||0}};
 function unionShow(v,away){ // how much of a train to draw, 0 to 1; away: metres of track between it and the station
   const now=performance.now(),dt=Math.min(.1,(now-(v.clearAt||now))/1000);v.clearAt=now;
-  const want=map.getZoom()>=13&&labelsOn.sights?soft(Math.max(0,Math.min(1,(away-60)/120))):1;
+  const z=map.getZoom(),range=Math.min(180,72*121800/2**z);
+  const want=z>=13&&labelsOn.sights&&unionBox?.z===z?soft(Math.max(0,Math.min(1,(away/range-1/3)*1.5))):1;
   return v.clear=v.clear===undefined||!dt?want:ease(v.clear,want,dt/.25);
 }
 const unionCovers=(box,x,y,r)=>UNION_SHAPE.some(([a,b,t,u])=>x+r>box.x+a*box.w&&x-r<box.x+b*box.w&&y+r>box.y+t*box.w&&y-r<box.y+u*box.w);
-// The tags stand under the building's foot: Metro's to the right of the middle doors, the other railroads' to the left
-const unionFoot=box=>box.y+box.w*.43+11;
+// Keep train identifiers below the name, on their respective sides.
+const unionFoot=box=>box.y+box.w*.44+box.caption+12;
 function unionTag(g,x,y,word,fill,ink,a){
   g.font=`700 11px Arial,Helvetica,sans-serif`;g.textAlign='center';g.textBaseline='middle';
   const bw=Math.max(22,g.measureText(word).width+10);g.globalAlpha=a;
@@ -227,9 +228,9 @@ function drawTrains(){
     if(shown.some(q=>Math.abs(q[0]-x)<24&&Math.abs(q[1]-y)<h+1))continue;shown.push([x,y]);
     tx.beginPath();tx.roundRect(x-11,y-h/2,22,h,h/2);tx.fillStyle=LINES[l].line;tx.fill();tx.strokeStyle='rgba(10,6,4,.75)';tx.lineWidth=1.2;tx.stroke();tx.fillStyle=inkOn(LINES[l].line);tx.fillText(l,x,y+mid(tx,l))}
   metroTags=[];
-  if(box){let x=box.x+12;const y=unionFoot(box);
+  if(box){let x=box.x-6;const y=unionFoot(box);
     for(const[t,a]of inside.sort((p,q)=>p[0].dir-q[0].dir||(p[0].id>q[0].id?1:-1))){
-      const fill=LINES.RD.shade[t.dir],bw=unionTag(tx,x,y,'RD',fill,inkOn(fill),a);if(a>.5)metroTags.push([x+origin.x,y-8+origin.y,bw,t]);x+=bw+5;
+      const fill=LINES.RD.shade[t.dir],bw=unionTag(tx,x-32,y,'RD',fill,inkOn(fill),a);if(a>.5)metroTags.push([x-32+origin.x,y-8+origin.y,bw,t]);x-=32;
     }
   }
   tx.globalAlpha=1;

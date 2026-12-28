@@ -1314,6 +1314,10 @@ body.way-open .leaflet-map-pane>.leaflet-pane:not(.leaflet-tile-pane,.leaflet-ri
 .flight-toggle span{font:600 12px system-ui;text-decoration:underline}
 .flight-card .leaflet-popup-content:has(.flight-toggle[aria-expanded=false])>:not(.popup-title){display:none}
 @media(max-width:600px){.leaflet-popup.docked.flight-card{bottom:calc(var(--foot) + 26px)!important;width:min(300px,calc(100% - 76px))!important}}
+
+.union-card .small-btn{display:block;width:100%;margin:6px 0;text-align:left}
+.union-card .popup-note{margin-top:8px}
+.union-hit:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -3060,15 +3064,16 @@ let origin=null,tdpr=1,carL=15,carW=10,mpp=15;
 // NoMa is never hidden.
 let unionBox=null; // where labels.js last drew the building: {ll: its middle, w: its width, z}
 const UNION_SHAPE=[[-.5,.5,.06,.43],[-.245,.245,-.145,.43],[-.19,.27,-.36,-.145]]; // the arcades, the tall front, the flags: BIG.station in landmarks.js
-const unionOn=o=>{if(!unionBox||unionBox.z!==map.getZoom())return null;const p=map.latLngToLayerPoint(unionBox.ll);return{x:p.x-o.x,y:p.y-o.y,w:unionBox.w}};
+const unionOn=o=>{if(!unionBox||unionBox.z!==map.getZoom())return null;const p=map.latLngToLayerPoint(unionBox.ll);return{x:p.x-o.x,y:p.y-o.y,w:unionBox.w,caption:unionBox.caption||0}};
 function unionShow(v,away){ // how much of a train to draw, 0 to 1; away: metres of track between it and the station
   const now=performance.now(),dt=Math.min(.1,(now-(v.clearAt||now))/1000);v.clearAt=now;
-  const want=map.getZoom()>=13&&labelsOn.sights?soft(Math.max(0,Math.min(1,(away-60)/120))):1;
+  const z=map.getZoom(),range=Math.min(180,72*121800/2**z);
+  const want=z>=13&&labelsOn.sights&&unionBox?.z===z?soft(Math.max(0,Math.min(1,(away/range-1/3)*1.5))):1;
   return v.clear=v.clear===undefined||!dt?want:ease(v.clear,want,dt/.25);
 }
 const unionCovers=(box,x,y,r)=>UNION_SHAPE.some(([a,b,t,u])=>x+r>box.x+a*box.w&&x-r<box.x+b*box.w&&y+r>box.y+t*box.w&&y-r<box.y+u*box.w);
-// The tags stand under the building's foot: Metro's to the right of the middle doors, the other railroads' to the left
-const unionFoot=box=>box.y+box.w*.43+11;
+// Keep train identifiers below the name, on their respective sides.
+const unionFoot=box=>box.y+box.w*.44+box.caption+12;
 function unionTag(g,x,y,word,fill,ink,a){
   g.font=`700 11px Arial,Helvetica,sans-serif`;g.textAlign='center';g.textBaseline='middle';
   const bw=Math.max(22,g.measureText(word).width+10);g.globalAlpha=a;
@@ -3234,9 +3239,9 @@ function drawTrains(){
     if(shown.some(q=>Math.abs(q[0]-x)<24&&Math.abs(q[1]-y)<h+1))continue;shown.push([x,y]);
     tx.beginPath();tx.roundRect(x-11,y-h/2,22,h,h/2);tx.fillStyle=LINES[l].line;tx.fill();tx.strokeStyle='rgba(10,6,4,.75)';tx.lineWidth=1.2;tx.stroke();tx.fillStyle=inkOn(LINES[l].line);tx.fillText(l,x,y+mid(tx,l))}
   metroTags=[];
-  if(box){let x=box.x+12;const y=unionFoot(box);
+  if(box){let x=box.x-6;const y=unionFoot(box);
     for(const[t,a]of inside.sort((p,q)=>p[0].dir-q[0].dir||(p[0].id>q[0].id?1:-1))){
-      const fill=LINES.RD.shade[t.dir],bw=unionTag(tx,x,y,'RD',fill,inkOn(fill),a);if(a>.5)metroTags.push([x+origin.x,y-8+origin.y,bw,t]);x+=bw+5;
+      const fill=LINES.RD.shade[t.dir],bw=unionTag(tx,x-32,y,'RD',fill,inkOn(fill),a);if(a>.5)metroTags.push([x-32+origin.x,y-8+origin.y,bw,t]);x-=32;
     }
   }
   tx.globalAlpha=1;
@@ -4133,16 +4138,16 @@ function* riverNames({g,z,at,W,H,view,test,mark}){
     g.lineWidth=2.5;g.strokeStyle=T.water.bed;const dy=mid(g,'Tidal Basin');g.strokeText('Tidal Basin',x-w/2,y+dy);g.fillStyle=T.water.color;g.fillText('Tidal Basin',x-w/2,y+dy);mark(x-w/2-3,y-9,x+w/2+3,y+9,2);
   }
 }
-// Where the Union Station building stands beside its stop, the dot shows at every zoom like any other stop on the line.
-// Tapping anywhere on the building gives the times too.
-const UNION_GAP=12; // from the building's right edge to the dot, in pixels
-let unionSize=0,unionShown=0;
-function fitUnion(){
-  if(unionSize===unionShown)return;unionShown=unionSize;
-  const s=stations.find(s=>s.name==='Union Station'),w=Math.round(unionSize)||20,h=Math.round(unionSize*.82)||20;
-  s.marker.setIcon(L.divIcon({className:'',iconSize:[w,h],iconAnchor:unionSize?[w+UNION_GAP,h]:[w/2,h/2],
-    html:`<div class="stop-hit${unionSize?' under-landmark':''}" style="width:${w}px;height:${h}px"><div class="stop-dot"></div></div>`}));
-  markWatched();
+// Keep the Metro stop on the Red Line. The facade has its own tap target.
+const unionStation=stations.find(s=>s.name==='Union Station');
+let unionHit=null;
+function fitUnion(box){
+  if(!box?.pinned){unionHit?.remove();unionHit=null;return}
+  const w=Math.max(26,Math.round(box.w)),h=Math.max(24,Math.round(box.w*.84));
+  const icon=L.divIcon({className:'union-hit',iconSize:[w,h],iconAnchor:[w/2,h/2]});
+  if(!unionHit)unionHit=L.marker(box.ll,{icon,title:'Union Station',alt:'Union Station',zIndexOffset:-150})
+    .on('click',()=>openUnion()).addTo(map);
+  else unionHit.setLatLng(box.ll).setIcon(icon);
 }
 // Where the names and icons are, on a coarse grid read once from each new lettering, so a bus can tell it is over one
 const CELL=3,nameCv=document.createElement('canvas'),nameInk=nameCv.getContext('2d',{willReadFrequently:true});
@@ -4195,7 +4200,7 @@ function* labelling(){
   if(!edgesReady)return;
   const size=map.getSize(),z=map.getZoom(),{px,py,W,H,dpr}=inkRoom(size);
   if(!size.x)return;
-  unionSize=0;let unionNext=null;
+  let unionNext=null;
   spare.width=W*dpr;spare.height=H*dpr;
   const o=map.containerPointToLayerPoint([-px,-py]),corner=map.containerPointToLatLng([-px,-py]);
   lx.setTransform(dpr,0,0,dpr,0,0);lx.textBaseline='middle';lx.lineJoin='round';
@@ -4246,17 +4251,22 @@ function* labelling(){
   const settle=(o,full,ks=[0,.2,.4])=>{const[x,y]=o.p;for(const f of[1,.78,.6]){const r=full*f;let best=null;for(const k of ks)for(let i=0;i<(k?8:1);i++){const t=i*Math.PI/4,a=x+Math.sin(t)*k*r,b=y-Math.cos(t)*k*r,n=test(a-r,b-r,a+r,b+r);if(n>1e8)continue;const cost=n/(r*r/4)*2.2+k*.5;if(!best||cost<best.cost)best={cost,p:[a,b]}}if(best){o.p=best.p;o.k=f;return f}}return 0};
   const near=z>=14,big$=labelsOn.large?1.22:1,sights=labelsOn.sights?SIGHTS.filter(s=>z>=T.sightZoom(s)).map(s=>({s,p:at(s[2],s[3])})).filter(o=>inside(...o.p)):[];
   if(near)sights.sort((a,b)=>landmarkSize(b.s,z)-landmarkSize(a.s,z));
-  const big=o=>(o.fit||(near?landmarkSize(o.s,z):farSize(o.s,z)))*(o.k||1),sight=o=>{
+  const big=o=>(o.unionWidth||o.fit||(near?landmarkSize(o.s,z):farSize(o.s,z)))*(o.k||1),sight=o=>{
     let icon=big(o),r=icon/2;let[x,y]=o.p;o.done=true;if(near&&!o.held){const f=settle(o,r);if(!f)return;icon*=f;r*=f}[x,y]=o.p;if(!o.held&&test(x-r,y-r,x+r,y+r)>1e8)return;
     const fs=T.sight.size(z)*big$*(near&&icon>60?1.12:1);lx.font=T.sight.font(fs);
-    if(o.fit){ // the WWII Memorial's room is tight: its name goes straight beneath it, on two lines
+    if(o.pinned){
+      const name=o.s[0],w=lx.measureText(name).width,top=y+.44*icon+9;
+      if(T.ribbon)drawRibbon(lx,x-w/2,top,w,fs*1.12);
+      say(name,x-w/2,top+fs*.56,T.sight.color,T.ribbon?0:3.5);
+      mark(x-w/2-4,top-3,x+w/2+4,top+fs*1.12+4,2);
+      unionNext={ll:map.containerPointToLatLng([x-px,y-py]),w:icon,z,pinned:true,caption:fs*1.12+13};
+    }else if(o.fit){ // the WWII Memorial's room is tight: its name goes straight beneath it, on two lines
       const ls=['WWII','Memorial'],w=Math.max(...ls.map(t=>lx.measureText(t).width)),h=ls.length*fs*1.08,top=y+r;
       if(T.ribbon)drawRibbon(lx,x-w/2,top,w,h);
       ls.forEach((t,i)=>say(t,x-lx.measureText(t).width/2,top+fs*1.08*(i+.5),T.sight.color,T.ribbon?0:3.5));mark(x-w/2,top,x+w/2,top+h,2)}
     else if(!beside(o.s[0],x,y,r+(near?1:T.ribbon?9:5),fs,T.sight.color,o.held?1e6:26,T.ribbon,o.pinned||o.held&&o.s[0]==='Washington Monument',near)&&!o.held)return;
     mark(x-r,y-r,x+r,y+r,2);placed.sights++;
-    if(o.pinned)unionSize=icon;
-    if(o.s[0]==='Union Station')unionNext={ll:map.containerPointToLatLng([x-px,y-py]),w:icon,z};
+    if(!o.pinned&&o.s[0]==='Union Station')unionNext={ll:map.containerPointToLatLng([x-px,y-py]),w:icon,z};
     BIG[o.s[1]]&&(icon>=30||!ART[o.s[1]])?paintBig(lx,o.s[1],x,y,icon):paint(lx,ART[o.s[1]]?o.s[1]:'museum',x,y,icon);
   };
   // the best-known sights hold their spot before any station name is placed
@@ -4270,11 +4280,18 @@ function* labelling(){
   const hold=()=>{for(const o of sights)if(o.clear){const r=big(o)/2;mark(o.p[0]-r*.92,o.p[1]-r*.92,o.p[0]+r*.92,o.p[1]+r*.92,2);o.held=true
       if(o.fit){const f=T.sight.size(z)*big$;mark(o.p[0]-f*2.8,o.p[1]+r-1,o.p[0]+f*2.8,o.p[1]+r+f*2.3,2)}} // and keep its name's place
     else if(near?TOP.has(o.s[0]):T.sightZoom(o.s)<=12){const r=big(o)/2; // further out they may step aside to stay on the map
-    // Union Station never steps aside. It stands just west of its stop's dot, clear of the track: standing over it, it hid
-    // the trains for most of the way to NoMa. Further out it may step aside.
-    const pinned=o.pinned=o.s[0]==='Union Station'&&z>=13;
-    if(pinned){const p=at(...stations.find(s=>s.name==='Union Station').pos);o.p=[p[0]-UNION_GAP-(r-3),p[1]-(r-3)*.86+4]}
-    if(pinned||settle(o,r*.92)){mark(o.p[0]-r*.92,o.p[1]-r*.92,o.p[0]+r*.92,o.p[1]+r*.92,2);o.held=true}}};
+    // Anchor the front steps to the landmark, independently of the stop.
+    const pinned=o.pinned=o.s[0]==='Union Station';
+    if(pinned){
+      const metro=at(...unionStation.pos),rail=at(...GEO.RAIL.lines.penn[0]);
+      const span=Math.abs(rail[0]-metro[0]);
+      o.unionWidth=Math.min(big(o),Math.max(15,span*.74));
+      o.p[1]-=.44*o.unionWidth+Math.max(0,13-span*.28);
+      const half=o.unionWidth/2;
+      mark(o.p[0]-half-3,o.p[1]-half,o.p[0]+half+3,o.p[1]+half,2);
+      o.held=true;continue;
+    }
+    if(settle(o,r*.92)){mark(o.p[0]-r*.92,o.p[1]-r*.92,o.p[0]+r*.92,o.p[1]+r*.92,2);o.held=true}}};
   const named=[],rivers=()=>riverNames({g:lx,z,at,W,H,view:[px,py,px+size.x,py+size.y],test,mark});
   const closures=closedSigns.map(c=>({...c,p:at(...c.pos)})).filter(c=>inside(...c.p));
   for(const c of closures){const r=c.size/2+1,x=(c.wide||c.size)/2+1,y=c.p[1]+(c.dy||0);mark(c.p[0]-x,y-r,c.p[0]+x,y+r,2)}
@@ -4294,7 +4311,7 @@ function* labelling(){
   if(labelsOn.stations){
     const rank=s=>(s.name==='Metro Center'?200:0)+(slots.some(q=>q.st===s)?100:0)+(s.codes.length>1||s.name==='Rosslyn'?50:0)+(PATHS.some(p=>p.stops[0].st===s||p.stops.at(-1).st===s)?40:0)+s.lines.length;
     stops.sort((a,b)=>rank(b.s)-rank(a.s));
-    const put=o=>{if(o.s.name==='Union Station'&&labelsOn.sights&&z>=13)return; // the landmark carries the name
+    const put=o=>{if(o.s.name==='Union Station'&&sights.some(q=>q.pinned))return; // the landmark carries the name
       const main=rank(o.s)>=40,fs=T.station.size(z,main)*big$*(near?1.1:1);lx.font=T.station.font(fs,main);if(beside(o.s.name.replace('Gallery Pl-Chinatown',z<14?'Gallery Place':'$&').replace(/ \((DCA|IAD)\)|-(GWU|CUA|UDC|AU|GMU|MU|Howard U|Gallaudet U|Brentwood|U of Md|Ballpark|Seat Pleasant|Merrifield)$|\/Fairfax-GMU$/,''),...o.p,T.gap*(near?1.35:1),fs,T.station.color(main),z>=13||main?1e6:34,false,main)){placed.stations++;named.push([o.s.name,...o.p])}else placed.missed.push(o.s.name)};
     // on a small screen the two names everyone steers by go down before the landmarks
     const first=innerWidth<600&&z<13?stops.filter(o=>['Metro Center',"L'Enfant Plaza"].includes(o.s.name)):[];first.forEach(put);
@@ -4355,7 +4372,7 @@ function* labelling(){
     }
   }
   yield*nameThem(false);
-  fitUnion();unionBox=unionNext;
+  unionBox=unionNext;fitUnion(unionBox);
   const old=lc,fadeIn=old.style.opacity==='0';
   lc=spare;spare=old;lx=spare.getContext('2d');
   lc.style.width=W+'px';lc.style.height=H+'px';
@@ -5998,7 +6015,8 @@ function drawRail(){
       }else{const g0=(r.bearing??90)*Math.PI/180,k=((n-1)/2-i)*gap;at=[r.x+Math.sin(g0)*k,r.y-Math.cos(g0)*k];a=[at[0]+Math.sin(g0),at[1]-Math.cos(g0)];b=at}
       cars.push({x:at[0]*s-o.x,y:at[1]*s-o.y,g:Math.atan2(a[1]-b[1],a[0]-b[0])});
     }
-    const clear=r.key?unionShow(r,r.d):1; // the track is measured from Union Stationif(clear<1&&!ridersGone.has(r))inside.push([r,soft(r.show)*(1-clear)]);
+    const clear=r.key?unionShow(r,r.d):1;
+    if(clear<1&&!ridersGone.has(r))inside.push([r,soft(r.show)*(1-clear)]);
     r.cars=cars.map(c=>[(c.x+o.x)/s,(c.y+o.y)/s,c.g]);r.tag=null; // where they are on the whole world, for taps
     const seen=soft(r.show)*clear;if(seen<.01)continue;g.globalAlpha=seen;
     const up=rollOf(r,cars[0].g);
@@ -6026,12 +6044,13 @@ function drawRail(){
     if(taken.some(q=>Math.abs(q[0]-x)<(q[2]+bw)/2+1&&Math.abs(q[1]-cy)<bh+1))continue;taken.push([x,cy,bw]);r.tag=[(x+o.x)/s,(cy+o.y)/s,bw,bh];
     g.globalAlpha=soft(r.show)*soft(r.clear??1)*on;g.beginPath();g.roundRect(x-bw/2,cy-bh/2,bw,bh,3);g.fillStyle=RAIL_HUE[r.sys];g.fill();g.strokeStyle=RAIL_COLOR.line;g.stroke();g.fillStyle=r.sys==='marc'?'#1a0f05':'#fff';g.fillText(word,x,cy+.5);
   }
-  railTags=[];railTags.hidden=inside.slice(3).map(a=>a[0]);
-  if(box){let y=unionFoot(box); // one above the other, to the left of the doors
+  railTags=[];
+  if(box){let y=unionFoot(box);
     inside.sort((p,q)=>p[0].id>q[0].id?1:-1);
-    const list=inside.length>4?[...inside.slice(0,3),[null,1]]:inside; // a busy platform names three, and counts the rest
+    railTags.hidden=inside.slice(3).map(a=>a[0]);
+    const list=inside.length>4?[...inside.slice(0,3),[null,1]]:inside;
     for(const[r,a]of list){
-      const word=r?`${RAIL_NAME[r.sys]} ${r.number}`:`+${inside.length-3} More`;g.font=`700 11px Arial,Helvetica,sans-serif`;const bw=Math.max(22,g.measureText(word).width+10),x=box.x-12-bw;
+      const word=r?`${RAIL_NAME[r.sys]} ${r.number}`:`+${inside.length-3} More`;g.font=`700 11px Arial,Helvetica,sans-serif`;const bw=Math.max(22,g.measureText(word).width+10),x=box.x+6;
       unionTag(g,x,y,word,r?RAIL_HUE[r.sys]:'#333',r?.sys==='marc'?'#1a0f05':'#fff',a);if(a>.5)railTags.push([x+railAt.x,y+railAt.y,bw,r]);y+=19;
     }
   }
@@ -6138,6 +6157,36 @@ function ridersAt(x,y,slack){
   return hits.sort((a,b)=>a[0]-b[0]).map(h=>h[1]);
 }
 const pickCard=L.popup({autoPan:false,offset:[0,-6]});
+const unionCard=L.popup({autoPan:false,sheet:true,maxHeight:300,className:'union-card'});
+function openUnion(){
+  const box=document.createElement('div');
+  box.innerHTML='<div class="popup-title">Union Station</div><div class="union-services"></div>';
+  const services=box.lastChild;
+  let last='';
+  const update=()=>{
+    const body=document.createElement('div');
+    const add=(name,fn)=>{
+      const b=document.createElement('button');b.className='small-btn';b.type='button';
+      b.textContent=name;b.onclick=()=>{map.closePopup(unionCard);fn()};body.append(b);
+    };
+    add('Metro · Red Line arrivals',()=>unionStation.marker.fire('click'));
+    for(const t of trains.values())if(t.line==='RD'&&trainShown(t)&&t.clear<.5&&t.marker)
+      add('Red Line · '+(t.dest?.name||t.destName||'Train '+t.id),()=>t.marker.openPopup());
+    for(const sys of ['amtrak','marc','vre']){
+      const here=[...riders.values()].filter(r=>railOn&&r.sys===sys&&r.key&&r.set&&r.show&&r.d<=180);
+      for(const r of here)add(RAIL_NAME[sys]+' '+r.number,()=>openRider(r));
+    }
+    const note=document.createElement('div');note.className='popup-note';
+    note.textContent=railOn?'Amtrak, MARC and VRE trains within 180 m of the terminal appear here.':'Turn on Amtrak, MARC, VRE to see nearby trains.';
+    body.append(note);
+    const signature=body.textContent+Array.from(riders.keys()).join(',')+Array.from(trains.keys()).join(',');
+    if(signature!==last){last=signature;services.replaceChildren(body)}
+  };
+  update();L.DomEvent.disableClickPropagation(box);
+  unionCard.setLatLng([38.8973,-77.0064]).setContent(box).openOn(map);
+  const timer=setInterval(()=>{if(!unionCard.isOpen())return;update();unionCard.update()},5000);
+  unionCard.once('remove',()=>clearInterval(timer));
+}
 function choose(list,station,at,first){ // several things under one finger: ask which
   const box=document.createElement('div');box.innerHTML='<div class="popup-title">Which One?</div>';
   const add=(text,go)=>{const b=document.createElement('button');b.className='small-btn';b.style.cssText='display:block;width:100%;margin-top:6px';b.textContent=text;b.onclick=ev=>{ev.stopPropagation();map.closePopup(pickCard);go()};box.append(b)};
@@ -6155,13 +6204,8 @@ map.getContainer().addEventListener('click',e=>{
   const lp=map.containerPointToLayerPoint([x,y]),tag=railTags.find(([a,b,w])=>lp.x>=a-2&&lp.x<=a+w+2&&Math.abs(lp.y-b)<=10); // a train inside Union Station
   if(tag?.[3]){e.stopPropagation();e.preventDefault();openRider(tag[3]);return}
   if(tag){e.stopPropagation();e.preventDefault();choose(railTags.hidden,stations.find(s=>s.name==='Union Station'),map.containerPointToLatLng([x,y]),true);return}
-  // on the Union Station building, which hides whatever stands behind it, those trains are offered along with the station
-  const union=stations.find(s=>s.name==='Union Station'),icon=union.marker._icon,art=icon?.querySelector('.under-landmark')&&icon.getBoundingClientRect();
-  if(art&&e.clientX>=art.left&&e.clientX<=art.right&&e.clientY>=art.top&&e.clientY<=art.bottom){
-    for(const r of riders.values())if(r.set&&r.show&&!list.includes(r)&&r.cars?.some(([wx,wy])=>{const p=map.latLngToContainerPoint(map.unproject([wx,wy],0)),cx=p.x+box.left,cy=p.y+box.top;return cx>=art.left&&cx<=art.right&&cy>=art.top&&cy<=art.bottom}))list.push(r);
-    if(!list.length)return;
-    e.stopPropagation();e.preventDefault();choose(list,union,map.containerPointToLatLng([x,y]),true);return;
-  }
+  // The facade and Red Line stop now have independent, geographic targets.
+  if(e.target.closest?.('.union-hit'))return;
   if(!list.length)return;
   e.stopPropagation();e.preventDefault();
   const station=stations.find(s=>{const p=map.latLngToContainerPoint(s.marker.getLatLng());return Math.hypot(p.x-x,p.y-y)<(fine(e)?9:15)});

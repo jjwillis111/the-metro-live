@@ -503,3 +503,7 @@ body.way-open .leaflet-map-pane>.leaflet-pane:not(.leaflet-tile-pane,.leaflet-ri
 .flight-toggle span{font:600 12px system-ui;text-decoration:underline}
 .flight-card .leaflet-popup-content:has(.flight-toggle[aria-expanded=false])>:not(.popup-title){display:none}
 @media(max-width:600px){.leaflet-popup.docked.flight-card{bottom:calc(var(--foot) + 26px)!important;width:min(300px,calc(100% - 76px))!important}}
+
+.union-card .small-btn{display:block;width:100%;margin:6px 0;text-align:left}
+.union-card .popup-note{margin-top:8px}
+.union-hit:focus-visible{outline:2px solid var(--accent);outline-offset:2px}

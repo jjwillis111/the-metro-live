@@ -123,16 +123,16 @@ function* riverNames({g,z,at,W,H,view,test,mark}){
     g.lineWidth=2.5;g.strokeStyle=T.water.bed;const dy=mid(g,'Tidal Basin');g.strokeText('Tidal Basin',x-w/2,y+dy);g.fillStyle=T.water.color;g.fillText('Tidal Basin',x-w/2,y+dy);mark(x-w/2-3,y-9,x+w/2+3,y+9,2);
   }
 }
-// Where the Union Station building stands beside its stop, the dot shows at every zoom like any other stop on the line.
-// Tapping anywhere on the building gives the times too.
-const UNION_GAP=12; // from the building's right edge to the dot, in pixels
-let unionSize=0,unionShown=0;
-function fitUnion(){
-  if(unionSize===unionShown)return;unionShown=unionSize;
-  const s=stations.find(s=>s.name==='Union Station'),w=Math.round(unionSize)||20,h=Math.round(unionSize*.82)||20;
-  s.marker.setIcon(L.divIcon({className:'',iconSize:[w,h],iconAnchor:unionSize?[w+UNION_GAP,h]:[w/2,h/2],
-    html:`<div class="stop-hit${unionSize?' under-landmark':''}" style="width:${w}px;height:${h}px"><div class="stop-dot"></div></div>`}));
-  markWatched();
+// Keep the Metro stop on the Red Line. The facade has its own tap target.
+const unionStation=stations.find(s=>s.name==='Union Station');
+let unionHit=null;
+function fitUnion(box){
+  if(!box?.pinned){unionHit?.remove();unionHit=null;return}
+  const w=Math.max(26,Math.round(box.w)),h=Math.max(24,Math.round(box.w*.84));
+  const icon=L.divIcon({className:'union-hit',iconSize:[w,h],iconAnchor:[w/2,h/2]});
+  if(!unionHit)unionHit=L.marker(box.ll,{icon,title:'Union Station',alt:'Union Station',zIndexOffset:-150})
+    .on('click',()=>openUnion()).addTo(map);
+  else unionHit.setLatLng(box.ll).setIcon(icon);
 }
 // Where the names and icons are, on a coarse grid read once from each new lettering, so a bus can tell it is over one
 const CELL=3,nameCv=document.createElement('canvas'),nameInk=nameCv.getContext('2d',{willReadFrequently:true});
@@ -185,7 +185,7 @@ function* labelling(){
   if(!edgesReady)return;
   const size=map.getSize(),z=map.getZoom(),{px,py,W,H,dpr}=inkRoom(size);
   if(!size.x)return;
-  unionSize=0;let unionNext=null;
+  let unionNext=null;
   spare.width=W*dpr;spare.height=H*dpr;
   const o=map.containerPointToLayerPoint([-px,-py]),corner=map.containerPointToLatLng([-px,-py]);
   lx.setTransform(dpr,0,0,dpr,0,0);lx.textBaseline='middle';lx.lineJoin='round';
@@ -236,17 +236,22 @@ function* labelling(){
   const settle=(o,full,ks=[0,.2,.4])=>{const[x,y]=o.p;for(const f of[1,.78,.6]){const r=full*f;let best=null;for(const k of ks)for(let i=0;i<(k?8:1);i++){const t=i*Math.PI/4,a=x+Math.sin(t)*k*r,b=y-Math.cos(t)*k*r,n=test(a-r,b-r,a+r,b+r);if(n>1e8)continue;const cost=n/(r*r/4)*2.2+k*.5;if(!best||cost<best.cost)best={cost,p:[a,b]}}if(best){o.p=best.p;o.k=f;return f}}return 0};
   const near=z>=14,big$=labelsOn.large?1.22:1,sights=labelsOn.sights?SIGHTS.filter(s=>z>=T.sightZoom(s)).map(s=>({s,p:at(s[2],s[3])})).filter(o=>inside(...o.p)):[];
   if(near)sights.sort((a,b)=>landmarkSize(b.s,z)-landmarkSize(a.s,z));
-  const big=o=>(o.fit||(near?landmarkSize(o.s,z):farSize(o.s,z)))*(o.k||1),sight=o=>{
+  const big=o=>(o.unionWidth||o.fit||(near?landmarkSize(o.s,z):farSize(o.s,z)))*(o.k||1),sight=o=>{
     let icon=big(o),r=icon/2;let[x,y]=o.p;o.done=true;if(near&&!o.held){const f=settle(o,r);if(!f)return;icon*=f;r*=f}[x,y]=o.p;if(!o.held&&test(x-r,y-r,x+r,y+r)>1e8)return;
     const fs=T.sight.size(z)*big$*(near&&icon>60?1.12:1);lx.font=T.sight.font(fs);
-    if(o.fit){ // the WWII Memorial's room is tight: its name goes straight beneath it, on two lines
+    if(o.pinned){
+      const name=o.s[0],w=lx.measureText(name).width,top=y+.44*icon+9;
+      if(T.ribbon)drawRibbon(lx,x-w/2,top,w,fs*1.12);
+      say(name,x-w/2,top+fs*.56,T.sight.color,T.ribbon?0:3.5);
+      mark(x-w/2-4,top-3,x+w/2+4,top+fs*1.12+4,2);
+      unionNext={ll:map.containerPointToLatLng([x-px,y-py]),w:icon,z,pinned:true,caption:fs*1.12+13};
+    }else if(o.fit){ // the WWII Memorial's room is tight: its name goes straight beneath it, on two lines
       const ls=['WWII','Memorial'],w=Math.max(...ls.map(t=>lx.measureText(t).width)),h=ls.length*fs*1.08,top=y+r;
       if(T.ribbon)drawRibbon(lx,x-w/2,top,w,h);
       ls.forEach((t,i)=>say(t,x-lx.measureText(t).width/2,top+fs*1.08*(i+.5),T.sight.color,T.ribbon?0:3.5));mark(x-w/2,top,x+w/2,top+h,2)}
     else if(!beside(o.s[0],x,y,r+(near?1:T.ribbon?9:5),fs,T.sight.color,o.held?1e6:26,T.ribbon,o.pinned||o.held&&o.s[0]==='Washington Monument',near)&&!o.held)return;
     mark(x-r,y-r,x+r,y+r,2);placed.sights++;
-    if(o.pinned)unionSize=icon;
-    if(o.s[0]==='Union Station')unionNext={ll:map.containerPointToLatLng([x-px,y-py]),w:icon,z};
+    if(!o.pinned&&o.s[0]==='Union Station')unionNext={ll:map.containerPointToLatLng([x-px,y-py]),w:icon,z};
     BIG[o.s[1]]&&(icon>=30||!ART[o.s[1]])?paintBig(lx,o.s[1],x,y,icon):paint(lx,ART[o.s[1]]?o.s[1]:'museum',x,y,icon);
   };
   // the best-known sights hold their spot before any station name is placed
@@ -260,11 +265,18 @@ function* labelling(){
   const hold=()=>{for(const o of sights)if(o.clear){const r=big(o)/2;mark(o.p[0]-r*.92,o.p[1]-r*.92,o.p[0]+r*.92,o.p[1]+r*.92,2);o.held=true
       if(o.fit){const f=T.sight.size(z)*big$;mark(o.p[0]-f*2.8,o.p[1]+r-1,o.p[0]+f*2.8,o.p[1]+r+f*2.3,2)}} // and keep its name's place
     else if(near?TOP.has(o.s[0]):T.sightZoom(o.s)<=12){const r=big(o)/2; // further out they may step aside to stay on the map
-    // Union Station never steps aside. It stands just west of its stop's dot, clear of the track: standing over it, it hid
-    // the trains for most of the way to NoMa. Further out it may step aside.
-    const pinned=o.pinned=o.s[0]==='Union Station'&&z>=13;
-    if(pinned){const p=at(...stations.find(s=>s.name==='Union Station').pos);o.p=[p[0]-UNION_GAP-(r-3),p[1]-(r-3)*.86+4]}
-    if(pinned||settle(o,r*.92)){mark(o.p[0]-r*.92,o.p[1]-r*.92,o.p[0]+r*.92,o.p[1]+r*.92,2);o.held=true}}};
+    // Anchor the front steps to the landmark, independently of the stop.
+    const pinned=o.pinned=o.s[0]==='Union Station';
+    if(pinned){
+      const metro=at(...unionStation.pos),rail=at(...GEO.RAIL.lines.penn[0]);
+      const span=Math.abs(rail[0]-metro[0]);
+      o.unionWidth=Math.min(big(o),Math.max(15,span*.74));
+      o.p[1]-=.44*o.unionWidth+Math.max(0,13-span*.28);
+      const half=o.unionWidth/2;
+      mark(o.p[0]-half-3,o.p[1]-half,o.p[0]+half+3,o.p[1]+half,2);
+      o.held=true;continue;
+    }
+    if(settle(o,r*.92)){mark(o.p[0]-r*.92,o.p[1]-r*.92,o.p[0]+r*.92,o.p[1]+r*.92,2);o.held=true}}};
   const named=[],rivers=()=>riverNames({g:lx,z,at,W,H,view:[px,py,px+size.x,py+size.y],test,mark});
   const closures=closedSigns.map(c=>({...c,p:at(...c.pos)})).filter(c=>inside(...c.p));
   for(const c of closures){const r=c.size/2+1,x=(c.wide||c.size)/2+1,y=c.p[1]+(c.dy||0);mark(c.p[0]-x,y-r,c.p[0]+x,y+r,2)}
@@ -284,7 +296,7 @@ function* labelling(){
   if(labelsOn.stations){
     const rank=s=>(s.name==='Metro Center'?200:0)+(slots.some(q=>q.st===s)?100:0)+(s.codes.length>1||s.name==='Rosslyn'?50:0)+(PATHS.some(p=>p.stops[0].st===s||p.stops.at(-1).st===s)?40:0)+s.lines.length;
     stops.sort((a,b)=>rank(b.s)-rank(a.s));
-    const put=o=>{if(o.s.name==='Union Station'&&labelsOn.sights&&z>=13)return; // the landmark carries the name
+    const put=o=>{if(o.s.name==='Union Station'&&sights.some(q=>q.pinned))return; // the landmark carries the name
       const main=rank(o.s)>=40,fs=T.station.size(z,main)*big$*(near?1.1:1);lx.font=T.station.font(fs,main);if(beside(o.s.name.replace('Gallery Pl-Chinatown',z<14?'Gallery Place':'$&').replace(/ \((DCA|IAD)\)|-(GWU|CUA|UDC|AU|GMU|MU|Howard U|Gallaudet U|Brentwood|U of Md|Ballpark|Seat Pleasant|Merrifield)$|\/Fairfax-GMU$/,''),...o.p,T.gap*(near?1.35:1),fs,T.station.color(main),z>=13||main?1e6:34,false,main)){placed.stations++;named.push([o.s.name,...o.p])}else placed.missed.push(o.s.name)};
     // on a small screen the two names everyone steers by go down before the landmarks
     const first=innerWidth<600&&z<13?stops.filter(o=>['Metro Center',"L'Enfant Plaza"].includes(o.s.name)):[];first.forEach(put);
@@ -345,7 +357,7 @@ function* labelling(){
     }
   }
   yield*nameThem(false);
-  fitUnion();unionBox=unionNext;
+  unionBox=unionNext;fitUnion(unionBox);
   const old=lc,fadeIn=old.style.opacity==='0';
   lc=spare;spare=old;lx=spare.getContext('2d');
   lc.style.width=W+'px';lc.style.height=H+'px';

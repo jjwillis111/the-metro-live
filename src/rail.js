@@ -267,7 +267,8 @@ function drawRail(){
       }else{const g0=(r.bearing??90)*Math.PI/180,k=((n-1)/2-i)*gap;at=[r.x+Math.sin(g0)*k,r.y-Math.cos(g0)*k];a=[at[0]+Math.sin(g0),at[1]-Math.cos(g0)];b=at}
       cars.push({x:at[0]*s-o.x,y:at[1]*s-o.y,g:Math.atan2(a[1]-b[1],a[0]-b[0])});
     }
-    const clear=r.key?unionShow(r,r.d):1; // the track is measured from Union Stationif(clear<1&&!ridersGone.has(r))inside.push([r,soft(r.show)*(1-clear)]);
+    const clear=r.key?unionShow(r,r.d):1;
+    if(clear<1&&!ridersGone.has(r))inside.push([r,soft(r.show)*(1-clear)]);
     r.cars=cars.map(c=>[(c.x+o.x)/s,(c.y+o.y)/s,c.g]);r.tag=null; // where they are on the whole world, for taps
     const seen=soft(r.show)*clear;if(seen<.01)continue;g.globalAlpha=seen;
     const up=rollOf(r,cars[0].g);
@@ -295,12 +296,13 @@ function drawRail(){
     if(taken.some(q=>Math.abs(q[0]-x)<(q[2]+bw)/2+1&&Math.abs(q[1]-cy)<bh+1))continue;taken.push([x,cy,bw]);r.tag=[(x+o.x)/s,(cy+o.y)/s,bw,bh];
     g.globalAlpha=soft(r.show)*soft(r.clear??1)*on;g.beginPath();g.roundRect(x-bw/2,cy-bh/2,bw,bh,3);g.fillStyle=RAIL_HUE[r.sys];g.fill();g.strokeStyle=RAIL_COLOR.line;g.stroke();g.fillStyle=r.sys==='marc'?'#1a0f05':'#fff';g.fillText(word,x,cy+.5);
   }
-  railTags=[];railTags.hidden=inside.slice(3).map(a=>a[0]);
-  if(box){let y=unionFoot(box); // one above the other, to the left of the doors
+  railTags=[];
+  if(box){let y=unionFoot(box);
     inside.sort((p,q)=>p[0].id>q[0].id?1:-1);
-    const list=inside.length>4?[...inside.slice(0,3),[null,1]]:inside; // a busy platform names three, and counts the rest
+    railTags.hidden=inside.slice(3).map(a=>a[0]);
+    const list=inside.length>4?[...inside.slice(0,3),[null,1]]:inside;
     for(const[r,a]of list){
-      const word=r?`${RAIL_NAME[r.sys]} ${r.number}`:`+${inside.length-3} More`;g.font=`700 11px Arial,Helvetica,sans-serif`;const bw=Math.max(22,g.measureText(word).width+10),x=box.x-12-bw;
+      const word=r?`${RAIL_NAME[r.sys]} ${r.number}`:`+${inside.length-3} More`;g.font=`700 11px Arial,Helvetica,sans-serif`;const bw=Math.max(22,g.measureText(word).width+10),x=box.x+6;
       unionTag(g,x,y,word,r?RAIL_HUE[r.sys]:'#333',r?.sys==='marc'?'#1a0f05':'#fff',a);if(a>.5)railTags.push([x+railAt.x,y+railAt.y,bw,r]);y+=19;
     }
   }
@@ -407,6 +409,36 @@ function ridersAt(x,y,slack){
   return hits.sort((a,b)=>a[0]-b[0]).map(h=>h[1]);
 }
 const pickCard=L.popup({autoPan:false,offset:[0,-6]});
+const unionCard=L.popup({autoPan:false,sheet:true,maxHeight:300,className:'union-card'});
+function openUnion(){
+  const box=document.createElement('div');
+  box.innerHTML='<div class="popup-title">Union Station</div><div class="union-services"></div>';
+  const services=box.lastChild;
+  let last='';
+  const update=()=>{
+    const body=document.createElement('div');
+    const add=(name,fn)=>{
+      const b=document.createElement('button');b.className='small-btn';b.type='button';
+      b.textContent=name;b.onclick=()=>{map.closePopup(unionCard);fn()};body.append(b);
+    };
+    add('Metro · Red Line arrivals',()=>unionStation.marker.fire('click'));
+    for(const t of trains.values())if(t.line==='RD'&&trainShown(t)&&t.clear<.5&&t.marker)
+      add('Red Line · '+(t.dest?.name||t.destName||'Train '+t.id),()=>t.marker.openPopup());
+    for(const sys of ['amtrak','marc','vre']){
+      const here=[...riders.values()].filter(r=>railOn&&r.sys===sys&&r.key&&r.set&&r.show&&r.d<=180);
+      for(const r of here)add(RAIL_NAME[sys]+' '+r.number,()=>openRider(r));
+    }
+    const note=document.createElement('div');note.className='popup-note';
+    note.textContent=railOn?'Amtrak, MARC and VRE trains within 180 m of the terminal appear here.':'Turn on Amtrak, MARC, VRE to see nearby trains.';
+    body.append(note);
+    const signature=body.textContent+Array.from(riders.keys()).join(',')+Array.from(trains.keys()).join(',');
+    if(signature!==last){last=signature;services.replaceChildren(body)}
+  };
+  update();L.DomEvent.disableClickPropagation(box);
+  unionCard.setLatLng([38.8973,-77.0064]).setContent(box).openOn(map);
+  const timer=setInterval(()=>{if(!unionCard.isOpen())return;update();unionCard.update()},5000);
+  unionCard.once('remove',()=>clearInterval(timer));
+}
 function choose(list,station,at,first){ // several things under one finger: ask which
   const box=document.createElement('div');box.innerHTML='<div class="popup-title">Which One?</div>';
   const add=(text,go)=>{const b=document.createElement('button');b.className='small-btn';b.style.cssText='display:block;width:100%;margin-top:6px';b.textContent=text;b.onclick=ev=>{ev.stopPropagation();map.closePopup(pickCard);go()};box.append(b)};
@@ -424,13 +456,8 @@ map.getContainer().addEventListener('click',e=>{
   const lp=map.containerPointToLayerPoint([x,y]),tag=railTags.find(([a,b,w])=>lp.x>=a-2&&lp.x<=a+w+2&&Math.abs(lp.y-b)<=10); // a train inside Union Station
   if(tag?.[3]){e.stopPropagation();e.preventDefault();openRider(tag[3]);return}
   if(tag){e.stopPropagation();e.preventDefault();choose(railTags.hidden,stations.find(s=>s.name==='Union Station'),map.containerPointToLatLng([x,y]),true);return}
-  // on the Union Station building, which hides whatever stands behind it, those trains are offered along with the station
-  const union=stations.find(s=>s.name==='Union Station'),icon=union.marker._icon,art=icon?.querySelector('.under-landmark')&&icon.getBoundingClientRect();
-  if(art&&e.clientX>=art.left&&e.clientX<=art.right&&e.clientY>=art.top&&e.clientY<=art.bottom){
-    for(const r of riders.values())if(r.set&&r.show&&!list.includes(r)&&r.cars?.some(([wx,wy])=>{const p=map.latLngToContainerPoint(map.unproject([wx,wy],0)),cx=p.x+box.left,cy=p.y+box.top;return cx>=art.left&&cx<=art.right&&cy>=art.top&&cy<=art.bottom}))list.push(r);
-    if(!list.length)return;
-    e.stopPropagation();e.preventDefault();choose(list,union,map.containerPointToLatLng([x,y]),true);return;
-  }
+  // The facade and Red Line stop now have independent, geographic targets.
+  if(e.target.closest?.('.union-hit'))return;
   if(!list.length)return;
   e.stopPropagation();e.preventDefault();
   const station=stations.find(s=>{const p=map.latLngToContainerPoint(s.marker.getLatLng());return Math.hypot(p.x-x,p.y-y)<(fine(e)?9:15)});
