@@ -426,9 +426,9 @@ function metroAt(x,y,slack){
   for(const t of trains.values()){
     if(!trainShown(t)||t.show<.3||t.clear<.5||!t.drawnCars||!t.marker)continue;
     let best=Infinity;
-    for(const [wx,wy,g] of t.drawnCars){
-      const dx=p.x-wx*s,dy=p.y-wy*s,u=dx*Math.cos(g)+dy*Math.sin(g),v=dy*Math.cos(g)-dx*Math.sin(g);
-      best=Math.min(best,Math.hypot(Math.max(0,Math.abs(u)-l/2),Math.max(0,Math.abs(v)-carW*.5)));
+    for(const [i,[wx,wy,g]] of t.drawnCars.entries()){
+      const [, ,bw,bh]=metroFit[i?1:0],dx=p.x-wx*s,dy=p.y-wy*s,u=dx*Math.cos(g)+dy*Math.sin(g),v=dy*Math.cos(g)-dx*Math.sin(g);
+      best=Math.min(best,Math.hypot(Math.max(0,Math.abs(u)-bw/2),Math.max(0,Math.abs(v)-bh/2)));
     }
     if(best<=slack)hits.push([best,t]);
   }

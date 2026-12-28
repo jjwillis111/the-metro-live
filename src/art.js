@@ -47,9 +47,21 @@ map.createPane('trains').style.cssText+='z-index:640;pointer-events:none';
 const tcv=map.getPane('trains').appendChild(document.createElement('canvas')),screen_=tcv.getContext('2d');
 let tx=screen_; // lent to a car's picture while it is being inked, then handed back
 let origin=null,tdpr=1,carL=15,carW=10,mpp=15,trainView=null;
-// Both fleets use the same screen-space scale, consist length and car spacing.
+// Both fleets use the same car scale and spacing; Metro retains two cars.
 const railLong=z=>z<=10?12:z<=11?15:z<=12?19:z<=13?23:z<14?26:z<15?31:z<16?37:44;
 const railCount=z=>z<12?2:3;
+// Per-art calibration of the actual opaque car bounds against Amtrak's
+// corresponding engine and coach. Entries are [scaleX, scaleY, inkWidth,
+// inkHeight] in screen pixels, excluding steam, lighting and labels.
+// The original Metro drawing is retained; only its size is calibrated.
+const METRO_FIT={
+  modern:{12:[[0.848,0.556,13,6.7],[0.848,0.472,13,5.7]],15:[[0.889,0.581,16,8.3],[0.889,0.512,16,7.3]],19:[[0.939,0.62,20.7,10.3],[0.939,0.56,20.7,9.3]],23:[[0.962,0.672,25,13],[0.962,0.586,25,11.3]],26:[[0.955,0.677,28,14.7],[0.955,0.6,28,13]],31:[[0.99,0.703,33.7,17.3],[0.99,0.622,33.7,15.3]],37:[[1,0.721,40,20.7],[1,0.64,40,18.3]],44:[[1.007,0.716,47.7,24.3],[1.007,0.637,47.7,21.7]]},
+  pictorial:{12:[[1,0.525,13.3,7],[0.975,0.7,13,7]],15:[[0.98,0.563,16.3,9],[0.98,0.722,16,8.7]],19:[[1.016,0.607,21,11.3],[1,0.786,20.7,11]],23:[[1.027,0.621,25.7,13.7],[1,0.8,25,13.3]],26:[[1.012,0.622,28.7,15.3],[1,0.804,28,15]],31:[[1.04,0.647,34.7,18.3],[1,0.815,33.7,17.7]],37:[[1.017,0.68,40.7,22],[1,0.865,40,21.3]],44:[[1.028,0.661,48.7,26],[1,0.844,47.7,25.3]]},
+  survey:{12:[[0.85,0.65,11.3,8.7],[1.025,0.7,13.7,7]],15:[[0.86,0.667,14.3,10.7],[1.02,0.722,16.7,8.7]],19:[[0.871,0.714,18,13.3],[1.032,0.786,21.3,11]],23:[[0.88,0.742,22,16.3],[1.04,0.8,26,13.3]],26:[[0.871,0.743,24.7,18.3],[1.048,0.821,29.3,15.3]],31:[[0.89,0.776,29.7,22],[1.04,0.831,35,18]],37:[[0.892,0.804,35.7,26],[1.042,0.865,41.7,21.3]],44:[[0.887,0.797,42,31.3],[1.042,0.856,49.7,25.7]]},
+  fifties:{12:[[0.848,0.563,13,6],[0.881,0.594,12.3,6.3]],15:[[0.842,0.605,16,7.7],[0.885,0.632,15.3,8]],19:[[0.886,0.644,20.7,9.7],[0.922,0.667,19.7,10]],23:[[0.904,0.654,25,11.3],[0.934,0.692,23.7,12]],26:[[0.913,0.672,28,13],[0.964,0.707,27,13.7]],31:[[0.927,0.676,33.7,15.3],[0.96,0.706,32,16]],37:[[0.938,0.727,40,18.7],[0.975,0.753,38.3,19.3]],44:[[0.947,0.71,47.7,22],[0.986,0.742,45.3,23]]}
+}[LOOK];
+let metroFit=METRO_FIT[15],metroBodyW=10;
+
 function railCars(length,count,step,reach,d,way,point){
   const half=(count-1)/2*step,mid=Math.max(half,Math.min(length-half,d));
   return Array.from({length:count},(_,i)=>{
@@ -126,10 +138,10 @@ function trainStage(){
   const po=map.getPixelOrigin();
   trainShift={x:po.x,y:po.y};
   stageDue=false;
-  // Keep the original Metro silhouette and proportions, only scale the car
-  // length to match Amtrak. Metro always has its original two cars.
+  // Keep the original Metro art coordinates, then fit its actual silhouette
+  // in both axes to the corresponding Amtrak engine/coach.
   const [oldL,oldW]=z<=10?[6,5]:z<=11?[8,6.5]:z<=12?[11,8.5]:z<=13?[14,10.5]:z<14?[16,12]:z<15?[22,16]:z<16?[27,19]:[32,23];
-  carL=railLong(z);carW=carL*oldW/oldL;
+  carL=railLong(z);carW=carL*oldW/oldL;metroFit=METRO_FIT[carL];metroBodyW=Math.max(metroFit[0][3],metroFit[1][3]);
   mpp=156543*Math.cos(38.9*Math.PI/180)/2**z;tcv.style.opacity=1;drawTrains();
 }
 function spot(p,d){
@@ -236,22 +248,22 @@ function drawTrains(){
     if(t.marker?._icon&&t.hid!==hid){t.hid=hid;t.marker._icon.style.pointerEvents=hid?'none':''} // the building takes the taps
     if(clear<1&&!ghosts.has(t))inside.push([t,seen*(1-clear)]);
     seen*=clear;if(seen<.01)continue;
-    if(z>=12.5&&labelsOn.letters)tags.push([t.line,cars.at(-1),w,seen]);
+    if(z>=12.5&&labelsOn.letters)tags.push([t.line,cars.at(-1),metroBodyW,seen]);
     const out=tx,mask=door?unionMask(out,box,cars,3*Math.max(l,w)+12,away):null;
     if(mask)tx=mask.ink;tx.globalAlpha=seen;
     { // a soft shadow under each train by day; on the printed maps at night, a glow in its line's colour
       const dark=NIGHT&&LOOK!=='modern',d=l*.34,[p,q]=[cars[0],cars.at(-1)].map((c,i)=>{const k=i?-d:d;return[c.x+Math.cos(c.g)*k,c.y+Math.sin(c.g)*k]});
-      const long=Math.hypot(p[0]-q[0],p[1]-q[1]),sprite=shade(dark?color:null,Math.round(long),w),pad=w*1.5;
-      tx.save();tx.translate(q[0]+(dark?0:w*.12),q[1]+(dark?0:w*.24));tx.rotate(Math.atan2(p[1]-q[1],p[0]-q[0]));
+      const sw=metroBodyW*.7,long=Math.hypot(p[0]-q[0],p[1]-q[1]),sprite=shade(dark?color:null,Math.round(long),sw),pad=sw*1.5;
+      tx.save();tx.globalAlpha=seen*.5;tx.translate(q[0]+(dark?0:sw*.12),q[1]+(dark?0:sw*.24));tx.rotate(Math.atan2(p[1]-q[1],p[0]-q[0]));
       tx.drawImage(sprite,-pad,-pad,Math.round(long)+pad*2,pad*2);
       if(t.open>0&&!puffs){ // light from the open doors falls on the platform, warming and dimming slowly
         tx.globalAlpha=seen*soft(t.open)*(calm?.85:.8+.2*Math.sin(performance.now()/900));
-        tx.drawImage(shade(dark||LOOK==='modern'?'#ffd27a':'#f7a21b',Math.round(long),w),-pad,-pad,Math.round(long)+pad*2,pad*2);
+        tx.drawImage(shade(dark||LOOK==='modern'?'#ffd27a':'#f7a21b',Math.round(long),sw),-pad,-pad,Math.round(long)+pad*2,pad*2);
       }
       tx.restore();
     }
     const roll=rollOf(t,cars[0].g);
-    const each=f=>{for(const c of cars){tx.save();tx.translate(c.x,c.y);tx.rotate(c.g);tx.scale(1,roll);f(c);tx.restore()}};
+    const each=f=>{for(const c of cars){const [sx,sy]=metroFit[c.nose?0:1];tx.save();tx.translate(c.x,c.y);tx.rotate(c.g);tx.scale(sx,roll*sy);f(c);tx.restore()}};
     if(T.car){T.car(each,l,w,color,ring,beat,z,t);if(mask){mask.finish();tx=out}continue}
     if(z>=14)each(c=>{if(!c.nose)return;const r=w*2.3,h=tx.createLinearGradient(l/2,0,l/2+r,0);h.addColorStop(0,'rgba(255,240,180,.6)');h.addColorStop(1,'rgba(255,240,180,0)');tx.fillStyle=h;tx.beginPath();tx.moveTo(l/2-1,w*.05);tx.lineTo(l/2+r,-w*.55);tx.lineTo(l/2+r,w*.75);tx.lineTo(l/2-1,w*.3);tx.fill()});
     each(c=>{carShape(l,w,c.nose,c.tail);tx.lineJoin='round';alertRing(ring,beat,t);if(!ring||t.glow<1){tx.strokeStyle='#000';tx.lineWidth=3;tx.stroke()}});
