@@ -75,10 +75,36 @@ const PATHS=Object.keys(LINES).map(l=>makePath(l,order(l)));
 }
 // Every neighbour pushes a line half a lane to its own side, and lets go only once the two are clear of each other
 // on the screen, so no line hides another where they join and split.
+// Shared track and distant track have fixed offsets. Only junctions need the
+// smooth spacing calculation on every frame. Keep neighbour order at junctions.
+for(const p of PATHS){
+  const me=LANES.indexOf(p.line);
+  p.neighbours=Object.entries(p.near).map(([line,gap])=>({gap,side:LANES.indexOf(line)<me?.5:-.5}));
+  p.lane=new Float64Array(p.pts.length);p.junctions=[];
+  for(let i=0;i<p.lane.length;i++){
+    let nearestGap=Infinity;
+    for(const {gap,side} of p.neighbours){
+      if(gap[i]===0)p.lane[i]+=side;
+      else nearestGap=Math.min(nearestGap,gap[i]);
+    }
+    if(nearestGap<Infinity)p.junctions.push({i,nearestGap});
+  }
+  p.junctions.sort((a,b)=>a.nearestGap-b.nearestGap);
+  p.fixedLane=p.lane.slice();
+}
 function setLanes(p,z){
-  const lane=lanePx(z)*156543*Math.cos(38.9*Math.PI/180)/2**z,me=LANES.indexOf(p.line);
-  p.lane=p.pts.map(()=>0);
-  for(const l in p.near){const side=LANES.indexOf(l)<me?.5:-.5;p.near[l].forEach((g,i)=>{const f=Math.min(1,Math.max(0,(g/lane-.3)/1.7));p.lane[i]+=side*(1-f*f*(3-2*f))})}
+  const lane=lanePx(z)*156543*Math.cos(38.9*Math.PI/180)/2**z;
+  p.lane.set(p.fixedLane);
+  for(const {i,nearestGap} of p.junctions){
+    // The easing function below reaches zero contribution at twice the lane width.
+    if(nearestGap>2*lane)break;
+    let offset=0;
+    for(const {gap,side} of p.neighbours){
+      const f=Math.min(1,Math.max(0,(gap[i]/lane-.3)/1.7));
+      offset+=side*(1-f*f*(3-2*f));
+    }
+    p.lane[i]=offset;
+  }
 }
 const stopOn=(p,st)=>p.stops.find(s=>s.st===st);
 stations.forEach(s=>{const p=PATHS.find(p=>stopOn(p,s));s.pos=p.pts[stopOn(p,s).i]});
@@ -192,10 +218,20 @@ for(const p of PATHS){ // where each point is on the whole world at zoom 0, and 
   p.side=q.map((_,i)=>{const a=q[Math.max(0,i-2)],b=q[Math.min(n-1,i+2)],l=Math.hypot(b.x-a.x,b.y-a.y)||1;return[-(b.y-a.y)/l,(b.x-a.x)/l]});
 }
 function setOut(p,z){ // screen-space lane offset, so shared track shows every line at any zoom
+  if(p.screenZoom===z)return;
+  p.screenZoom=z;
   const s=2**z,lane=lanePx(z);setLanes(p,z);
   for(let i=0;i<p.wx.length;i++){const o=p.lane[i]*lane;p.sx[i]=p.wx[i]*s+p.side[i][0]*o;p.sy[i]=p.wy[i]*s+p.side[i][1]*o}
 }
-function layPath(p){const z=map.getZoom();setOut(p,z);p.xy=p.pts.map((_,i)=>map.unproject([p.sx[i],p.sy[i]],z))}
+function layPath(p){
+  const z=map.getZoom();
+  setOut(p,z);
+  // The destination was often prepared during the glide. Intermediate frames
+  // update sx/sy only, so the geographic points can still be reused.
+  if(p.geoZoom===z)return;
+  p.xy=p.pts.map((_,i)=>map.unproject([p.sx[i],p.sy[i]],z));
+  p.geoZoom=z;
+}
 function placeOn(p,d){
   let lo=0,hi=p.dist.length-1;while(hi-lo>1){const m=lo+hi>>1;p.dist[m]<=d?lo=m:hi=m}
   const f=Math.max(0,Math.min(1,(d-p.dist[lo])/(p.dist[hi]-p.dist[lo]||1))),a=p.xy[lo],b=p.xy[hi];
@@ -510,7 +546,10 @@ function moveTrains(force){ // each train runs on at its own pace from the last 
     }
     if(force||Math.abs(t.shown-(t.placed??1e9))*2>mpp)place(t); // the tap target only follows by whole pixels
   }
-  drawTrains();followRide();
+  // Keep simulation and ride tracking live while the train and boat canvases
+  // are hidden. trainStage restores them and paints the latest positions.
+  if(tcv.style.opacity!=='0')drawTrains();
+  followRide();
 }
 
 function countLive(){

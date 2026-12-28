@@ -38,7 +38,8 @@ function wxFollow(){
   wxSky.sheets.forEach(wxPlaceSheet);
 }
 const wxLookAt=()=>{wxView={c:map.getCenter(),z:map.getZoom()};wxSky.s=wxScale(map.getZoom())};
-map.on('move zoom viewreset moveend zoomend',()=>{if(wxOn||wxBox.firstChild){wxHold();wxFollow()}});
+// Leaflet's _move emits zoom followed by move. Track that view only once.
+map.on('move viewreset',()=>{if(wxOn||wxBox.firstChild){wxHold();wxFollow()}});
 map.on('resize',()=>{wxLookAt();wxSize();if(wxLayer)wxDraw(true)});
 
 // ── Reading the report ──
