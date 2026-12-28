@@ -122,13 +122,14 @@ function* riverNames({g,z,at,W,H,view,test,mark}){
     g.lineWidth=2.5;g.strokeStyle=T.water.bed;const dy=mid(g,'Tidal Basin');g.strokeText('Tidal Basin',x-w/2,y+dy);g.fillStyle=T.water.color;g.fillText('Tidal Basin',x-w/2,y+dy);mark(x-w/2-3,y-9,x+w/2+3,y+9,2);
   }
 }
-// Where the Union Station building is drawn over its stop it stands just above the dot, which shows at every zoom like
-// any other stop on the line. Tapping anywhere on the building gives the times too.
+// Where the Union Station building stands beside its stop, the dot shows at every zoom like any other stop on the line.
+// Tapping anywhere on the building gives the times too.
+const UNION_GAP=12; // from the building's right edge to the dot, in pixels
 let unionSize=0,unionShown=0;
 function fitUnion(){
   if(unionSize===unionShown)return;unionShown=unionSize;
   const s=stations.find(s=>s.name==='Union Station'),w=Math.round(unionSize)||20,h=Math.round(unionSize*.82)||20;
-  s.marker.setIcon(L.divIcon({className:'',iconSize:[w,h],iconAnchor:[w/2,unionSize?h:h/2],
+  s.marker.setIcon(L.divIcon({className:'',iconSize:[w,h],iconAnchor:unionSize?[w+UNION_GAP,h]:[w/2,h/2],
     html:`<div class="stop-hit${unionSize?' under-landmark':''}" style="width:${w}px;height:${h}px"><div class="stop-dot"></div></div>`}));
   markWatched();
 }
@@ -255,10 +256,10 @@ function* labelling(){
   const hold=()=>{for(const o of sights)if(o.clear){const r=big(o)/2;mark(o.p[0]-r*.92,o.p[1]-r*.92,o.p[0]+r*.92,o.p[1]+r*.92,2);o.held=true
       if(o.fit){const f=T.sight.size(z)*big$;mark(o.p[0]-f*2.8,o.p[1]+r-1,o.p[0]+f*2.8,o.p[1]+r+f*2.3,2)}} // and keep its name's place
     else if(near?TOP.has(o.s[0]):T.sightZoom(o.s)<=12){const r=big(o)/2; // further out they may step aside to stay on the map
-    // Union Station never steps aside: it stands over its Metro stop, so the Red Line runs behind it to the doors.
-    // It stands on top of the stop's dot; further out it may step aside.
+    // Union Station never steps aside. It stands just west of its stop's dot, clear of the track: standing over it, it hid
+    // the trains for most of the way to NoMa. Further out it may step aside.
     const pinned=o.pinned=o.s[0]==='Union Station'&&z>=13;
-    if(pinned){const p=at(38.89772,-77.00674);o.p=[p[0],p[1]-r*.72-8]}
+    if(pinned){const p=at(...stations.find(s=>s.name==='Union Station').pos);o.p=[p[0]-UNION_GAP-(r-3),p[1]-(r-3)*.86+4]}
     if(pinned||settle(o,r*.92)){mark(o.p[0]-r*.92,o.p[1]-r*.92,o.p[0]+r*.92,o.p[1]+r*.92,2);o.held=true}}};
   const named=[],rivers=()=>riverNames({g:lx,z,at,W,H,view:[px,py,px+size.x,py+size.y],test,mark});
   const closures=closedSigns.map(c=>({...c,p:at(...c.pos)})).filter(c=>inside(...c.p));

@@ -249,7 +249,7 @@ function drawRail(){
       }else{const g0=(r.bearing??90)*Math.PI/180,k=((n-1)/2-i)*gap;at=[r.x+Math.sin(g0)*k,r.y-Math.cos(g0)*k];a=[at[0]+Math.sin(g0),at[1]-Math.cos(g0)];b=at}
       cars.push({x:at[0]*s-o.x,y:at[1]*s-o.y,g:Math.atan2(a[1]-b[1],a[0]-b[0])});
     }
-    const clear=unionShow(r,box,cars,l,l*.45);if(clear<1&&!ridersGone.has(r))inside.push([r,soft(r.show)*(1-clear)]);
+    const clear=r.key?unionShow(r,r.d):1; // the track is measured from Union Stationif(clear<1&&!ridersGone.has(r))inside.push([r,soft(r.show)*(1-clear)]);
     r.cars=cars.map(c=>[(c.x+o.x)/s,(c.y+o.y)/s,c.g]);r.tag=null; // where they are on the whole world, for taps
     const seen=soft(r.show)*clear;if(seen<.01)continue;g.globalAlpha=seen;
     const up=rollOf(r,cars[0].g);

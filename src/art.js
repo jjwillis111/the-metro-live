@@ -48,21 +48,15 @@ const tcv=map.getPane('trains').appendChild(document.createElement('canvas')),sc
 let tx=screen_; // lent to a car's picture while it is being inked, then handed back
 let origin=null,tdpr=1,carL=15,carW=10,mpp=15;
 // ── Inside Union Station ──
-// Half a train poking out from under the building looked broken, so a train fades away as it reaches it, is never shown
-// in part, and fades back on the far side. While it is inside, a small tag beside the doors stands for it.
+// A train standing at Union Station goes inside: it fades away as it arrives, a small tag by the doors stands for it, and
+// it fades back as it leaves. Only its distance along the track from the station counts, so one on the way to or from
+// NoMa is never hidden.
 let unionBox=null; // where labels.js last drew the building: {ll: its middle, w: its width, z}
 const UNION_SHAPE=[[-.5,.5,.06,.43],[-.245,.245,-.145,.43],[-.19,.27,-.36,-.145]]; // the arcades, the tall front, the flags: BIG.station in landmarks.js
 const unionOn=o=>{if(!unionBox||unionBox.z!==map.getZoom())return null;const p=map.latLngToLayerPoint(unionBox.ll);return{x:p.x-o.x,y:p.y-o.y,w:unionBox.w}};
-function unionShow(v,box,cars,l,w){ // how much of a train to draw, 0 to 1. While the building is being redrawn it stays as it was.
-  if(!unionBox)return v.clear=1;
+function unionShow(v,away){ // how much of a train to draw, 0 to 1; away: metres of track between it and the station
   const now=performance.now(),dt=Math.min(.1,(now-(v.clearAt||now))/1000);v.clearAt=now;
-  if(!box)return v.clear??1;
-  let gap=1e9;
-  for(const c of cars)for(const k of[-.5,-.25,0,.25,.5]){
-    const x=c.x+Math.cos(c.g)*l*k-box.x,y=c.y+Math.sin(c.g)*l*k-box.y;
-    for(const[a,b,t,u]of UNION_SHAPE)gap=Math.min(gap,Math.hypot(Math.max(a*box.w-x,0,x-b*box.w),Math.max(t*box.w-y,0,y-u*box.w)));
-  }
-  const want=soft(Math.max(0,Math.min(1,(gap-w*.55)/(l*.8))));
+  const want=map.getZoom()>=13&&labelsOn.sights?soft(Math.max(0,Math.min(1,(away-60)/120))):1;
   return v.clear=v.clear===undefined||!dt?want:ease(v.clear,want,dt/.25);
 }
 const unionCovers=(box,x,y,r)=>UNION_SHAPE.some(([a,b,t,u])=>x+r>box.x+a*box.w&&x-r<box.x+b*box.w&&y+r>box.y+t*box.w&&y-r<box.y+u*box.w);
@@ -192,7 +186,8 @@ function drawTrains(){
       const c=mid+s*((n-1)/2-i)*step,a=spot(t.path,c+s*l*mpp*.42),b=spot(t.path,c-s*l*mpp*.42),g=Math.atan2(a[1]-b[1],a[0]-b[0]);
       cars.push({x:(a[0]+b[0])/2-Math.sin(g)*side,y:(a[1]+b[1])/2+Math.cos(g)*side,g,nose:!i,tail:i===n-1});
     }
-    const clear=t.line==='RD'?unionShow(t,box,cars,l,w):1,hid=clear<.5;
+    const door=t.line==='RD'&&(t.path.union??=t.path.stops.find(q=>q.st.name==='Union Station')??null);
+    const clear=door?unionShow(t,Math.abs(t.shown-door.d)):1,hid=clear<.5;
     if(t.marker?._icon&&t.hid!==hid){t.hid=hid;t.marker._icon.style.pointerEvents=hid?'none':''} // the building takes the taps
     if(clear<1&&!ghosts.has(t))inside.push([t,seen*(1-clear)]);
     seen*=clear;if(seen<.01)continue;tx.globalAlpha=seen;
