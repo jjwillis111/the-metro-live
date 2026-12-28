@@ -245,32 +245,35 @@ function countRail(){
 
 // ── Drawing ──
 let railAt=null;
-const railLong=z=>z<=10?12:z<=11?15:z<=12?19:z<=13?23:z<14?26:z<15?31:z<16?37:44; // one car, on screen
 function drawRail(){
   const size=map.getSize();if(!size.x)return;railDrawn=performance.now();
   const room=lineRoom(),W=size.x+2*room.x,H=size.y+2*room.y,dpr=Math.min(devicePixelRatio||1,2),w=Math.round(W*dpr),h=Math.round(H*dpr);
   if(railCv.width!==w||railCv.height!==h){railCv.width=w;railCv.height=h;railCv.style.width=W+'px';railCv.style.height=H+'px'}
   railAt=map.containerPointToLayerPoint([-room.x,-room.y]);L.DomUtil.setPosition(railCv,railAt);
-  let g=railInk;const o=map.getPixelOrigin().add(railAt),z=map.getZoom(),s=2**z,l=railLong(z),gap=(l+1.2)/s,n=z<12?2:3,mpx=WORLD/s,tags=[];
+  let g=railInk;const o=map.getPixelOrigin().add(railAt),z=map.getZoom(),s=2**z,l=railLong(z),gap=(l+1.2)/s,n=railCount(z),mpx=WORLD/s,tags=[];
   g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
   const was=tx;tx=g; // the puffs are art.js's, inked on whatever sheet it is handed
   const box=unionOn(railAt),inside=[];
   for(const r of[...ridersGone,...riders.values()]){
     if(!r.set||!r.show)continue;
-    const x=r.x*s-o.x,y=r.y*s-o.y;if(x<-120||y<-120||x>W+120||y>H+120)continue;
-    const cars=[];
-    for(let i=0;i<n;i++){ // the engine leads; its coaches follow along the same track
-      let at,a,b;
-      if(r.key){
-        const t=trackLines[r.key],end=t.d[t.n-1],half=(n-1)/2*gap*WORLD,mid=Math.max(half,Math.min(end-half,r.d)),d=mid+r.way*((n-1)/2-i)*gap*WORLD,reach=l*.42*mpx*r.way;
-        at=along(t,d);a=along(t,d+reach);b=along(t,d-reach);
-      }else{const g0=(r.bearing??90)*Math.PI/180,k=((n-1)/2-i)*gap;at=[r.x+Math.sin(g0)*k,r.y-Math.cos(g0)*k];a=[at[0]+Math.sin(g0),at[1]-Math.cos(g0)];b=at}
-      cars.push({x:at[0]*s-o.x,y:at[1]*s-o.y,g:Math.atan2(a[1]-b[1],a[0]-b[0])});
+    const x=r.x*s-o.x,y=r.y*s-o.y;if(x<-n*l-50||y<-n*l-50||x>W+n*l+50||y>H+n*l+50){r.cars=null;continue}
+    let cars;
+    if(r.key){
+      const t=trackLines[r.key];
+      cars=railCars(t.d[t.n-1],n,gap*WORLD,l*.42*mpx,r.d,r.way,d=>{
+        const at=along(t,d);return[at[0]*s-o.x,at[1]*s-o.y];
+      });
+    }else{
+      const g0=(r.bearing??90)*Math.PI/180;
+      cars=Array.from({length:n},(_,i)=>{
+        const k=((n-1)/2-i)*gap;
+        return{x:(r.x+Math.sin(g0)*k)*s-o.x,y:(r.y-Math.cos(g0)*k)*s-o.y,g:g0-Math.PI/2};
+      });
     }
     const ll=!r.key&&box?map.unproject([r.x,r.y],0):null,away=r.key?r.d:ll?metres([ll.lat,ll.lng],unionSite):Infinity;
     const clear=r.key?unionShow(r,away,box):(r.clear=1);
     if(clear<1&&!ridersGone.has(r))inside.push([r,soft(r.show)*(1-clear)]);
-    r.cars=cars.map(c=>[(c.x+o.x)/s,(c.y+o.y)/s,c.g]);r.tag=null; // where they are on the whole world, for taps
+    r.cars=cars.map(c=>[(c.x+o.x)/s,(c.y+o.y)/s,c.g]);r.carsZoom=z;r.tag=null; // where they are on the whole world, for taps
     const seen=soft(r.show)*clear;if(seen<.01)continue;
     const mask=unionMask(railInk,box,cars,2*l+12,away);
     if(mask){g=mask.ink;tx=g}g.globalAlpha=seen;
@@ -405,13 +408,29 @@ const fine=e=>e.pointerType==='mouse'||matchMedia('(hover:hover)').matches;
 function ridersAt(x,y,slack){
   const hits=[],l=railLong(map.getZoom()),px=(wx,wy)=>map.latLngToContainerPoint(map.unproject([wx,wy],0));
   for(const r of riders.values()){
-    if(!r.set||!r.show||!r.cars||r.clear<.5)continue;let best=1e9;
+    if(!r.set||!r.show||!r.cars||r.carsZoom!==map.getZoom()||r.clear<.5)continue;let best=1e9;
     for(const[wx,wy,g]of r.cars){
       const p=px(wx,wy),dx=x-p.x,dy=y-p.y,u=dx*Math.cos(g)+dy*Math.sin(g),v=dy*Math.cos(g)-dx*Math.sin(g);
       best=Math.min(best,Math.hypot(Math.max(0,Math.abs(u)-l/2),Math.max(0,Math.abs(v)-l*.22)));
     }
     if(r.tag){const p=px(r.tag[0],r.tag[1]);if(Math.abs(x-p.x)<=r.tag[2]/2&&Math.abs(y-p.y)<=r.tag[3]/2)best=0}
     if(best<=slack)hits.push([best,r]);
+  }
+  return hits.sort((a,b)=>a[0]-b[0]).map(h=>h[1]);
+}
+// Hit the rendered cars, not just the invisible center marker. When a Metro
+// and an Amtrak share a visual footprint, the chooser exposes both trains.
+function metroAt(x,y,slack){
+  if(zooming()||tcv.style.opacity==='0')return [];
+  const z=map.getZoom(),s=2**z,l=railLong(z),p=map.containerPointToLayerPoint([x,y]).add(map.getPixelOrigin()),hits=[];
+  for(const t of trains.values()){
+    if(!trainShown(t)||t.show<.3||t.clear<.5||!t.drawnCars||!t.marker)continue;
+    let best=Infinity;
+    for(const [wx,wy,g] of t.drawnCars){
+      const dx=p.x-wx*s,dy=p.y-wy*s,u=dx*Math.cos(g)+dy*Math.sin(g),v=dy*Math.cos(g)-dx*Math.sin(g);
+      best=Math.min(best,Math.hypot(Math.max(0,Math.abs(u)-l/2),Math.max(0,Math.abs(v)-l*.24)));
+    }
+    if(best<=slack)hits.push([best,t]);
   }
   return hits.sort((a,b)=>a[0]-b[0]).map(h=>h[1]);
 }
@@ -446,31 +465,33 @@ function openUnion(){
   const timer=setInterval(()=>{if(!unionCard.isOpen())return;update();unionCard.update()},5000);
   unionCard.once('remove',()=>clearInterval(timer));
 }
-function choose(list,station,at,first){ // several things under one finger: ask which
+function choose(list,station,at,first,metro=[]){ // several things under one finger: ask which
   const box=document.createElement('div');box.innerHTML='<div class="popup-title">Which One?</div>';
   const add=(text,go)=>{const b=document.createElement('button');b.className='small-btn';b.style.cssText='display:block;width:100%;margin-top:6px';b.textContent=text;b.onclick=ev=>{ev.stopPropagation();map.closePopup(pickCard);go()};box.append(b)};
   const there=()=>{if(station)add(station.name,()=>station.marker.fire('click'))};if(first)there();
   for(const r of list.slice(0,8))add(`${RAIL_NAME[r.sys]} ${r.number}${r.to?` to ${r.sys==='amtrak'?r.to:fullStop(r.sys,r.to).split(',')[0]}`:''}`,()=>openRider(r));
+  for(const t of metro.slice(0,8))add(`Metro · ${LINES[t.line].name} · Train ${t.id}${t.destName?` to ${t.destName}`:''}`,()=>t.marker.openPopup());
   if(!first)there();
   L.DomEvent.disableClickPropagation(box);pickCard.setLatLng(at).setContent(box).openOn(map);
 }
 let railDown=null;
 map.getContainer().addEventListener('pointerdown',e=>railDown=[e.clientX,e.clientY],true);
 map.getContainer().addEventListener('click',e=>{
-  if(document.body.classList.contains('way-open')||!railOn||e.target.closest?.('.leaflet-control,.leaflet-popup')||$('leave').classList.contains('picking'))return;
+  if(document.body.classList.contains('way-open')||e.target.closest?.('.leaflet-control,.leaflet-popup')||$('leave').classList.contains('picking'))return;
   if(railDown&&Math.hypot(e.clientX-railDown[0],e.clientY-railDown[1])>8)return; // the end of a drag
-  const box=map.getContainer().getBoundingClientRect(),x=e.clientX-box.left,y=e.clientY-box.top,list=ridersAt(x,y,fine(e)?5:13);
-  const lp=map.containerPointToLayerPoint([x,y]),tag=railTags.find(([a,b,w])=>lp.x>=a-2&&lp.x<=a+w+2&&Math.abs(lp.y-b)<=10); // a train inside Union Station
+  const box=map.getContainer().getBoundingClientRect(),x=e.clientX-box.left,y=e.clientY-box.top,list=railOn?ridersAt(x,y,fine(e)?5:13):[],metro=metroAt(x,y,fine(e)?5:13);
+  const lp=map.containerPointToLayerPoint([x,y]),tag=railOn&&railTags.find(([a,b,w])=>lp.x>=a-2&&lp.x<=a+w+2&&Math.abs(lp.y-b)<=10); // a train inside Union Station
   if(tag?.[3]){e.stopPropagation();e.preventDefault();openRider(tag[3]);return}
   if(tag){e.stopPropagation();e.preventDefault();choose(railTags.hidden,stations.find(s=>s.name==='Union Station'),map.containerPointToLatLng([x,y]),true);return}
   // The facade and Red Line stop now have independent, geographic targets.
-  if(e.target.closest?.('.union-hit')&&!list.length)return;
-  if(!list.length)return;
+  if(e.target.closest?.('.union-hit')&&!list.length&&!metro.length)return;
+  if(!list.length&&!metro.length)return;
   e.stopPropagation();e.preventDefault();
   const station=stations.find(s=>{const p=map.latLngToContainerPoint(s.marker.getLatLng());return Math.hypot(p.x-x,p.y-y)<(fine(e)?9:15)});
-  if(list.length===1&&!station)openRider(list[0]);else choose(list,station,map.containerPointToLatLng([x,y]));
+  if(!list.length&&metro.length===1)metro[0].marker.openPopup();
+  else if(list.length===1&&!station&&!metro.length)openRider(list[0]);else choose(list,station,map.containerPointToLatLng([x,y]),false,metro);
 },true);
-map.on('mousemove',e=>{if(!panning&&!zooming()&&!e.originalEvent?.buttons&&!document.body.classList.contains('way-open')&&railOn&&ridersAt(e.containerPoint.x,e.containerPoint.y,5).length)map.getContainer().style.cursor='pointer'});
+map.on('mousemove',e=>{if(!panning&&!zooming()&&!e.originalEvent?.buttons&&!document.body.classList.contains('way-open')&&((railOn&&ridersAt(e.containerPoint.x,e.containerPoint.y,5).length)||metroAt(e.containerPoint.x,e.containerPoint.y,5).length))map.getContainer().style.cursor='pointer'});
 
 // ── The feeds and the switch ──
 async function pollRail(){
