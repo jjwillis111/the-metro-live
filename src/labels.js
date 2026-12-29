@@ -18,7 +18,7 @@ function landmarkSize(s,z){const g=Math.min(1.5,1+(z-14)*.32)*Math.min(1,.8+inne
 const farSize=(s,z)=>Math.max(T.icon(z),z<12?26:z<13?34:42)*(TOP.has(s[0])?1.1:1)*(innerWidth<600?(z<13?.7:.85):1)*(s[0]==='US Capitol'?1.15:s[0]==='Union Station'?1.35:1);
 
 // ── Labels: placed so they never overlap each other, most useful first ──
-map.createPane('labels').style.cssText+='z-index:450;pointer-events:none';
+map.createPane('labels').style.cssText+='z-index:642;pointer-events:none'; // over the trains and their line letters, so a name can always be read
 // Swap the completed canvas into the pane. Copying its full-resolution
 // backing store on every zoom needlessly stalls the first settled frame.
 let lc=map.getPane('labels').appendChild(document.createElement('canvas'));

@@ -8,7 +8,7 @@ let busesOn=!!RELAY&&store.get('buses',false),busTimer=0,busBusy=false,busAt=0,b
 const buses=new Map(),busGone=new Set(),busRoutes=new Map(),busQueue=[];
 const busZoom=()=>Math.max(0,Math.min(1,(map.getZoom()-14)*2));
 map.createPane('buses').style.cssText+='z-index:440;pointer-events:none'; // under the landmarks: for those passing behind Union Station
-map.createPane('buspicked').style.cssText+='z-index:625;pointer-events:none'; // all the rest, over the names and stations
+map.createPane('buspicked').style.cssText+='z-index:646;pointer-events:none'; // all the rest, over the names and stations
 const busCv=map.getPane('buses').appendChild(document.createElement('canvas')),busInk=busCv.getContext('2d');
 const pickCv=map.getPane('buspicked').appendChild(document.createElement('canvas')),pickInk=pickCv.getContext('2d');
 const WORLD=156543.03*Math.cos(38.9*Math.PI/180); // metres in one pixel of the whole world at zoom 0

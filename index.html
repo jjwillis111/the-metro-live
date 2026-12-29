@@ -4153,7 +4153,7 @@ function landmarkSize(s,z){const g=Math.min(1.5,1+(z-14)*.32)*Math.min(1,.8+inne
 const farSize=(s,z)=>Math.max(T.icon(z),z<12?26:z<13?34:42)*(TOP.has(s[0])?1.1:1)*(innerWidth<600?(z<13?.7:.85):1)*(s[0]==='US Capitol'?1.15:s[0]==='Union Station'?1.35:1);
 
 // ── Labels: placed so they never overlap each other, most useful first ──
-map.createPane('labels').style.cssText+='z-index:450;pointer-events:none';
+map.createPane('labels').style.cssText+='z-index:642;pointer-events:none'; // over the trains and their line letters, so a name can always be read
 // Swap the completed canvas into the pane. Copying its full-resolution
 // backing store on every zoom needlessly stalls the first settled frame.
 let lc=map.getPane('labels').appendChild(document.createElement('canvas'));
@@ -5269,7 +5269,7 @@ let busesOn=!!RELAY&&store.get('buses',false),busTimer=0,busBusy=false,busAt=0,b
 const buses=new Map(),busGone=new Set(),busRoutes=new Map(),busQueue=[];
 const busZoom=()=>Math.max(0,Math.min(1,(map.getZoom()-14)*2));
 map.createPane('buses').style.cssText+='z-index:440;pointer-events:none'; // under the landmarks: for those passing behind Union Station
-map.createPane('buspicked').style.cssText+='z-index:625;pointer-events:none'; // all the rest, over the names and stations
+map.createPane('buspicked').style.cssText+='z-index:646;pointer-events:none'; // all the rest, over the names and stations
 const busCv=map.getPane('buses').appendChild(document.createElement('canvas')),busInk=busCv.getContext('2d');
 const pickCv=map.getPane('buspicked').appendChild(document.createElement('canvas')),pickInk=pickCv.getContext('2d');
 const WORLD=156543.03*Math.cos(38.9*Math.PI/180); // metres in one pixel of the whole world at zoom 0
