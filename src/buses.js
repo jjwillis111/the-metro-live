@@ -75,15 +75,15 @@ const farPics=new Map();
 // Too small for each map's own artwork, so one plain bus in the map's colours: a tall box, a row of windows, two wheels.
 const FAR_ART=[['body','M-19 -11H14Q19 -11 20 -5V6Q20 7 18.500 7H-18.500Q-20 7 -20 6V-9.500Q-20 -11 -19 -11Z'],
   busPanes(-16.5,3,-7.5,7,7,2),['glass','M12.500 -7.500H16Q17 -7 17.500 -4L18 -.500H12.500Z'],['wheel',disc(-10.5,7.5,4.6)],['wheel',disc(10.5,7.5,4.6)]].map(([c,d])=>[c,new Path2D(d)]);
-function farPic(k,dpr){ // k times 18 pixels long
+function farPic(k,dpr){ // k times 10 pixels long before its outline, the size of the chips it replaced (9e5d52b)
   const key=k+' '+dpr;let c=farPics.get(key);if(c)return c;
-  const n=k*dpr*18/40*1.5;c=document.createElement('canvas');c.width=Math.ceil(46*n);c.height=Math.ceil(30*n);
+  const n=k*dpr*10/40*1.5;c=document.createElement('canvas');c.width=Math.ceil(46*n);c.height=Math.ceil(30*n);
   const g=c.getContext('2d');g.scale(n,n);g.translate(23,15);g.lineJoin='round';g.strokeStyle=BUS_COLOR.line;
-  for(const[f,p]of FAR_ART){g.lineWidth=f==='glass'?1:f==='wheel'?3.2:4;g.stroke(p);g.fillStyle=f==='wheel'?BUS_COLOR.line:BUS_COLOR[f];g.fill(p)}
+  for(const[f,p]of FAR_ART){g.lineWidth=f==='glass'?1:f==='wheel'?3.2:5.2;g.stroke(p);g.fillStyle=f==='wheel'?BUS_COLOR.line:BUS_COLOR[f];g.fill(p)}
   farPics.set(key,c);return c;
 }
 function drawFarBuses(s,o,W,H,dpr,a){
-  const z=map.getZoom(),k=z>=13?1:z>=12?.9:z>=11?.75:.65,pic=farPic(k,dpr),pw=20.7*k,ph=13.5*k,now=performance.now();
+  const z=map.getZoom(),k=z>=13?1:z>=12?.85:z>=11?.7:.55,pic=farPic(k,dpr),pw=11.5*k,ph=7.5*k,now=performance.now();
   for(const d of farBuses.values()){
     const b=buses.get(d.id);if(!d.show||folded&&d.route!==busOpen?.route||busOpen?.id===d.id&&busOpen.set)continue;
     const alpha=soft(d.show)*(1-a*(b?.set?soft(b.show):0));if(alpha<.02)continue;
