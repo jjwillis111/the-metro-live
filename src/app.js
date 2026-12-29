@@ -11,6 +11,7 @@ const LINES={
   GR:{name:'Green Line', line:'#00994a',shade:['#00652c','#2fd06f'],ends:['Branch Ave','Greenbelt']},
 };
 /*THEME*/
+/*LETTERS*/
 const LANES=['RD','OR','SV','BL','YL','GR']; // side-by-side order where lines share track, left to right
 // lines thicken and spread apart up close, growing between zoom 13.5 and 14 so that nothing jumps on the way through
 const upClose=z=>Math.max(0,Math.min(1,(z-13.5)*2)),lanePx=z=>T.lane*(1+.6*upClose(z)),lineFat=z=>1+.55*upClose(z);

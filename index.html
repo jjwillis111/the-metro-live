@@ -1628,6 +1628,88 @@ function streamliner(each,l,w,color,ring,beat,z,t){
   });
 }
 
+// ── Names lettered off to one side ────────────────────────────────
+// labelling() works out on the page where every name goes, but only notes the drawing down; a worker draws it and
+// hands back the finished picture, so that the work of drawing does not hold up a zoom or a drag.
+// To go back to drawing on the page: add ?names=page to the address, or take this file out (revert its commit).
+window.Path2D=class extends Path2D{ // remembers how a shape was made, so that the worker can make it again
+  constructor(d){super(...arguments);if(typeof d==='string')this.d=d}
+  roundRect(...a){(this.more??=[]).push(['roundRect',a]);return super.roundRect(...a)}
+  addPath(p){(this.more??=[]).push(['addPath',[p.d]]);return super.addPath(p)}
+};
+const letters=(()=>{
+  function work(){ // runs in the worker, so it must stand alone
+    const shapes=[],images=[];
+    async function load(css){ // the page's own web fonts: a worker has none of its own
+      const r=await fetch(css);if(!r.ok)throw new Error('fonts '+r.status);
+      await Promise.all([...(await r.text()).matchAll(/@font-face\s*{([^}]*)}/g)].map(([,b])=>{
+        const get=k=>b.match(new RegExp(k+'\\s*:\\s*([^;]+)'))?.[1].trim(),range=get('unicode-range');
+        if(range&&!/U\+(0000|0100)-/i.test(range))return; // latin and its accented letters
+        const f=new FontFace(get('font-family').replace(/['"]/g,''),get('src').match(/url\([^)]*\)/)[0],{style:get('font-style')||'normal',weight:get('font-weight')||'normal',...range&&{unicodeRange:range}});
+        self.fonts.add(f);return f.load();
+      }));
+    }
+    onmessage=async({data:m})=>{
+      try{
+        if(m.css){await load(m.css);postMessage({ready:true});return}
+        for(const[id,d,more]of m.shapes){const p=d===undefined?new Path2D():new Path2D(d);for(const[n,a]of more||[])n==='addPath'?p.addPath(new Path2D(a[0])):p[n](...a);shapes[id]=p}
+        for(const[id,picture]of m.images)images[id]=picture;
+        const c=new OffscreenCanvas(m.W,m.H),g=c.getContext('2d',{willReadFrequently:true});
+        for(const[n,...a]of m.ops)if(n==='=')g[a[0]]=a[1];else g[n](...a.map(v=>v?.shape!==undefined?shapes[v.shape]:v?.image!==undefined?images[v.image]:v));
+        const picture=c.transferToImageBitmap();postMessage({n:m.n,picture},[picture]);
+      }catch(e){postMessage({failed:String(e)})}
+    };
+  }
+  let worker=null,ready=false,count=0;
+  const waiting=new Map(),shapeIds=new Map(),imageIds=new Map(),sent=new Set();
+  const give=(why)=>{ // anything going wrong puts the drawing back on the page for good
+    if(!worker)return;console.warn('Names are drawn on the page:',why);worker.terminate();worker=null;ready=false;
+    for(const done of waiting.values())done(null);waiting.clear();drawLabels();
+  };
+  try{
+    const css=document.querySelector('link[href*="fonts.googleapis.com/css"]')?.href;
+    if(css&&typeof OffscreenCanvas==='function'&&window.createImageBitmap&&new URLSearchParams(location.search).get('names')!=='page'){
+      worker=new Worker(URL.createObjectURL(new Blob([`(${work})()`],{type:'text/javascript'})));
+      worker.onmessage=({data})=>{if(data.ready)ready=true;else if(data.failed)give(data.failed);else{const done=waiting.get(data.n);waiting.delete(data.n);done?done(data.picture):data.picture.close()}};
+      worker.onerror=e=>give(e.message);
+      worker.postMessage({css});
+    }
+  }catch(e){worker=null}
+  // a stand-in for a canvas's pen: it measures for real and notes everything else
+  function sheet(){
+    if(!ready)return null;
+    const real=document.createElement('canvas').getContext('2d'),ops=[],shapes=new Map(),images=new Map();let bad='';
+    const note=v=>{
+      if(!v||typeof v!=='object'||Array.isArray(v))return v;
+      if(v instanceof Path2D&&(v.d!==undefined||v.more)){const key=JSON.stringify([v.d,v.more]);let id=shapeIds.get(key);if(id===undefined)shapeIds.set(key,id=shapeIds.size);shapes.set(id,[id,v.d,v.more]);return{shape:id}}
+      if(v instanceof HTMLImageElement){let id=imageIds.get(v);if(id===undefined)imageIds.set(v,id=imageIds.size);images.set(id,v);return{image:id}}
+      bad='something that cannot be passed on';return null;
+    };
+    const g=new Proxy(real,{
+      get(t,n){const v=t[n];if(typeof v!=='function')return v;
+        if(n==='measureText')return s=>t.measureText(s);
+        if(/^(create|get|is)/.test(n))return(...a)=>{bad=n;return v.apply(t,a)};
+        return(...a)=>{if(/^(save|restore|translate|rotate|scale|setTransform|transform)$/.test(n))v.apply(t,a);ops.push([n,...a.map(note)])}},
+      set(t,n,v){t[n]=v;if(v&&typeof v==='object')bad=n;ops.push(['=',n,v]);return true}
+    });
+    // the finished picture, or null if it has to be drawn on the page after all
+    async function draw(W,H){
+      if(!worker)return null;
+      if(bad){give(bad);return null}
+      try{
+        const fresh=await Promise.all([...images].filter(([id])=>!sent.has('i'+id)).map(async([id,img])=>[id,await createImageBitmap(img)]));
+        if(!worker)return null;
+        const defs=[...shapes.values()].filter(([id])=>!sent.has(id));
+        for(const[id]of defs)sent.add(id);for(const[id]of fresh)sent.add('i'+id);
+        const n=++count,late=setTimeout(give,8000,'no answer');
+        return await new Promise(done=>{waiting.set(n,p=>{clearTimeout(late);done(p)});worker.postMessage({n,W,H,ops,shapes:defs,images:fresh},fresh.map(f=>f[1]))});
+      }catch(e){give(e);return null}
+    }
+    return{g,draw};
+  }
+  return{sheet};
+})();
+
 const LANES=['RD','OR','SV','BL','YL','GR']; // side-by-side order where lines share track, left to right
 // lines thicken and spread apart up close, growing between zoom 13.5 and 14 so that nothing jumps on the way through
 const upClose=z=>Math.max(0,Math.min(1,(z-13.5)*2)),lanePx=z=>T.lane*(1+.6*upClose(z)),lineFat=z=>1+.55*upClose(z);
@@ -4157,7 +4239,7 @@ map.createPane('labels').style.cssText+='z-index:450;pointer-events:none';
 // Swap the completed canvas into the pane. Copying its full-resolution
 // backing store on every zoom needlessly stalls the first settled frame.
 let lc=map.getPane('labels').appendChild(document.createElement('canvas'));
-let spare=document.createElement('canvas'),lx=spare.getContext('2d');
+let spare=document.createElement('canvas'); // where the names are drawn when the page has to do it itself
 let lastLettering=null;
 let lettering=0,midLetters=false; // the newest drawing's number, and whether it is still going
 function drawLabels(){
@@ -4167,7 +4249,8 @@ function drawLabels(){
   const step=()=>{
     if(mine!==lettering)return;
     const t=performance.now();
-    do{if(steps.next().done){midLetters=false;setTimeout(drawFar,600,mine);return}}while(performance.now()-t<6);
+    let r;
+    do{r=steps.next();if(r.done){midLetters=false;setTimeout(drawFar,600,mine);return}}while(r.value!=='wait'&&performance.now()-t<6);
     midLetters=true;requestAnimationFrame(step);
   };
   step();
@@ -4351,7 +4434,10 @@ function* labelling(){
   const size=map.getSize(),z=map.getZoom(),{px,py,W,H,dpr}=inkRoom(size);
   if(!size.x)return;
   let unionNext=null;
-  spare.width=W*dpr;spare.height=H*dpr;
+  // the drawing is noted down for the worker (letters.js); until that is ready, or if it can't be, it is done here
+  const sheet=letters.sheet(),mine=lettering;
+  if(!sheet){spare.width=W*dpr;spare.height=H*dpr}
+  const lx=sheet?sheet.g:spare.getContext('2d');
   const o=map.containerPointToLayerPoint([-px,-py]),corner=map.containerPointToLatLng([-px,-py]);
   lx.setTransform(dpr,0,0,dpr,0,0);lx.textBaseline='middle';lx.lineJoin='round';
   // the map's own sum, written out: asking Leaflet for each of many thousands of points was a good part of the wait
@@ -4521,9 +4607,18 @@ function* labelling(){
     }
   }
   yield*nameThem(false);
+  let next=spare;
+  if(sheet){
+    let made;
+    sheet.draw(Math.floor(W*dpr),Math.floor(H*dpr)).then(p=>{if(mine!==lettering)p?.close();made=p});
+    while(made===undefined)yield'wait';
+    if(!made)return; // it has gone back to drawing on the page, and begun again
+    next=document.createElement('canvas');next.width=made.width;next.height=made.height;next.dataset.made=1;
+    next.getContext('bitmaprenderer').transferFromImageBitmap(made);
+  }
   unionBox=unionNext;fitUnion(unionBox);
   const old=lc,fadeIn=old.style.opacity==='0';
-  lc=spare;spare=old;lx=spare.getContext('2d');
+  lc=next;if(!sheet)spare=old.dataset.made?document.createElement('canvas'):old; // a canvas handed a picture can't be drawn on
   lc.style.width=W+'px';lc.style.height=H+'px';
   L.DomUtil.setPosition(lc,o);lc.style.opacity=1;old.replaceWith(lc);
   if(fadeIn&&!calm)lc.animate([{opacity:0},{opacity:1}],{duration:155,easing:'ease'});
