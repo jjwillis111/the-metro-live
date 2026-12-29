@@ -22,7 +22,7 @@ map.createPane('labels').style.cssText+='z-index:450;pointer-events:none';
 // Swap the completed canvas into the pane. Copying its full-resolution
 // backing store on every zoom needlessly stalls the first settled frame.
 let lc=map.getPane('labels').appendChild(document.createElement('canvas'));
-let spare=document.createElement('canvas'); // where the names are drawn when the page has to do it itself
+let spare=document.createElement('canvas'),lx=spare.getContext('2d');
 let lastLettering=null;
 let lettering=0,midLetters=false; // the newest drawing's number, and whether it is still going
 function drawLabels(){
@@ -32,8 +32,7 @@ function drawLabels(){
   const step=()=>{
     if(mine!==lettering)return;
     const t=performance.now();
-    let r;
-    do{r=steps.next();if(r.done){midLetters=false;setTimeout(drawFar,600,mine);return}}while(r.value!=='wait'&&performance.now()-t<6);
+    do{if(steps.next().done){midLetters=false;setTimeout(drawFar,600,mine);return}}while(performance.now()-t<6);
     midLetters=true;requestAnimationFrame(step);
   };
   step();
@@ -217,10 +216,7 @@ function* labelling(){
   const size=map.getSize(),z=map.getZoom(),{px,py,W,H,dpr}=inkRoom(size);
   if(!size.x)return;
   let unionNext=null;
-  // the drawing is noted down for the worker (letters.js); until that is ready, or if it can't be, it is done here
-  const sheet=letters.sheet(),mine=lettering;
-  if(!sheet){spare.width=W*dpr;spare.height=H*dpr}
-  const lx=sheet?sheet.g:spare.getContext('2d');
+  spare.width=W*dpr;spare.height=H*dpr;
   const o=map.containerPointToLayerPoint([-px,-py]),corner=map.containerPointToLatLng([-px,-py]);
   lx.setTransform(dpr,0,0,dpr,0,0);lx.textBaseline='middle';lx.lineJoin='round';
   // the map's own sum, written out: asking Leaflet for each of many thousands of points was a good part of the wait
@@ -390,18 +386,9 @@ function* labelling(){
     }
   }
   yield*nameThem(false);
-  let next=spare;
-  if(sheet){
-    let made;
-    sheet.draw(Math.floor(W*dpr),Math.floor(H*dpr)).then(p=>{if(mine!==lettering)p?.close();made=p});
-    while(made===undefined)yield'wait';
-    if(!made)return; // it has gone back to drawing on the page, and begun again
-    next=document.createElement('canvas');next.width=made.width;next.height=made.height;next.dataset.made=1;
-    next.getContext('bitmaprenderer').transferFromImageBitmap(made);
-  }
   unionBox=unionNext;fitUnion(unionBox);
   const old=lc,fadeIn=old.style.opacity==='0';
-  lc=next;if(!sheet)spare=old.dataset.made?document.createElement('canvas'):old; // a canvas handed a picture can't be drawn on
+  lc=spare;spare=old;lx=spare.getContext('2d');
   lc.style.width=W+'px';lc.style.height=H+'px';
   L.DomUtil.setPosition(lc,o);lc.style.opacity=1;old.replaceWith(lc);
   if(fadeIn&&!calm)lc.animate([{opacity:0},{opacity:1}],{duration:155,easing:'ease'});
